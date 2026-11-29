@@ -4,6 +4,295 @@ All notable changes to BPQ Dashboard will be documented in this file.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-11-29
+
+Everything from patches 1.6.0-p1 to p19 (listed below, newest first), plus
+the items under *Since p19*. Stations on 1.6.0, with or without patches,
+update with `sudo bash update.sh` as usual; nothing extra to do. All the new
+APRS radio features are off until switched on (Station > Modems).
+
+Highlights:
+- APRS: inbox kept until deleted, automatic acks, delivery status,
+  auto-reply, map range setting, the indicator bell; Winlink gateways and
+  other objects under their own names with their overlay symbols (W);
+  Mic-E and compressed positions; the station named by its callsign and
+  roles (Station Info), beacon symbol choice.
+- Sound modems on AGW (the idea came from N3MEL): stations heard on the
+  radio on the APRS map, a live modem panel and packet monitor, settings on
+  the Modems page, and optional, rate-limited transmitting (messages, acks,
+  auto-reply, beacon). Tested on the air: dashboard on Linux, UZ7HO
+  SoundModem on a Windows PC on the LAN.
+- VARA HF Terminal: works with rig control inside the VARA port and a
+  shared INTERLOCK radio, a Modem menu (VARA HF / Data2G / Mercury), Exit
+  and Cancel; attach errors shown.
+- Modems page moved under Station (still behind the admin login), remote
+  VARA modems get status panels; System Logs message counts; backups
+  include the mail store; tools/apply-patch.sh and tools/support-report.sh.
+
+### Since p19 (source only)
+- APRS map (asked by N3MEL): 🛤 Tracks are off by default (the browser
+  remembers the choice; turning them on draws only the stations shown); a
+  🚫 Hide panel keeps stations off the map and list in this browser:
+  callsign patterns with * (CW* hides CWOP weather), weather stations,
+  objects and items, digipeaters / iGates; the button counts the hidden.
+- Modems (asked by N3MEL): a **public, read-only view**, off by default,
+  switched on the admin page (data/modems-public.json): bpq-modems.html +
+  modems-public-api.php give visitors the AGW panels' status and packet
+  monitors only (no addresses, ports, settings, error texts, window
+  pictures, Mercury / Data2G; GET only). The visitors' menu link
+  (Station > Modems) shows only while it's on (station-info.php
+  modems_public); the sysop keeps the full page.
+- Modems (asked by N3MEL): **LinBPQ's own AGW port** (AGWPORT in
+  bpq32.cfg) as a second, monitor-only AGW source: a live packet monitor
+  of every LinBPQ port, with its own panel and settings
+  (data/agw-bpq-settings.json, config 'agw_bpq'); never transmits, not
+  put on the APRS map. Manual §10.21–10.22.
+- The APRS service's log says *AGW listener … (transmit ON for messages,
+  acks, …)* when transmit is on, instead of always *listen only*.
+- Version 1.6.1 throughout (installer, pages, docs, PDFs); menu
+  NAV_VERSION 2026-11-29-3 (the guide link names the 1.6.1 PDF; the
+  visitors' Modems link).
+
+### Fixed (patch 1.6.0-p19, 2026-11-29, K1AJD, first on-air test)
+- Modems panel: "Sent by the modem" showed [object Object]: p18's transmit
+  settings reused the status key 'tx' of that counter (now 'tx_frames').
+  The same clash would have dropped the AGW link whenever the modem sent a
+  frame for another program in monitor-text mode.
+- APRS map: Mic-E positions (Kenwood / Yaesu radios: the position in the
+  destination call) and compressed positions (base-91) are now read, with
+  speed and course; both are common on RF and were dropped before (only
+  DDmm.mmN/DDDmm.mmW was understood). Mic-E altitude and radio-type bytes
+  are taken out of the comment. Positions at 0,0 are ignored.
+
+### Added (patch 1.6.0-p18, 2026-11-29, K1AJD)
+- **Transmit through the sound modem (optional, off by default).** Station >
+  Modems > AGW Settings: also send on RF, choosing messages you send, acks
+  to messages heard on RF, auto-reply and the station beacon; modem port
+  and path (at most 2 hops, no WIDE3+ / TRACE / RELAY); saving needs the
+  admin login and a control-operator confirmation; needs config 'aprs'
+  callsign. agw_listener.py sends AGW 'V' (unproto via) frames only from
+  its own queue: built by the dashboard, ASCII, under the APRS callsign,
+  8 a minute, 3 s apart, 20 queued; never digipeats or relays. Messages /
+  acks / auto-replies go on RF only to stations heard on RF in the last
+  hour; a message is resent up to 3 times a minute apart until acked; the
+  RF beacon at most every 30 min. bpq-aprs.php sends a message on RF only
+  when APRS-IS fails and the addressee is heard on RF; RF tags in the
+  inbox; Modems panel Transmit line. The beacon thread now starts before
+  APRS-IS so the RF beacon goes out without the internet.
+
+### Fixed (patch 1.6.0-p17, 2026-11-29, K1AJD)
+- APRS map: symbols with an overlay character (the table byte is a letter
+  or digit, e.g. Winlink gateways' W over the red diamond) showed only the
+  diamond. The overlay is now drawn on top, as aprs.fi does, on the map,
+  the station list and Browse. Browse also drew overlay-table symbols from
+  the primary set and at the wrong scale.
+
+### Changed (patch 1.6.0-p16, 2026-11-29, asked by N3MEL)
+- Menu: Modems moved from the Admin panel to Station (Modems 🔒). The page
+  stays at /admin/modems.html, so the admin login still protects it, its
+  API and the AGW settings. The link shows only in a sysop's browser
+  (localStorage bpqSysop, set when an /admin/ page opens, as the
+  indicator light), so public visitors don't see it. NAV_VERSION
+  2026-11-29-1 on every page.
+
+### Changed (patch 1.6.0-p15, 2026-11-29, K1AJD / N3MEL)
+- APRS map: the station is no longer called "the BBS". Its marker is
+  named by its callsign (or Station Info's name) with its roles beside it
+  (Node · BBS · Chat · Winlink, from bpq32.cfg: APPLICATION lines,
+  LINMAIL / LINCHAT, CMS=1; config station 'roles' overrides;
+  station-info.php 'roles'). "BBS Info" is now "Station Info".
+- Beacon: a Symbol choice (BBS /B, packet node /n, Winlink gateway W
+  overlay on \a; station-storage.php beacon_symbol, bpq-aprs-daemon.py
+  BEACON_SYMBOLS); a beacon never set up starts as the station's own
+  position; the object name defaults to the callsign, not "TPRFN BBS";
+  the editor warns when Winlink already posts this station's gateway
+  (a beacon would add a second marker).
+
+### Fixed (patch 1.6.0-p14, 2026-11-29, asked by N3MEL)
+- APRS map: Winlink RMS gateways didn't show. The Winlink system posts
+  them as APRS objects, to the nearest mile (spaces for the last digits).
+  bpq-aprs-daemon.py read neither: objects and items were filed under the
+  station that sent them (one marker for all, jumping around; the known
+  object bug), and positions with spaces were dropped. Objects / items
+  are now keyed by their own name (sender kept), killed ones are removed,
+  ambiguous positions are read as the middle of the area. New 📧 Winlink
+  filter (W-overlay 'a' symbol, Winlink / RMS / WL2K in the comment, or
+  a WL- name); popups say Winlink gateway and who posted the object.
+
+### Added (patch 1.6.0-p12, settings in p13, 2026-11-29, K1AJD; the idea came from N3MEL)
+- **Sound modem on AGW (listen only).** config.php `'agw'` (off by
+  default): the APRS service connects to a sound modem's AGWPE port (UZ7HO
+  SoundModem, QtSoundModem, Dire Wolf; on this computer or another on the
+  LAN, never a public address). scripts/agw_listener.py sends only the
+  AGWPE requests that read (R, G, k, m, y and an optional P login), never
+  a frame that could transmit or connect. Raw frames are decoded (monitor
+  text for modems without them), third-party packets are skipped, and a
+  frame heard twice within 30 s counts once.
+  - APRS map: stations heard on RF get a green ring and an RF tag, a
+    popup line (when, direct or via which digipeater, modem port), a
+    📻 RF filter, RF-heard messages are tagged, and the status line names
+    the modem. The AGW link starts before APRS-IS, so RF keeps the map
+    going without the internet.
+  - Admin > Modems: a live panel for the modem (link, AGW version, frames
+    heard / APRS / sent, last heard, each port's transmit queue) with a
+    packet monitor (last 100 frames, APRS-only, callsign filter, pause).
+  - Settings on the Modems page (asked by K1AJD): ⚙ Settings in the
+    AGW panel turns it on or off and sets the modem's address, AGW port,
+    name and which modem ports to listen to. Test connection asks the
+    port for its version and port list (R and G only) so a KISS port or a
+    firewall is caught before saving; public addresses are refused.
+    Saved in data/agw-settings.json (over config.php 'agw'); the APRS
+    service's AGWManager picks a change up within 5 s, no restart.
+  - Installation Manual §10.20 (turning on AGW in each modem, Windows
+    firewall rule for the LAN only), User Guide §8 and Modems.
+
+### Fixed (patch 1.6.0-p1, 2026-11-27, K1AJD)
+- System Logs: a station's Msgs received / Msgs sent stayed 0. They counted
+  "Msg " lines, which BPQ's BBS log doesn't write per station. They now
+  come from the FBB/B2 exchange: '<CALL FS ...' answers our offers (sent),
+  '>CALL FS ...' answers theirs (received); + Y !n An = accepted, the rest
+  (- = ...) not counted. scripts/parse-system-logs.py (database) and
+  bpq-system-logs.html (file mode). The patch re-parses the last 30 days.
+
+### Added (patch 1.6.0-p11, 2026-11-28, asked by N3MEL)
+- **Indicator light** in the menu (bpq-alerts.js, loaded by
+  bpq-nav-loader.js): a bell beside the clocks lights up with a count for
+  unread personal BBS mail to the station / SYSOP / BBS Mail's extra
+  accounts (bpq_messages.is_read, kept in step with IMAP) and for APRS
+  inbox messages newer than this browser's aprsInboxSeen. Click: counts and
+  links (BBS Mail; /bpq-aprs.html#inbox opens the APRS Inbox). Polls
+  alerts-api.php (counts only; `'alerts' => false` turns it off) every
+  minute. Shown only in a browser that has opened an admin page
+  (localStorage bpqSysop), never to public visitors. NAV_VERSION
+  2026-11-28-1. User Guide §2.
+- p11 is cumulative (p1–p10).
+
+### Added (patch 1.6.0-p10, 2026-11-28, asked by N3MEL)
+- VARA HF Terminal: **⟵ Exit** next to Connect / Disconnect leaves the
+  terminal (ends a session first: D, release, scan restore, then leaves);
+  the sign-in screen has **✕ Cancel**. Both go back to the dashboard page
+  you came from, else RF Connections. The sign-in screen covers the menu,
+  so the browser's back arrow was the only way out.
+- p10 is cumulative (p1–p9).
+
+### Added (patch 1.6.0-p9, 2026-11-28, asked by N3MEL)
+- Modems page: a VARA-type modem on another computer (N3MEL: VARA HF and
+  Data2G on a Windows PC) now gets a status panel like the sound modems:
+  LinBPQ's link to it (its TCP connection to the modem's address) and the
+  stations LinBPQ heard on its port today (net_mheard, like MH 5 / MH 6),
+  instead of only a note that its window can't be shown. Ports with
+  DRIVER=VARAHF are recognised as VARA-type (they weren't), and "ID text"
+  without "=" is read as the port's name (N3MEL's Data2G port).
+- p9 is cumulative (p1–p8, and the backup fix below).
+
+### Fixed (2026-11-28, found answering N3MEL's backup question)
+- Nightly backup (scripts/bpq-backup.sh) left out the BBS Mail store
+  (/var/mail/bpq-dashboard, Dovecot Maildirs) and the dashboard's logs and
+  history (/var/log/bpq-dashboard): both are outside its PATHS. They're now
+  always added when present, also with older backup.conf files.
+
+### Added (patch 1.6.0-p8, 2026-11-28, asked by N3MEL)
+- VARA HF Terminal **Modem menu**: VARA HF, Data2G and Mercury ports (all
+  LinBPQ's VARA driver) listed from bpq32.cfg by bpq-vara-daemon.py
+  (ws action `modems`: port, ID, kind, INTERLOCK, own RIGCONTROL, and the
+  port whose radio tunes it). `connect` takes `port` (must be one of
+  them). A port that borrows another port's radio through its INTERLOCK
+  group (N3MEL: Data2G port 6, IC-7300 on VARA port 5) gets `RADIO o
+  SCANSTOP` and `RADIO o <freq> <mode>` before `ATT`, and `RADIO o
+  SCANSTART 15` after `D`. A port tuned by a top-level RADIO n of its
+  interlock group (ARSSYSTEM) keeps the RADIO 2 rewrite. BW is sent only
+  to VARA. The page QSYs before opening the session (was after attach).
+  Attach/tuning replies are shown in the terminal. User Guide §7.
+
+### Added (2026-11-28, for KE4QCM)
+- tools/support-report.sh: one text file for troubleshooting help:
+  versions, patches, system check, the failing/warning lines of Install
+  Check and Health Check (run from the command line), service states and
+  their recent warnings/errors, /var/log/bpq-dashboard tails, web server
+  errors, cron jobs, LinBPQ port summary, listening ports. Changes nothing;
+  masks passwords/passcodes/keys/tokens (USER=/PASSWORD=/CMSPASS= lines,
+  key => value, user:pass@ URLs); config.php is not included. Runs on any
+  1.5.x/1.6.x install, so it can be sent on its own.
+
+### Added (patch 1.6.0-p7, 2026-11-28, asked by N3MEL)
+- APRS map range is a setting: config aprs.range_km (10–500, default 80)
+  sets the daemon's default r/lat/lon/N filter and the map's circle (was a
+  hard-coded 50-mile circle with an 80 km filter). A custom aprs.filter's
+  r/…/N sets the circle instead. User Guide §8. p7 is cumulative.
+
+### Fixed (patch 1.6.0-p6, 2026-11-28, reported by N3MEL)
+- VARA HF Terminal: the radio kept scanning and wasn't retuned on stations
+  whose rig control isn't an FLRIG "RADIO 2" block (N3MEL: radio and VARA
+  on a Windows PC), yet the page said "set". When set_freq can't rewrite
+  RADIO 2 (cfg_rewritten=false) the page now says the radio is tuned when
+  the session opens and, once attached, sends BPQ's `RADIO <freq> <mode>`
+  (ATTACH already stops scanning; BPQ resumes ~15 s after disconnect). The
+  mode is config radio.bpq_mode, else a recognised radio's profile; for an
+  unrecognised radio without it, the page says how to set it instead of
+  guessing (a wrong mode could take the radio out of its data mode).
+- VARA HF Terminal: attach errors from BPQ ("port in use", and now
+  "interlocked port is in use") were sent as events the page ignored; it
+  only said "BPQ login or VARA attach failed". They're shown now.
+- p6 is cumulative (p1–p5 and these).
+
+### Fixed (patch 1.6.0-p5, 2026-11-28, reported by N3MEL)
+- APRS map empty since p2 ("No stations", daemon live, messages still
+  arriving): p2 appended g/<APRS callsign> to the APRS-IS filter. After it,
+  N3MEL's daemon got only messages for his callsign and no position
+  packets (stations aged out 12 h later; Install Check showed 2 packets
+  since the restart). Removed: APRS-IS already delivers messages for the
+  login callsign while it beacons.
+- Telnet page appeared to stall after connecting on stations whose telnet
+  greeting doesn't end in '>' (N3MEL): bpq-telnet-daemon.py waited the full
+  5 s for a '>' before showing anything. It now stops at '>' or once the
+  greeting has arrived and the line is quiet for ~1 s.
+- p5 is cumulative (p1–p4 and these).
+
+### Fixed (patch 1.6.0-p4, 2026-11-28, K1AJD)
+- Menu dropdowns opened underneath the map on the APRS page (and the other
+  map pages: RF Connections, Connects, System Logs, NWS): Leaflet's layers
+  (z-index 200–700) sat above the menu (50), so a dropdown over the map
+  was hidden wherever tiles, circles or markers were. `.leaflet-container
+  {z-index:0}` keeps the map's layers inside the map. p4 is cumulative
+  (p1, p2, p3 and this).
+
+### Fixed (patch 1.6.0-p3, 2026-11-28, reported by N3MEL)
+- VARA HF Terminal: "BPQ login or VARA attach failed" on stations whose
+  telnet greeting (CTEXT) is custom and doesn't end in a prompt or list the
+  nodes (N3MEL: "Welcome to N3MEL's Telnet Server / Enter ? for list of
+  commands"). bpq-vara-daemon.py logged "login state unclear" and gave up.
+  Now, if the login wasn't refused (user:/password/invalid/sorry/denied in
+  the reply) and the session isn't in the BBS, it's taken as the Node
+  (BPQ's node has no prompt). p3 holds only this fix.
+
+### Added (patch 1.6.0-p2, 2026-11-27, requested by N3MEL)
+- APRS page **Inbox kept by the APRS service**: messages to the station's
+  APRS callsign go to cache/aprs/inbox.json (500 max) and stay until the
+  sysop deletes them (Delete / Delete all; bpq-aprs.php ?action=inbox,
+  POST inbox_delete with the admin login). It used to be rebuilt in the
+  browser from the last 200 messages heard in the area, so messages dropped
+  off and couldn't be deleted. Unread = newer than when this browser last
+  opened the Inbox. Sent messages are listed with their ack status
+  (cache/aprs/sent.json, written by sendmsg).
+- **Acks**: bpq-aprs-daemon.py acknowledges every message to the APRS
+  callsign that carries a number ({nn}, also reply-ack {nn}AB); resends of
+  the same message are stored once. Incoming ack/rej mark the matching
+  sent message. (p2 also added g/<callsign> to the login filter; p5 took it
+  out again, see below.) Message numbers from the page now start
+  from the clock (they were 001 on every page load).
+- **Auto-reply** (BBS Info): `[AA] text`, once per sender per 6 h, never to
+  another auto-reply or to a station messaged in the last 2 h; settings
+  autoreply_enabled / autoreply_text in data/stations/bbs-info.json
+  (station-storage.php checks them: ASCII, no | ~ {, 62 characters).
+- Docs: User Guide §8 (Inbox, Auto-reply).
+
+### Added
+- tools/apply-patch.sh: applies a patch (a few corrected files between
+  releases): checks its MD5SUMS and the installed version, backs up what it
+  replaces (with an --undo), keeps owners and modes, updates the installed
+  MANIFEST.md5 so the next update.sh sees them as the dashboard's own, logs
+  to /etc/bpq-dashboard/patches.log, then runs the patch's finishing step.
+
 ## [1.6.0] - 2026-11-27
 
 General release. No code changes beyond 1.5.102; the version moves to 1.6
@@ -91,7 +380,7 @@ to mark the dashboard ready for any LinBPQ sysop.
   closes), active page → its group and Admin highlighted (`modems` added to
   the Admin keys), groups whose pages are all switched off are hidden, the
   station line filled from station-info.php, pages without a tab icon get
-  `/favicon.svg`. Menu cache 2026-11-27-3.
+  `/favicon.svg`. Menu cache 2026-11-28-1.
 - The menu always spans the whole window at the very top, also on pages
   that put their content in a centred column with padding (the admin
   pages, Email, Chat, System Logs, NWS …); there it had only the column's

@@ -33,8 +33,39 @@ return [
     'aprs' => [
         'callsign' => 'YOURCALL-1',         // APRS-IS login (callsign-SSID)
         'passcode' => '-1',                 // Your APRS-IS passcode; -1 = receive-only (APRS page can't send, no BBS beacon)
-        'filter'   => '',                   // APRS-IS server filter; empty = r/<station lat>/<lon>/80
+        'range_km' => 80,                   // map range in km: the circle and the default filter (v1.6.1)
+        'filter'   => '',                   // APRS-IS server filter; empty = r/<station lat>/<lon>/<range_km>
         // 'server' => 'rotate.aprs2.net:14580', // optional: APRS-IS server the APRS page sends through
+    ],
+
+    // ---- LinBPQ's own AGW port as a packet monitor (v1.6.1, optional) ----
+    // With AGWPORT=8001 in bpq32.cfg's main section, LinBPQ passes on what
+    // every LinBPQ port hears and sends. Station > Modems shows it as a live
+    // packet monitor. Monitor only: never transmits, not put on the APRS map.
+    // Easier: Station > Modems > LinBPQ packet monitor > Settings.
+    // 'agw_bpq' => ['enabled' => false, 'host' => '127.0.0.1', 'port' => 8001, 'name' => 'LinBPQ', 'ports' => []],
+
+    // ---- Sound modem on AGW (v1.6.1, optional, LISTEN ONLY) ----
+    // UZ7HO SoundModem, QtSoundModem and Dire Wolf offer an AGWPE port
+    // (normally TCP 8000) that several programs can share with LinBPQ. With
+    // this on, the APRS service (bpq-aprs) reads it: APRS heard on the radio
+    // goes on the APRS map (green ring, 📻 RF filter) and Station > Modems gets
+    // a live panel with a packet monitor. The dashboard never transmits
+    // through it. The modem must be on this station's own network.
+    // Easier: Station > Modems > Sound modem on AGW > Settings (saved in
+    // data/agw-settings.json, which takes precedence; no restart needed).
+    // After a change here: sudo systemctl restart bpq-aprs
+    'agw' => [
+        'enabled' => false,
+        'host'    => '127.0.0.1',   // the computer the sound modem runs on (e.g. a Windows PC on the LAN)
+        'port'    => 8000,          // its AGW port
+        'name'    => 'Sound modem', // shown on the Modems page and the APRS map
+        'ports'   => [],            // modem ports to listen to (1 = first); empty = all
+        // 'user' => '', 'pass' => '', // only if the modem asks for an AGW login
+        // Transmit (off unless switched on; easier on the Modems page, which asks the
+        // control operator to confirm). Under 'aprs' callsign, at most 8 frames a minute:
+        // 'tx' => ['enabled' => false, 'port' => 1, 'path' => 'WIDE1-1,WIDE2-1',
+        //          'messages' => true, 'acks' => true, 'autoreply' => false, 'beacon' => false],
     ],
 
     // ---- Map tiles (APRS page) ----

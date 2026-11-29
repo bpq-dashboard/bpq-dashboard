@@ -129,6 +129,11 @@
                         <a href="/bpq-traffic.html"        class="bpq-nav-link" data-page="traffic">Traffic<small>Messages in and out by day</small></a>
                         <a href="/bpq-system-logs.html"    class="bpq-nav-link" data-page="system">System Logs<small>Live BPQ logs, heard lists</small></a>
                         <a href="/bpq-connect-log.html"    class="bpq-nav-link" data-page="connects">Connects<small>Who connected, and how</small></a>
+                        <!-- v1.6.1 (asked by N3MEL): Modems moved here from Admin. Still /admin/, so the
+                             admin login protects the page and its settings; shown only in a sysop's browser -->
+                        <a href="/admin/modems.html"       class="bpq-nav-link bpq-nav-sysop" data-page="modems">Modems 🔒<small>VARA, sound modems, packet monitor</small></a>
+                        <!-- v1.6.1: the read-only Modems view, for visitors, only when the sysop shares it -->
+                        <a href="/bpq-modems.html"         class="bpq-nav-link bpq-nav-pubmodems" data-page="modems-public" style="display:none">Modems<small>Live packet monitor, read-only</small></a>
                     </div>
                 </div>
                 <div class="bpq-nav-group" data-group="mail" style="--g:#58a6ff">
@@ -170,7 +175,7 @@
                 </div>
             </div>
 
-            <a href="/BPQ-Dashboard-v1.6.0-User-Guide.pdf" target="_blank" rel="noopener"
+            <a href="/BPQ-Dashboard-v1.6.1-User-Guide.pdf" target="_blank" rel="noopener"
                class="bpq-nav-guide bpq-nav-link-guide" data-page="guide"
                title="BPQ Dashboard User Guide (PDF)">Guide</a>
 
@@ -185,7 +190,6 @@
                     <a href="/admin/system-audit.html"    class="bpq-nav-link" data-page="audit">System Audit<small>Server health check</small></a>
                     <a href="/admin/linbpq-status.html"   class="bpq-nav-link" data-page="linbpq">LinBPQ Status<small>Starts, restarts, console</small></a>
                     <a href="/admin/node-debug.html"      class="bpq-nav-link" data-page="nodedebug">Node Debug<small>Debug log, explained</small></a>
-                    <a href="/admin/modems.html"          class="bpq-nav-link" data-page="modems">Modems<small>VARA, Mercury, Data2G, watch-only</small></a>
                     <a href="/admin/audio-map.html"       class="bpq-nav-link" data-page="audio">Audio Map<small>Which program uses which card</small></a>
                     <a href="/admin/firewall-status.html" class="bpq-nav-link" data-page="firewall">Firewall<small>Ports and fail2ban</small></a>
                     <a href="/admin/log-viewer.html"      class="bpq-nav-link" data-page="logs">Logs<small>Every log file</small></a>

@@ -1,6 +1,6 @@
 # BPQ Dashboard
 
-**Version 1.6.0**
+**Version 1.6.1**
 **User Manual & Installation Guide**
 *Amateur Radio Packet Node Operations Suite*
 
@@ -87,6 +87,17 @@ How to use each page is in the **User Guide** (`USER-GUIDE.md`, and the 📖 Gui
 ---
 
 ## 2. What's New
+
+### In v1.6.1
+
+Everything from the 1.6.0 patches (p1 to p19). Stations on 1.6.0, patched or not, update with `sudo bash update.sh`; nothing extra to do. The new radio features are off until you switch them on.
+
+- **APRS messaging** (User Guide §8): the inbox keeps messages to your station until you delete them; numbered messages are acknowledged automatically; your sent messages show whether they were received; an optional auto-reply (Station Info); the 🔔 bell beside the clocks lights for new APRS messages and personal BBS mail (sysop browsers only). The map's range is a setting (`'aprs' => ['range_km' => 80]`).
+- **APRS map:** Winlink gateways and other objects appear under their own names with their overlay symbol (the W), with a 📧 Winlink filter; Mic-E and compressed positions (Kenwood / Yaesu radios, many trackers) are read; the station is named by its callsign and roles (Node · BBS · Winlink) in **Station Info**, and the beacon has a symbol choice.
+- **Sound modem on AGW** (§10.20): the dashboard connects to UZ7HO SoundModem, QtSoundModem or Dire Wolf on this computer or another one on your network. Stations heard on the radio go on the APRS map (green ring, 📻 RF filter), Station → Modems shows a live panel and packet monitor, set up with ⚙ Settings on that panel. Optional transmitting: messages, acks, auto-reply and the beacon on RF, only to stations heard there, at most 8 frames a minute, never digipeating.
+- **VARA HF Terminal:** works where rig control is inside the VARA port and where ports share a radio (INTERLOCK); a Modem menu (VARA HF, Data2G, Mercury); attach errors shown; ⟵ Exit and ✕ Cancel. A custom telnet greeting no longer stops the login. `'radio' => ['bpq_mode' => 'USB 2 D']` sets the mode for radios BPQ doesn't know.
+- **Modems** moved to the **Station** menu (still behind the admin login, shown only in a sysop's browser); VARA modems on another computer get status panels.
+- **Other:** System Logs counts each station's messages received and sent; menus open over the maps; backups include the BBS mail store and the dashboard's logs; `tools/support-report.sh` writes a masked report to email when asking for help; `tools/apply-patch.sh` applies small patches between releases.
 
 ### In v1.6.0 — general release
 
@@ -713,14 +724,14 @@ Open a terminal on the LinBPQ computer and run these four lines:
 sudo apt update
 sudo apt install -y wget unzip
 cd ~
-wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.0.zip
+wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.1.zip
 ```
 
 Then unpack it and go into the new folder:
 
 ```bash
 unzip bpq-dashboard.zip
-cd bpq-dashboard-1.6.0
+cd bpq-dashboard-1.6.1
 ```
 
 > If you downloaded the zip with a web browser instead, it is probably in your Downloads folder. Use `cd ~/Downloads` before the `unzip` line.
@@ -855,7 +866,7 @@ Use the arrow keys to move. To save, press **Ctrl+O** then **Enter**. To exit, p
 
 - **CARTO map key (APRS map):** see *Get a CARTO map key* just below. If you skipped it in the installer, the APRS map shows "API KEY REQUIRED" across every tile until you add it.
 
-- **Send on APRS-IS:** by default the APRS map only *receives*. To send messages, or to beacon your BBS to aprs.fi (APRS Map → 🏠 BBS Info → Edit), set your passcode in the `'aprs'` section: `'passcode' => 'YOUR_PASSCODE',`. Get your passcode from https://apps.magicbug.co.uk/passcode/. Then run `sudo systemctl restart bpq-aprs`. You don't need LinBPQ's own APRS (`APRSDIGI`) for either; if you do run it, give it a different SSID from the dashboard's.
+- **Send on APRS-IS:** by default the APRS map only *receives*. To send messages, or to beacon your station to aprs.fi (APRS Map → 🏠 Station Info → Edit), set your passcode in the `'aprs'` section: `'passcode' => 'YOUR_PASSCODE',`. Get your passcode from https://apps.magicbug.co.uk/passcode/. Then run `sudo systemctl restart bpq-aprs`. You don't need LinBPQ's own APRS (`APRSDIGI`) for either; if you do run it, give it a different SSID from the dashboard's.
 - **VARA HF hub:** if you run a VARA HF hub, put its call-SSID in `'hub' => 'W1AW-7',` (in the `'station'` section) to get band and frequency history on RF Connections.
 - **flrig (rig control):** the `'radio'` section, if you skipped it in the installer.
 - **QRZ.com locations on the maps:** with a QRZ XML data subscription, put your QRZ login in the `'qrz'` section (password in single quotes). Without it, US stations are still placed through callook.info. Check it with `sudo -u www-data php /var/www/bpq-dashboard/callsign-lookup.php --qrz-test` (never shows the password).
@@ -2372,6 +2383,55 @@ Settings (all optional) in `config.php`:
 
 **Not yet** (later releases): reading from outside your network (needs port 993 forwarded and fail2ban watching Dovecot), sending and replying from the mail app through the BBS (LinBPQ's own SMTP on 127.0.0.1:25 is the likely route), and the BBS's own read marks (BPQ has no command for them).
 
+### 10.20 Sound modem on AGW: RF APRS and a packet monitor (optional, v1.6.1)
+
+Sound modems offer the **AGWPE** protocol on a TCP port (normally 8000) besides KISS. AGW is made for several programs at once, so LinBPQ, an APRS program such as PinPoint and the dashboard can all use the same modem. With it, the APRS map also shows stations heard on the radio (and keeps working without the internet), and Station → Modems gets a live panel with a packet monitor. **The dashboard only listens:** it never transmits or connects through the modem. LinBPQ keeps its own KISS (or UZ7HO) connection; nothing changes for it.
+
+1. **Turn on the modem's AGW server.**
+   - *UZ7HO SoundModem (Windows):* Settings → Devices → **AGWPE Server Port** 8000, **Enabled** ticked; OK, then restart SoundModem.
+   - *QtSoundModem:* Settings → Devices → **AGW Port** 8000, **Enabled** ticked, then restart it (with `nogui`, set it once with the window open, or in its .ini file).
+   - *Dire Wolf:* `AGWPORT 8000` in `direwolf.conf` (on by default).
+2. **If the modem runs on another computer, let the station reach it, from your own network only.** On Windows (PowerShell as Administrator):
+   ```powershell
+   New-NetFirewallRule -DisplayName "AGW (sound modem) from the LAN" -Direction Inbound -Protocol TCP -LocalPort 8000 -RemoteAddress LocalSubnet -Action Allow
+   ```
+   On Linux with ufw: `sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp` (your network's range). Never forward port 8000 on the router: anyone who reaches an AGW port can make the radio transmit. Test from the station: `nc -zv <modem computer> 8000`.
+3. **Tell the dashboard.** Easiest: Station → Modems → *Sound modem on AGW* → **⚙ Settings**: tick *Listen to this sound modem*, the computer's address and the AGW port, **Test connection**, choose the modem ports to listen to, **Save** (picked up within seconds, no restart; skip step 4). Or in `config.php`:
+   ```php
+   'agw' => [
+       'enabled' => true,
+       'host'    => '192.168.1.50',      // the modem's computer (127.0.0.1 if it's this one)
+       'port'    => 8000,
+       'name'    => 'UZ7HO SoundModem',
+       'ports'   => [],                  // modem ports to listen to (1 = first); empty = all
+   ],
+   ```
+   The address must be on the station's own network (a private, loopback or link-local address); a public address is refused. Only if the modem asks for an AGW login, add `'user'` and `'pass'`.
+4. **After a config.php change, restart the APRS service** (it runs the AGW link): `sudo systemctl restart bpq-aprs`, then `sudo journalctl -u bpq-aprs -n 20` should show `AGW: connected to …`.
+5. **Check:** Station → Modems shows the modem's panel as *connected*, with its ports and frames arriving in the packet monitor. On the APRS page, the line under the toolbar says *📻 RF: <name>* and stations heard on the radio get a green ring (📻 **RF** shows only them).
+
+6. **Transmitting (optional).** In the same ⚙ Settings, tick *Also transmit through this modem*, choose the modem port and path (default `WIDE1-1,WIDE2-1`), tick what may go out on RF (messages you send, acks to messages heard on the radio, auto-reply, station beacon), tick the control-operator box and **Save**. It transmits under config.php's `'aprs'` callsign; the modem keys the radio with its own PTT setting, so check that first. Watch the panel's *Transmit* line (frames sent, last one, anything dropped by the 8-a-minute limit) and the packet monitor, where the dashboard's frames show as sent (↑).
+
+If the panel says *nothing answers*: the modem isn't running, its AGW server is off, or the port differs. *No answer*: usually the firewall on the modem's computer. *N waiting to send* that never clears: the modem can't transmit (PTT, or the channel stays busy).
+
+To switch it off: `'enabled' => false` and restart bpq-aprs.
+
+### 10.21 LinBPQ's AGW port as a packet monitor (optional, v1.6.1)
+
+LinBPQ can act as an AGW server itself and pass on what every LinBPQ port hears and sends. The dashboard can read that as a second, monitor-only source:
+
+1. Stop LinBPQ, add to the **main section** of bpq32.cfg (near NODECALL) a port that nothing else uses, for example:
+   ```
+   AGWPORT=8001
+   ```
+   (8000 is usually a sound modem's AGW port.) Start LinBPQ again. LinBPQ's documentation describes `AGWMASK`, which limits which ports it passes on.
+2. Station → Modems → *LinBPQ packet monitor* → **⚙ Settings**: tick *Watch LinBPQ's own AGW port*, computer `127.0.0.1`, port `8001`, **Test connection** (it lists LinBPQ's ports), choose the ports, **Save**. Picked up within seconds.
+3. Keep the port on this computer: LinBPQ's AGW port accepts connections that can transmit, so don't open it in the firewall or forward it. The dashboard itself only reads it.
+
+### 10.22 Sharing the Modems page read-only (optional, v1.6.1)
+
+On Station → Modems, the 🌐 *Public view* bar's **Turn on** gives visitors a read-only copy at Station → Modems (`/bpq-modems.html`): the AGW panels' status and packet monitors (untick *show the packet monitors* to share the status only). No modem addresses, settings, error texts, window pictures, Mercury or Data2G. **Turn off** hides it again; the visitors' menu link follows within about 5 minutes (the station information is cached).
+
 ## 11. Security Hardening
 
 > **Important:** Do not skip this section if your server is accessible from the internet.
@@ -2785,7 +2845,7 @@ Hard-refresh the page (Ctrl+Shift+R). If still no response, clear the `bpq-dark-
 | `/var/log/bpq-dashboard/` | The dashboard's own logs: daemons, Email Client, message-text job, NWS posting, parsers, forwarding tools, VARA download (v1.5.19) |
 | `/var/lib/bpq-dashboard/` | Copies the dashboard keeps (the PKTNET forms replaced by an update, for Undo) |
 | `/var/www/bpq-dashboard/cache/` | Runtime state — managed automatically |
-| `/var/www/bpq-dashboard/data/` | Partners lists, BBS station info, saved locations, backups |
+| `/var/www/bpq-dashboard/data/` | Partners lists, APRS Station Info, the sound modem's AGW settings (`agw-settings.json`), saved locations, backups |
 | `/var/www/bpq-dashboard/yapp-files/` | Files received by YAPP (behind the admin login) |
 | `/var/www/bpq-dashboard/scripts/` | Daemons, parsers and tools — the services run them from here |
 | `/etc/systemd/system/` | `bpq-telnet`, `bpq-chat`, `bpq-aprs`, `bpq-vara`, `vara-logger`, `rig-history-poller` services; `message-bodies` and `bulletin-retention` timers |
@@ -2885,10 +2945,10 @@ Replace `YOUR_SERVER_IP` with your server's actual IP or hostname.
 | Install Check | `http://YOUR_SERVER_IP/install-check.php` (admin login) |
 | Health Check | `http://YOUR_SERVER_IP/health-check.php` (admin login) |
 | NTS Report | `http://YOUR_SERVER_IP/nts-forwarding-report.php` (admin login) |
-| User Guide (PDF) | `http://YOUR_SERVER_IP/BPQ-Dashboard-v1.6.0-User-Guide.pdf` |
+| User Guide (PDF) | `http://YOUR_SERVER_IP/BPQ-Dashboard-v1.6.1-User-Guide.pdf` |
 
 ---
 
-**73 — BPQ Dashboard v1.6.0 — Amateur Radio Packet Node Operations Suite**
+**73 — BPQ Dashboard v1.6.1 — Amateur Radio Packet Node Operations Suite**
 
 *Open source · https://github.com/bpq-dashboard/bpq-dashboard*

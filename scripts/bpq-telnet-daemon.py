@@ -1029,8 +1029,25 @@ class TelnetSession:
             await self.writer.drain()
             log.info(f"Session {self.session_id}: sent password")
 
-            # Step 5: read welcome banner up to node prompt
-            banner = await read_until(b'>', timeout=5.0)
+            # Step 5: read the welcome banner. BPQ's node has no prompt and a
+            # station's greeting (CTEXT) needn't end in '>' (N3MEL: "Welcome
+            # to ... Enter ? for list of commands"), so stop at '>' or once
+            # the banner has arrived and the line has been quiet for ~1 s,
+            # instead of always waiting the full 5 s (v1.6.1).
+            banner = b''
+            deadline = asyncio.get_event_loop().time() + 5.0
+            while asyncio.get_event_loop().time() < deadline:
+                try:
+                    chunk = await asyncio.wait_for(self.reader.read(512), timeout=1.0)
+                except asyncio.TimeoutError:
+                    if banner.strip():
+                        break               # greeting in, line quiet: done
+                    continue
+                if not chunk:
+                    break
+                banner += chunk
+                if b'>' in self.strip_telnet_iac(banner)[-40:]:
+                    break
             if banner:
                 clean = self.strip_telnet_iac(banner)
                 if clean.strip():

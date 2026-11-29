@@ -274,6 +274,8 @@
             0%, 100% { opacity: 1; }
             50% { opacity: 0.5; }
         }
+        /* v1.6.1: keep the map's layers inside the map, so the menu's dropdowns open over it */
+        .leaflet-container{z-index:0}
     </style>
     <style id="bpq-dark-mode">
     /* Dark Mode — auto-detects OS preference, manual toggle in nav */
@@ -406,7 +408,7 @@
 <body data-nav-page="system">
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
 
     <!-- Modern Navigation with gradient -->
     
@@ -418,7 +420,7 @@
             <div class="rf-title">
                 <div class="rf-title-line">
                     <h1>System Logs</h1>
-                    <span class="rf-ver">v1.6.0</span>
+                    <span class="rf-ver">v1.6.1</span>
                 </div>
                 <div class="rf-sub">
                     <span id="dateRange">Loading…</span>
@@ -1810,21 +1812,19 @@
                     }
                     
                     // Count messages - determine direction
-                    if (line.includes('Msg ')) {
-                        // Try to determine if message is incoming or outgoing
-                        // Format examples:
-                        // >CALLSIGN  Msg 1234 ... (outgoing)
-                        // <CALLSIGN  Msg 1234 ... (incoming)
-                        // ?CALLSIGN  Msg 1234 ... (routing/info)
-                        
-                        if (line.includes('>')) {
-                            stats.stationDetails[callsign].messagesTx++;
-                        } else if (line.includes('<') || line.includes('?')) {
-                            stats.stationDetails[callsign].messagesRx++;
-                        } else {
-                            // Default to Rx if direction unclear
-                            stats.stationDetails[callsign].messagesRx++;
+                    // v1.6.1: messages = offers the other side accepted in the FBB
+                    // exchange: '<CALL FS ++' answers our offers (sent),
+                    // '>CALL FS +-' answers theirs (received). + Y !n An = accepted.
+                    const fsm = line.match(/^\d{6}\s+\d{2}:\d{2}:\d{2}\s+([<>])\S+\s+FS\s+(\S+)/i);
+                    if (fsm) {
+                        let acc = 0; const c = fsm[2].toUpperCase();
+                        for (let k = 0; k < c.length; k++) {
+                            const ch = c[k];
+                            if (ch === '!' || ch === 'A') { while (k + 1 < c.length && /\d/.test(c[k + 1])) k++; acc++; }
+                            else if (ch === '+' || ch === 'Y') acc++;
                         }
+                        if (fsm[1] === '<') stats.stationDetails[callsign].messagesTx += acc;
+                        else stats.stationDetails[callsign].messagesRx += acc;
                     }
                 }
                 
@@ -2810,7 +2810,7 @@
             doc.setTextColor(150);
             doc.setFontSize(8);
             doc.setFont('helvetica', 'normal');
-            doc.text(`BPQ Dashboard v1.6.0 - ${lineCount} entries exported`, pageWidth / 2, pageHeight - 10, { align: 'center' });
+            doc.text(`BPQ Dashboard v1.6.1 - ${lineCount} entries exported`, pageWidth / 2, pageHeight - 10, { align: 'center' });
             
             // Generate filename
             const dateStr = new Date().toISOString().slice(0, 10);

@@ -70,6 +70,8 @@
             .table-responsive { font-size: 0.75rem; }
             .table-responsive th, .table-responsive td { padding: 0.5rem 0.25rem !important; }
         }
+        /* v1.6.1: keep the map's layers inside the map, so the menu's dropdowns open over it */
+        .leaflet-container{z-index:0}
     </style>
     <style id="bpq-dark-mode">
     /* Dark Mode — auto-detects OS preference, manual toggle in nav */
@@ -448,7 +450,7 @@
     <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
          Replaces the previously-duplicated <nav> block. The active link is
          driven by the data-nav-page attribute on <body>. -->
-    <script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+    <script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
     <script src="rf-modem-report.js?v=1.5.83" defer></script>
 
     <!-- ═══ v1.5.44 RF Connections redesign ("layout A") ══════════════════════
@@ -470,7 +472,7 @@
             <div class="rf-title">
                 <div class="rf-title-line">
                     <h1>RF Connections</h1>
-                    <span class="rf-ver">v1.6.0</span>
+                    <span class="rf-ver">v1.6.1</span>
                 </div>
                 <div class="rf-sub">
                     <span id="dateRange">Loading...</span>
@@ -7723,7 +7725,7 @@
                 </div>
                 
                 <p style="color: #666; font-size: 0.75rem; text-align: center; margin-top: 20px;">
-                    Generated: ${new Date().toISOString()} | BPQ Dashboard v1.6.0 | HF Efficiency Report
+                    Generated: ${new Date().toISOString()} | BPQ Dashboard v1.6.1 | HF Efficiency Report
                 </p>
             `;
             

@@ -852,6 +852,33 @@ foreach ($daemons as [$u, $what, $hb, $maxAge, $optional]) {
     }
 }
 
+// v1.6.1: a sound modem on AGW (Station > Modems), read and optionally
+// transmitted through by bpq-aprs (scripts/agw_listener.py -> cache/agw)
+require_once dirname(__DIR__) . '/includes/station-config.php';
+$agwSet = bpq_config_section('agw');
+$agwPage = json_decode((string)@file_get_contents($WEB_ROOT . '/data/agw-settings.json'), true);
+if (is_array($agwPage)) foreach (['enabled', 'host', 'port', 'tx'] as $k) if (array_key_exists($k, $agwPage)) $agwSet[$k] = $agwPage[$k];
+if (!empty($agwSet['enabled'])) {
+    $ag = json_decode((string)@file_get_contents("$CACHE_DIR/agw/status.json"), true);
+    $where = ($agwSet['host'] ?? '127.0.0.1') . ':' . (int)($agwSet['port'] ?? 8000);
+    $txOn = !empty($agwSet['tx']['enabled']);
+    if (!is_array($ag) || ($ag['ts'] ?? 0) < time() - 120) {
+        $findings[] = finding('agw','application','warn','Sound modem on AGW: no status',
+            "The AGW link is switched on ($where) but the APRS service hasn't reported on it for a while; it runs the link.",
+            'sudo systemctl restart bpq-aprs; sudo journalctl -u bpq-aprs -n 20 --no-pager | grep -i agw');
+    } elseif (($ag['state'] ?? '') !== 'connected') {
+        $findings[] = finding('agw','application','warn','Sound modem on AGW not connected',
+            "Can't reach the sound modem's AGW port at $where: " . ($ag['error'] ?? 'not connected') . '.',
+            'Station > Modems > Sound modem on AGW > Settings > Test connection; Installation Manual §10.20.');
+    } else {
+        $q = array_sum(array_map(fn($p) => (int)($p['queue'] ?? 0), (array)($ag['ports'] ?? [])));
+        $detail = "Connected to $where (" . ($ag['label'] ?? 'sound modem') . '), ' . (int)($ag['frames'] ?? 0) . ' frames heard since ' . (isset($ag['since']) ? gmdate('H:i', (int)$ag['since']) . 'Z' : '?') . '. '
+                . ($txOn ? 'Transmit ON as ' . ($ag['tx']['call'] ?? '?') . ', ' . (int)($ag['tx_sent'] ?? 0) . ' sent, ' . (int)($ag['tx_dropped'] ?? 0) . ' dropped by the rate limit.' : 'Listen only.');
+        $findings[] = finding('agw','application', $q > 5 ? 'warn' : 'ok', 'Sound modem on AGW connected' . ($q > 5 ? ", $q frames waiting to send" : ''),
+            $detail . ($q > 5 ? ' Frames are stuck in the modem: check its PTT setting and whether the channel is busy.' : ''));
+    }
+}
+
 // v1.5.98: Admin > Modems' relay is started on request by its socket unit;
 // the service being stopped is normal (it exits after 10 idle minutes).
 [$sInst, $sAct, $sEn] = unit_state('bpq-modem-relay.socket');

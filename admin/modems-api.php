@@ -8,6 +8,9 @@
  * GET  modems-api.php?action=data2g&since=N    Data2G's waterfall rows, link, bursts (header X-Data2G-Session)
  * POST modems-api.php?action=d2g_login         {password} -> Data2G monitor session (kept in this browser only)
  * POST modems-api.php?action=d2g_logout        {token}
+ * GET  modems-api.php?action=agw               v1.6.1: the sound modem's AGW link + the last frames heard
+ * POST modems-api.php?action=agw_test          {host, port} -> is it an AGW port? its version and modem ports (reads only)
+ * POST modems-api.php?action=agw_save          {enabled, host, port, name, ports[]} -> data/agw-settings.json
  *
  * Nothing here can change a modem:
  * - window pictures come from the read-only root helper
@@ -122,6 +125,31 @@ function soundmodem_procs(): array {
     return $out;
 }
 
+/** v1.6.1: stations LinBPQ heard on a port: [last row or null, today's rows]. */
+function port_heard(?PDO $pdo, int $num): array {
+    $heard = []; $last = null;
+    if (!$pdo) return [null, []];
+    try {
+        $st = $pdo->prepare('SELECT callsign, heard_at, status FROM net_mheard WHERE port = ? ORDER BY heard_at DESC LIMIT 1');
+        $st->execute([$num]);
+        $last = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        $st = $pdo->prepare('SELECT callsign, heard_at, status FROM net_mheard WHERE port = ? AND heard_at >= ? ORDER BY heard_at DESC LIMIT 40');
+        $st->execute([$num, gmdate('Y-m-d 00:00:00')]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $heard[] = ['call' => $r['callsign'], 'at' => $r['heard_at'], 'connected' => $r['status'] === 'connected'];
+    } catch (Throwable $e) { /* System Logs tables not there yet */ }
+    return [$last, $heard];
+}
+
+function modems_pdo(): ?PDO {
+    static $pdo = false;
+    if ($pdo !== false) return $pdo;
+    $pdo = null;
+    if (is_file(dirname(__DIR__) . '/tprfn-db.php')) {
+        try { require_once dirname(__DIR__) . '/tprfn-db.php'; $pdo = tprfn_db(); } catch (Throwable $e) { $pdo = null; }
+    }
+    return $pdo;
+}
+
 /** LinBPQ's KISS-over-TCP ports with their modem's state and the stations heard today. */
 function kiss_modems(?array $socks): array {
     $ports = array_filter(bpq_linbpq_ports(), fn($p) => !empty($p['kiss_port']));
@@ -158,6 +186,126 @@ function kiss_modems(?array $socks): array {
     return $out;
 }
 
+const AGW_SETTINGS = __DIR__ . '/../data/agw-settings.json';
+// v1.6.1: two AGW sources: 'main' = a sound modem (may transmit), 'bpq' = LinBPQ's
+// own AGW port (AGWPORT in bpq32.cfg; a monitor of every LinBPQ port, never transmits)
+const AGW_SRC = [
+    'main' => ['file' => __DIR__ . '/../data/agw-settings.json',     'cfg' => 'agw',     'cache' => 'agw',     'name' => 'Sound modem', 'port' => 8000],
+    'bpq'  => ['file' => __DIR__ . '/../data/agw-bpq-settings.json', 'cfg' => 'agw_bpq', 'cache' => 'agw-bpq', 'name' => 'LinBPQ',      'port' => 8000],
+];
+const MODEMS_PUBLIC_FILE = __DIR__ . '/../data/modems-public.json';
+function modems_public(): array {
+    $p = json_decode((string)@file_get_contents(MODEMS_PUBLIC_FILE), true);
+    return ['enabled' => is_array($p) && !empty($p['enabled']), 'monitor' => !is_array($p) || !array_key_exists('monitor', $p) || !empty($p['monitor'])];
+}
+function agw_src(): string { $s = (string)($_GET['src'] ?? 'main'); return isset(AGW_SRC[$s]) ? $s : 'main'; }
+const AGW_KEYS = ['enabled', 'host', 'port', 'name', 'ports', 'tx'];
+const AGW_TX_WHY = ['messages', 'acks', 'beacon', 'autoreply'];
+// at most 2 hops; WIDE1-1 / WIDE2-n or a digi's callsign; never WIDE3+, TRACE or RELAY (as agw_listener.py)
+const AGW_HOP = '(?:WIDE[12]-[12]|(?!WIDE|TRACE|RELAY)[A-Z0-9]{1,6}(?:-(?:[0-9]|1[0-5]))?)';
+
+/** v1.6.1: config.php 'agw' with the choices made on this page on top
+ *  (the APRS service reads the same two, scripts/agw_listener.py). */
+function agw_settings(string $src = 'main'): array {
+    $S = AGW_SRC[$src];
+    $cfg = bpq_config_section($S['cfg']);
+    $page = json_decode((string)@file_get_contents($S['file']), true);
+    if (is_array($page)) foreach (AGW_KEYS as $k) if (array_key_exists($k, $page)) $cfg[$k] = $page[$k];
+    $o = ['src' => $src, 'enabled' => !empty($cfg['enabled']), 'host' => (string)($cfg['host'] ?? '127.0.0.1'),
+            'port' => (int)($cfg['port'] ?? $S['port']) ?: $S['port'], 'name' => (string)($cfg['name'] ?? $S['name']),
+            'ports' => array_values(array_map('intval', is_array($cfg['ports'] ?? null) ? $cfg['ports'] : [])),
+            'from_page' => is_array($page), 'login' => !empty($cfg['user']),
+            'tx' => agw_tx_clean($src === 'main' && is_array($cfg['tx'] ?? null) ? $cfg['tx'] : []),
+            'tx_call' => $src === 'main' ? agw_tx_call() : ''];
+    if ($src !== 'main') $o['tx']['enabled'] = false;     // LinBPQ's AGW: never transmits
+    return $o;
+}
+
+/** The station's APRS callsign, which RF transmissions go out under ('' if not set). */
+function agw_tx_call(): string {
+    $c = strtoupper(trim((string)(bpq_config_section('aprs')['callsign'] ?? '')));
+    return preg_match('/^[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?$/', $c) && $c !== 'YOURCALL-1' ? $c : '';
+}
+
+/** v1.6.1 transmit settings, cleaned: off unless switched on; defaults as recommended. */
+function agw_tx_clean(array $t): array {
+    $path = strtoupper(str_replace(' ', '', (string)($t['path'] ?? 'WIDE1-1,WIDE2-1')));
+    if ($path !== '' && !preg_match('/^' . AGW_HOP . '(?:,' . AGW_HOP . ')?$/', $path)) $path = 'WIDE1-1,WIDE2-1';
+    $o = ['enabled' => !empty($t['enabled']), 'port' => max(1, min(16, (int)($t['port'] ?? 1) ?: 1)), 'path' => $path];
+    foreach (AGW_TX_WHY as $w) $o[$w] = array_key_exists($w, $t) ? !empty($t[$w]) : in_array($w, ['messages', 'acks'], true);
+    return $o;
+}
+
+/** The modem's address must be on this station's own network (as the listener checks). */
+function agw_check_target(string $host, int $port): ?string {
+    if ($host === '' || strlen($host) > 253 || !preg_match('/^[A-Za-z0-9.\-:]+$/', $host)) return 'Type the address of the computer the sound modem runs on (e.g. 192.168.1.50, or 127.0.0.1 for this one)';
+    if ($port < 1 || $port > 65535) return 'The AGW port is a number from 1 to 65535 (usually 8000)';
+    if (!empty(bpq_config_section('agw')['allow_public'])) return null;
+    $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+    if (!$ips) return "The name $host doesn't resolve on the station";
+    foreach ($ips as $ip) {
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false)
+            return "$host is not an address on the station's own network. The dashboard only connects to a sound modem over your LAN: an AGW port open to the internet would let anyone key the radio.";
+    }
+    return null;
+}
+
+/** Ask an AGW port for its version (R) and ports (G): requests that only read. */
+function agw_probe(string $host, int $port): array {
+    $fp = @fsockopen(filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? "[$host]" : $host, $port, $errno, $errstr, 3);
+    if (!$fp) return ['ok' => false, 'error' => $errno === 111 || stripos($errstr, 'refused') !== false
+        ? "Nothing answers on $host:$port. Is the sound modem running, with its AGW server on and set to port $port?"
+        : "No answer from $host:$port ($errstr). Usually the firewall on the modem's computer: allow TCP $port from your network."];
+    stream_set_timeout($fp, 2);
+    $hdr = fn(string $k) => pack('CxxxCxCxa10a10VV', 0, ord($k), 0, '', '', 0, 0);
+    fwrite($fp, $hdr('R') . $hdr('G'));
+    $buf = ''; $ver = ''; $ports = null; $t0 = microtime(true);
+    while (microtime(true) - $t0 < 3 && ($ver === '' || $ports === null)) {
+        $chunk = fread($fp, 8192);
+        if ($chunk === false || ($chunk === '' && feof($fp))) break;
+        $buf .= $chunk;
+        while (strlen($buf) >= 36) {
+            $h = unpack('Cport/x3/Ckind/x/Cpid/x/a10from/a10to/Vlen/Vuser', substr($buf, 0, 36));
+            if ($h['len'] > 65536) { $buf = ''; break 2; }
+            if (strlen($buf) < 36 + $h['len']) break;
+            $data = substr($buf, 36, $h['len']); $buf = substr($buf, 36 + $h['len']);
+            $k = chr($h['kind']);
+            if ($k === 'R' && strlen($data) >= 8) { $v = unpack('Vmaj/Vmin', $data); $ver = $v['maj'] . '.' . $v['min']; }
+            if ($k === 'G') {
+                $ports = [];
+                foreach (array_slice(explode(';', rtrim($data, "\0")), 1) as $n => $d)
+                    if (trim($d) !== '') $ports[] = ['num' => $n + 1, 'name' => mb_substr(trim($d), 0, 80)];
+            }
+        }
+    }
+    fclose($fp);
+    if ($ver === '' && $ports === null) return ['ok' => false, 'error' => "$host:$port accepts a connection but doesn't answer like an AGW port. It may be the modem's KISS port: check the AGW port number in the modem's settings."];
+    return ['ok' => true, 'version' => $ver, 'ports' => $ports ?? []];
+}
+
+/** v1.6.1: what the APRS service's listen-only AGW client last wrote
+ *  (scripts/agw_listener.py -> cache/agw). */
+function agw_status(bool $frames = false, string $src = 'main'): array {
+    global $CACHE;
+    $set = agw_settings($src);
+    $dir = "$CACHE/" . AGW_SRC[$src]['cache'];
+    if (!$set['enabled']) return ['enabled' => false, 'src' => $src, 'settings' => $set];
+    $st = json_decode((string)@file_get_contents("$dir/status.json"), true);
+    if (!is_array($st)) return ['enabled' => true, 'state' => 'none', 'settings' => $set, 'host' => $set['host'], 'port' => $set['port'], 'label' => $set['name'],
+        'error' => 'The APRS service has not written the AGW status yet. It runs the AGW listener: sudo systemctl restart bpq-aprs, then: sudo journalctl -u bpq-aprs -n 20'];
+    if (($st['ts'] ?? 0) < time() - 90) { $st['state'] = 'stale';
+        $st['error'] = 'No news from the APRS service for ' . max(1, intdiv(time() - (int)($st['ts'] ?? 0), 60)) . ' min. Is bpq-aprs running? sudo systemctl status bpq-aprs'; }
+    if ($frames) {
+        $m = json_decode((string)@file_get_contents("$dir/monitor.json"), true);
+        $st['frames_list'] = is_array($m) ? array_reverse(array_slice($m['frames'] ?? [], -100)) : [];
+    }
+    if ((($st['host'] ?? '') !== $set['host'] || (int)($st['port'] ?? 0) !== $set['port']) && ($st['state'] ?? '') !== 'stale')
+        $st['state'] = 'starting';   // just changed on this page: the service picks it up within seconds
+    $st['settings'] = $set;
+    $st['src'] = $src;
+    return $st;
+}
+
 switch ($action) {
 
 case 'overview':
@@ -182,7 +330,7 @@ case 'overview':
     $gPort = !empty($g['enabled']) ? (int)$g['tnc_port'] : 0;
     $vara = [];
     foreach (bpq_linbpq_ports() as $num => $bp) {
-        if (($bp['driver'] ?? '') !== 'VARA' || empty($bp['tnc_port'])) continue;
+        if (!str_starts_with((string)($bp['driver'] ?? ''), 'VARA') || empty($bp['tnc_port'])) continue;
         $p = (int)$bp['tnc_port'];
         if ($p === $mPort || $p === $gPort) continue;      // Mercury and Data2G have their own panels
         $local = in_array(strtolower($bp['tnc_host'] ?? ''), ['127.0.0.1', 'localhost', '::1'], true);
@@ -192,6 +340,24 @@ case 'overview':
             'attached'  => $socks === null || !$local ? null : (bool)array_filter($socks, fn($x) => $x['state'] === '01' && ($x['lport'] === $p || $x['rport'] === $p))];
     }
     $o['vara_ports'] = $vara;
+    // v1.6.1: a VARA-type modem on another computer (N3MEL: VARA HF and
+    // Data2G on a Windows PC) can't be pictured from here, so it gets a
+    // status panel like the sound modems': LinBPQ's link to it and the
+    // stations LinBPQ heard on its port today (MH).
+    $remote = [];
+    foreach ($vara as $v) {
+        if ($v['local']) continue;
+        $bp = bpq_linbpq_ports()[$v['num']] ?? [];
+        [$last, $heard] = port_heard(modems_pdo(), (int)$v['num']);
+        $linked = $socks === null ? null : (bool)array_filter($socks, fn($x) => $x['state'] === '01' && $x['rport'] === $v['tnc_port']);
+        $remote[] = ['port' => $v['num'], 'name' => $v['name'],
+            'label' => preg_match('/DATA\s*2\s*G/i', $v['name']) ? 'Data2G' : (preg_match('/MERCURY/i', $v['name']) ? 'Mercury' : 'VARA HF'),
+            'addr' => ($bp['tnc_host'] ?? '?') . ':' . $v['tnc_port'],
+            'status' => $linked === null ? 'unknown' : ($linked ? 'up' : 'remote'),
+            'last_call' => $last['callsign'] ?? null, 'last_heard' => $last['heard_at'] ?? null,
+            'heard_today' => $heard, 'db' => modems_pdo() !== null];
+    }
+    $o['remote_modems'] = $remote;
     $ms = bpq_mercury_settings();
     $o['mercury'] = empty($m['enabled']) ? ['enabled' => false] : [
         'enabled' => true, 'status' => $m['status'], 'running' => $m['running'], 'attached' => $m['attached'],
@@ -205,9 +371,69 @@ case 'overview':
     // Dire Wolf ...): often run without a window (QtSoundModem nogui), so
     // they get a status panel: the program, LinBPQ's link, stations heard.
     $o['kiss'] = kiss_modems($socks);
+    $o['agw'] = agw_status();
+    $o['agw_bpq'] = agw_status(false, 'bpq');
+    $o['public'] = modems_public();
     $h = relay('/health');
     $o['relay'] = ['up' => !empty($h['ok']), 'error' => $h['error'] ?? ''];
     out($o);
+
+case 'agw':
+    out(['ok' => true] + agw_status(true, agw_src()));
+
+case 'public_save':     // v1.6.1: the public read-only view (bpq-modems.html), off by default
+    if ($method !== 'POST') out(['ok' => false, 'error' => 'POST only'], 405);
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    $pub = ['enabled' => !empty($in['enabled']), 'monitor' => !array_key_exists('monitor', $in) || !empty($in['monitor']),
+            'saved_at' => gmdate('Y-m-d H:i:s') . 'Z', 'saved_by' => (string)($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? '')];
+    $f = MODEMS_PUBLIC_FILE; $tmp = "$f.tmp";
+    if (@file_put_contents($tmp, json_encode($pub, JSON_PRETTY_PRINT)) === false || !@rename($tmp, $f))
+        out(['ok' => false, 'error' => "Couldn't write data/" . basename($f) . ': the web server needs write access to the data folder']);
+    out(['ok' => true, 'public' => modems_public()]);
+
+case 'agw_test':
+    if ($method !== 'POST') out(['ok' => false, 'error' => 'POST only'], 405);
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    $host = trim((string)($in['host'] ?? '')); $port = (int)($in['port'] ?? 0);
+    if ($e = agw_check_target($host, $port)) out(['ok' => false, 'error' => $e]);
+    out(agw_probe($host, $port));
+
+case 'agw_save':
+    if ($method !== 'POST') out(['ok' => false, 'error' => 'POST only'], 405);
+    $src = agw_src(); $SF = AGW_SRC[$src]['file'];
+    $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    if ($src !== 'main') { unset($in['tx']); }        // LinBPQ's AGW: never transmits
+    $new = ['enabled' => !empty($in['enabled']), 'host' => trim((string)($in['host'] ?? '')), 'port' => (int)($in['port'] ?? 0),
+            'name' => trim(preg_replace('/[^\P{C}]+/u', '', (string)($in['name'] ?? ''))), 'ports' => []];
+    if ($new['name'] === '') $new['name'] = AGW_SRC[$src]['name'];
+    if (mb_strlen($new['name']) > 40) out(['ok' => false, 'error' => 'Keep the name to 40 characters']);
+    foreach ((array)($in['ports'] ?? []) as $p) if (is_numeric($p) && (int)$p >= 1 && (int)$p <= 16) $new['ports'][] = (int)$p;
+    $new['ports'] = array_values(array_unique($new['ports'])); sort($new['ports']);
+    if ($new['enabled'] || $new['host'] !== '') { if ($e = agw_check_target($new['host'], $new['port'])) out(['ok' => false, 'error' => $e]); }
+    // v1.6.1: transmit (off unless asked for, and only with the operator's confirmation)
+    $tin = is_array($in['tx'] ?? null) ? $in['tx'] : [];
+    $rawPath = strtoupper(str_replace(' ', '', (string)($tin['path'] ?? 'WIDE1-1,WIDE2-1')));
+    if ($rawPath !== '' && !preg_match('/^' . AGW_HOP . '(?:,' . AGW_HOP . ')?$/', $rawPath))
+        out(['ok' => false, 'error' => 'Path: at most two hops, e.g. WIDE1-1,WIDE2-1 or WIDE2-1 (no WIDE3 or higher, TRACE or RELAY), or empty for direct only']);
+    $new['tx'] = agw_tx_clean($tin);
+    if ($new['tx']['enabled']) {
+        if (!$new['enabled']) out(['ok' => false, 'error' => 'Transmitting needs "Listen to this sound modem" on as well']);
+        if (agw_tx_call() === '') out(['ok' => false, 'error' => "Set the station's APRS callsign in config.php ('aprs' => 'callsign') first: that's the call it transmits under"]);
+        if (empty($in['tx_confirm'])) out(['ok' => false, 'error' => 'Tick the box confirming you are the control operator for transmissions under ' . agw_tx_call()]);
+        if (!array_filter(array_intersect_key($new['tx'], array_flip(AGW_TX_WHY)))) out(['ok' => false, 'error' => 'Tick at least one kind of traffic to send on the radio, or switch transmitting off']);
+        if (!$new['ports'] || in_array($new['tx']['port'], $new['ports'], true)) { /* fine */ } else
+            out(['ok' => false, 'error' => 'Transmit on a modem port you also listen to, so its traffic and acks are seen']);
+    }
+    $new['saved_at'] = gmdate('Y-m-d H:i:s') . 'Z';
+    $new['saved_by'] = (string)($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? '');
+    $tmp = $SF . '.tmp';
+    if (@file_put_contents($tmp, json_encode($new, JSON_PRETTY_PRINT)) === false || !@rename($tmp, $SF))
+        out(['ok' => false, 'error' => "Couldn't write " . basename(dirname($SF)) . '/' . basename($SF) . ': the web server needs write access to the data folder (sudo chown www-data: ' . realpath(dirname($SF)) . ')']);
+    $d = json_decode((string)@file_get_contents($CACHE . '/aprs/aprs-daemon.json'), true);
+    $running = is_array($d) && ($d['ts'] ?? 0) > time() - 60;
+    out(['ok' => true, 'settings' => agw_settings($src), 'note' => $running
+        ? ($new['enabled'] ? 'Saved. The APRS service connects with these settings within a few seconds.' : 'Saved. The APRS service lets go of the AGW port within a few seconds.')
+        : 'Saved, but the APRS service (bpq-aprs) isn\'t running, and it is what connects to the modem: sudo systemctl enable --now bpq-aprs']);
 
 case 'snap':
     $disp = (string)($_GET['d'] ?? ''); $id = strtolower((string)($_GET['id'] ?? ''));

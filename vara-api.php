@@ -1,7 +1,7 @@
 <?php
 /**
  * vara-api.php — VARA HF Terminal API
- * BPQ Dashboard v1.6.0
+ * BPQ Dashboard v1.6.1
  *
  * Radio-agnostic version — supports Yaesu, Icom, Kenwood, Elecraft via flrig
  *
@@ -943,9 +943,18 @@ switch ($action) {
         if ($cfgOk) {
             $rigOk = sendRigReconfig($RIGRECONFIG_USER, $RIGRECONFIG_PASS);
         }
+        // v1.6.1: stations whose rig control isn't a "RADIO 2 / FLRIG" block
+        // (N3MEL: radio and VARA on a Windows PC) can't be QSY'd by the
+        // rewrite above. The page then tunes with BPQ's own command after
+        // ATTACH ("RADIO freq mode"; ATTACH also stops scanning), which
+        // needs the mode string BPQ uses for this radio: config
+        // radio.bpq_mode, else a recognised radio's profile.
+        $modeCfg = trim((string)($CONFIG['radio']['bpq_mode'] ?? ''));
         ok(['mhz'=>$mhz,'hz'=>$hz,'band'=>$bandInfo,
             'cfg_rewritten'=>$cfgOk,'rigreconfig_sent'=>$rigOk,
-            'radio_mode'=>$bpqMode,'profile'=>$profile['model']]);
+            'radio_mode'=>$modeCfg !== '' ? $modeCfg : $bpqMode,
+            'radio_mode_known'=>$modeCfg !== '' || ($profile['make'] ?? 'Unknown') !== 'Unknown',
+            'profile'=>$profile['model']]);
 
     // ── FREQUENCY get ─────────────────────────────────────────────
     case 'get_freq':

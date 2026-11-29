@@ -6,7 +6,7 @@
 // load the new one (once). Covers web servers whose site file doesn't yet
 // tell browsers to re-check pages (Cache-Control: no-cache, CHANGELOG 1.5.79).
 (function () {
-    var BPQ_PAGE_VERSION = '1.6.0';
+    var BPQ_PAGE_VERSION = '1.6.1';
     fetch('/VERSION', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
         t = (t || '').trim();
         if (!/^\d+\.\d+\.\d+$/.test(t) || t === BPQ_PAGE_VERSION) return;
@@ -510,7 +510,7 @@ document.addEventListener('DOMContentLoaded', function () {
 </head>
 
 <body data-nav-page="bbs">
-<script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
 <script src="bpq-send-once.js?v=1.5.76"></script>
 
 <!-- v1.5.75: this Email Client is for stations without the mail store;
@@ -722,7 +722,7 @@ document.addEventListener('DOMContentLoaded', function () {
             </label>
             <h2 id="listTitle" style="flex:1;">Personal &amp; Traffic</h2>
             <span class="meta" id="listMeta">0 messages</span>
-            <span style="padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-size:10px; font-weight:700;">v1.6.0</span>
+            <span style="padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-size:10px; font-weight:700;">v1.6.1</span>
         </div>
         <!-- Selection toolbar — only visible when ≥1 message is selected.
              Bulk actions: Move-to-folder dropdown, Mark Read, Archive, Kill,

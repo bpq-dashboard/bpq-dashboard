@@ -92,7 +92,25 @@ internet without both.** In detail:
    Data2G's monitor (both also take commands): `bpq-modem-relay` on
    127.0.0.1 reads them and sends them no command, and the Data2G monitor
    password typed on the page goes to Data2G only and isn't stored.
-9. **Use different passwords** for the admin login, the BBS sysop account,
+9. **Keep a sound modem's AGW port on your network only** (v1.6.1). If
+   the dashboard reads a sound modem on another computer (Station → Modems,
+   *Sound modem on AGW*), allow that port (usually TCP 8000) on the modem's
+   computer from your LAN only, and never forward it on the router: anyone
+   who reaches an AGW port can make the radio transmit. The dashboard
+   refuses public addresses for the modem. It only reads the modem unless
+   you switch on *Also transmit*, which needs the admin login and a
+   control-operator confirmation, sends only what the dashboard builds
+   (messages, acks, auto-reply, beacon) under the station's APRS callsign,
+   at most 8 frames a minute, and never digipeats or relays.
+10. **The public Modems view is off by default** (v1.6.1). Turned on
+    (Station → Modems, 🌐 Public view), visitors get the AGW panels' status
+    and packet monitors only, through `modems-public-api.php`: no modem
+    addresses, ports, settings, error texts, window pictures, Mercury or
+    Data2G, and nothing that changes anything. LinBPQ's own AGW port
+    (`AGWPORT`) can transmit when an application asks, so keep it on the
+    station (no firewall opening, no router forward); the dashboard only
+    reads it.
+11. **Use different passwords** for the admin login, the BBS sysop account,
    the database and anything else on the network (Wi-Fi, router). LinBPQ's
    own Telnet logs record login lines; keep them out of the web root.
 

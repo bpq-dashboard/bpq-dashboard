@@ -47,4 +47,8 @@ echo json_encode([
     // 2026-11-02 (v1.5.19): menu keys of the optional pages switched off in
     // config.php ('pages', 'radio' => 'enabled'); the menu hides them.
     'pages_off'       => bpq_pages_off(),
+    // v1.6.1: what the station runs (Node, BBS, Chat, Winlink) for the APRS map
+    'roles'           => bpq_station_roles(),
+    // v1.6.1: the sysop shares a read-only Modems view (Station → Modems for visitors)
+    'modems_public'   => (function () { $p = json_decode((string)@file_get_contents(__DIR__ . '/data/modems-public.json'), true); return is_array($p) && !empty($p['enabled']); })(),
 ]);

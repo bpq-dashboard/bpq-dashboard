@@ -1,6 +1,6 @@
 # BPQ Dashboard
 
-**Version 1.6.0**
+**Version 1.6.1**
 **User Guide**
 *How to use every page of the dashboard*
 
@@ -103,8 +103,9 @@ Anything that **acts as your station** — sends, posts, transmits, or reads you
 | You want to… | What it asks for |
 |---|---|
 | View RF Connections, maps, logs, traffic, weather, rig status | Nothing (public) |
-| Use the Email Client (and its NTS Report), Chat, the admin pages, Install Check or Health Check | The **admin login** (your browser's login box) |
-| Post an NWS bulletin, send an APRS message, save the BBS station info on the APRS Map, save station locations or forwarding partners on RF Connections, clear the callsign-lookup cache | The **admin login**, when you press the button |
+| Use the Email Client (and its NTS Report), Chat, the admin pages, Station → Modems, Install Check or Health Check | The **admin login** (your browser's login box) |
+| Change the sound modem's AGW settings, including switching on transmit (Station → Modems, v1.6.1) | The **admin login**; switching on transmit also asks you to confirm you are the control operator |
+| Post an NWS bulletin, send an APRS message, save the Station Info on the APRS Map, save station locations or forwarding partners on RF Connections, clear the callsign-lookup cache | The **admin login**, when you press the button |
 | Open the VARA HF Terminal | The **admin login**, then the page's own login |
 | Change frequency in the VARA HF Terminal; change TX power, the radio's settings (v1.5.60) or switch the power outlet on Rig Status | The page's own login: the **BBS password** (`bbs.pass` in `config.php`) |
 | Open the Telnet Client, then log in to the node | The **admin login** (installer setup; the two-site template limits it to your home network instead), then your **BPQ user name and password** (BPQ asks) |
@@ -125,13 +126,13 @@ Every page loads the same bar at the top. Since v1.5.100 it has the meter logo a
 
 - **Logo and name** — the meter logo and **BPQ Dashboard** return to the home page, RF Connections. Under the name is your node callsign, with **affiliated with TPRFN** after it when the installer was told the station is in TPRFN (config.php `station` → `'network' => 'TPRFN'`; `''` shows the node only). The logo is also the browser-tab icon.
 - **Groups** — click one to open it; each page has a one-line description. The group of the page you're on is underlined in its colour, and that page is highlighted in the list.
-  - **Station** (green): RF Connections, Traffic, System Logs, Connects
+  - **Station** (green): RF Connections, Traffic, System Logs, Connects, and **Modems 🔒** (v1.6.1; admin login, and shown only in a browser that has opened an admin page, so public visitors don't see it)
   - **Mail** (blue): Email, Messages. **Email** opens BBS Mail, the Thunderbird-style page, where the BBS mail store is set up (v1.5.71), otherwise the Email Client.
   - **On air** (amber): Chat, VARA, Telnet, APRS
   - **Radio** (purple): Rig, RF Power
   - **Weather** (cyan): NWS alerts
 - **Guide** — opens this guide as a PDF in a new tab.
-- **Admin** (amber, with a padlock) — a two-column panel: Maintenance, System Audit, LinBPQ Status, Node Debug, Modems, Audio Map, Firewall, Logs. These ask for the admin login.
+- **Admin** (amber, with a padlock) — a two-column panel: Maintenance, System Audit, LinBPQ Status, Node Debug, Audio Map, Firewall, Logs (Modems moved to Station in v1.6.1). These ask for the admin login.
 - **Clocks** — UTC ("Z") and your browser's local time ("L"), updated every second. On narrower screens only UTC is shown.
 - **Theme button** — 🌙 / ☀️ (Section 3).
 - **⚙** — on the admin pages only: *Dashboard Settings* for the forwarding tools (Section 19).
@@ -143,6 +144,15 @@ One group or the Admin panel is open at a time; click outside it or press Esc to
 > 🔧 After an update, press **Ctrl+Shift+R** (⌘+Shift+R on a Mac) once on any page. The menu is cached by the browser and only refreshes when its version number changes.
 
 ---
+
+### The indicator light (🔔, v1.6.1)
+
+Beside the clocks, a bell lights up (amber, with a red count) when there is:
+
+- **unread personal BBS mail** for the station's callsign or SYSOP, or for an extra account set in BBS Mail → Settings → Accounts, until it's read (in BBS Mail, a mail app, or the BBS);
+- **a new APRS message** to the station's APRS callsign, until the APRS Inbox is opened in that browser.
+
+Click it for the counts and a link to BBS Mail or straight to the APRS Inbox. It checks every minute. It only appears in the sysop's own browser, once an admin page has been opened there, so visitors to the public pages never see it; the counts it reads (`alerts-api.php`) are numbers only, never subjects or senders. To switch it off: `'alerts' => false` in `config.php`.
 
 ## 3. Day/night theme
 
@@ -258,6 +268,8 @@ You need:
 - VARA HF running and a VARA HF port in `bpq32.cfg`
 - flrig running and connected to the radio
 - an FLRIG **`RADIO 2`** block in `bpq32.cfg` (Section 28: the dashboard currently retunes only `RADIO 2`)
+  - **Modem menu** (v1.6.1): Data2G and Mercury use LinBPQ's VARA driver too, so the terminal can attach them. When bpq32.cfg has more than one such port, a **Modem** menu appears (VARA HF · port 5, Data2G · port 6, …); Bandwidth shows for VARA only. A modem port without its own rig control that shares an INTERLOCK group with a port that has one (Data2G next to VARA on one radio) is tuned through that port before attaching (`RADIO 5 SCANSTOP`, `RADIO 5 <freq> <mode>`, then `ATT 6`), and its scan is restarted when the session ends (`RADIO 5 SCANSTART 15`). The terminal's status chips (S/N, speed) follow VARA's messages and may stay blank with other modems.
+  - **Other rig control** (v1.6.1; e.g. the radio and VARA on another PC, or another RADIO number): the page tunes with BPQ's own command once the port is attached, `RADIO <freq> <mode>`. Attaching the port stops scanning, and BPQ resumes it about 15 s after the session ends. It needs the mode name your bpq32.cfg RADIO block uses for the data mode: set `'bpq_mode' => 'USB'` (or `PKT-U`, `DATA-U`, …) in the `'radio'` section of `config.php` unless the radio is one the dashboard recognises through flrig. Without it the page says so, and scanning still stops, so you can set the frequency on the radio.
 - the **bpq-vara** service running. It logs in with `bbs.user` / `bbs.pass` from `config.php` and finds your VARA HF port in `bpq32.cfg` by itself; set `vara.bpq_port` if it picks the wrong one (*Installation Manual* §9)
 
 ### What you see
@@ -280,6 +292,7 @@ You need:
 ### Ending a session
 
 - **D** drops the radio link only. The VARA port stays attached, so you can type `C CALL` to try another station.
+- **⟵ Exit** (v1.6.1) leaves the terminal for the dashboard page you came from, ending any session first; the sign-in screen has **✕ Cancel** for the same.
 - **End Session** and **⏹ Disconnect** do the same thing: drop the link, release the BPQ port and **restore your scan schedule** (the `RADIO 2` scan list in `bpq32.cfg` that the session replaced).
 - If you close or hide the tab during a session, the page asks the server to restore the schedule as it goes. If that didn't happen (crash, lost network), open the page, log in and click **End Session**.
 
@@ -305,7 +318,7 @@ The APRS Map shows stations heard by the dashboard's APRS-IS connection, around 
 
 ### What you see
 
-- **Toolbar** — station-type buttons (**All**, 🚗 **Mobile**, 🌡 **WX**, 📡 **Fixed**), ⟳ **Refresh**, ⊡ **Reset View**, 🛤 **Tracks** (on by default), ⭕ **PHG** (range circles), **Heard** (show stations heard in the last 1–12 hours, 2 hours by default), a callsign filter, 📋 **Browse**, 🏠 **BBS Info** and ✉ **Message** (with a count of unread messages).
+- **Toolbar** — station-type buttons (**All**, 🚗 **Mobile**, 🌡 **WX**, 📡 **Fixed**, 📧 **Winlink**, and 📻 **RF** when a sound modem is set up), ⟳ **Refresh**, ⊡ **Reset View**, 🛤 **Tracks** (on by default), ⭕ **PHG** (range circles), **Heard** (show stations heard in the last 1–12 hours, 2 hours by default), a callsign filter, 📋 **Browse**, 🏠 **Station Info** and ✉ **Message** (with a count of unread messages).
 - **Map** — station icons (standard APRS symbols), your BBS as a large orange ✉ marker, and a 50-mile circle around it.
 - **📡 Stations** and **💬 APRS Messages** lists on the right; click a station to centre it.
 - **Detail panel** (bottom left) — opens when you click a station.
@@ -322,19 +335,39 @@ The map refreshes every 30 seconds and the tracks every 5 minutes. **Reset View*
 
 1. Click ✉ **Message** (or *Message* in a station's detail panel or in Browse).
 2. **Compose:** the recipient (`CALL-SSID`) and up to 67 characters.
-3. Click 📤 **Send** (the browser asks for the admin login the first time). The message goes to APRS-IS under your APRS login callsign.
+3. Click 📤 **Send** (the browser asks for the admin login the first time). The message goes to APRS-IS under your APRS login callsign, and (v1.6.1, when transmitting is switched on for messages) also on the radio if the station was heard on RF in the last hour.
 4. Replies to your callsign appear under 📥 **Inbox**.
+
+**📥 Inbox** (v1.6.1): messages sent to the station's APRS callsign, newest first, kept by the APRS service until you delete them (🗑 **Delete** on a message, or 🗑 **Delete all**, which asks twice; deleting needs the admin login). New ones are highlighted and counted on the ✉ button until you open the Inbox in that browser. The messages you send are listed too, with whether the other station acknowledged them: **✓ received**, **sent · no ack yet**, **✗ rejected**, or **auto-reply**. The service **acknowledges** every message to your callsign (APRS senders resend until they get an ack), and a resend of the same message is kept only once. Messages to your callsign reach you from anywhere while the BBS beacon is on (APRS-IS sends a station's messages to wherever it is heard); without the beacon, only from stations within the map's range.
+
+**📏 Map range** (v1.6.1): the map shows APRS-IS stations within 80 km of the station, drawn as the blue circle. To see further (or less), set `'range_km' => 160` (10–500) in the `'aprs'` section of `config.php` and restart the service: `sudo systemctl restart bpq-aprs`. The circle follows it. A larger range means more stations and traffic: 150–250 km is plenty for most areas. (A custom `'filter'` overrides it; its `r/lat/lon/N` range is then used for the circle.)
+
+**📻 Heard on RF** (v1.6.1, optional): when the station listens to a sound modem's AGW port (`'agw'` in `config.php`, *Installation Manual* §10.20), APRS packets heard on the radio go on the map too, so stations heard locally show even when the internet is down. A station heard on RF within the **Heard** window has a **green ring** on the map and an **RF** tag in the Stations list; its popup says when it was last heard on RF and whether directly or through a digipeater. The 📻 **RF** button shows only those stations, and the line under the toolbar names the modem and says whether it is connected. Messages heard on RF carry the RF tag too, and a message to your callsign heard on RF is acknowledged like any other (over APRS-IS, and on the radio too when transmitting is switched on, below). Unless you switch transmitting on, the dashboard only listens. Packets an iGate relays from the internet onto RF (third-party packets) aren't counted as heard on RF.
+
+**🛤 Tracks** are off when the page opens (v1.6.1, asked by N3MEL); the button turns them on and the browser remembers the choice.
+
+**🚫 Hide** (v1.6.1, asked by N3MEL) keeps stations you don't want off the map and the Stations list, in this browser: callsigns separated by spaces or commas, with `*` matching anything (`CW* GW* FW*` hides CWOP weather stations, `N0CALL*` every SSID of one call), and ticks for weather stations, objects and items (Winlink gateways included), and digipeaters / iGates. The button shows how many are hidden; **Show all** clears the list.
+
+**Position formats** (v1.6.1): plain positions, **Mic-E** (Kenwood and Yaesu radios: the position is coded in the destination call) and **compressed** positions (many trackers and digis) are all read, with speed and course for mobiles. Until v1.6.0 only plain positions were, so Mic-E and compressed stations didn't appear. Symbols with an overlay letter or digit (the **W** on Winlink gateways) are drawn as on aprs.fi.
+
+**🏠 Station Info** (v1.6.1, was *BBS Info*): your station's orange marker is named by its callsign (or the name you give it), with what it runs beside it, e.g. *Node · BBS · Winlink*, read from bpq32.cfg (APPLICATION lines, LINMAIL / LINCHAT, `CMS=1`; set `'roles' => ['Node', 'BBS']` in config.php's `'station'` to choose them yourself). APRS has no rule that a station is "the BBS": a station is its callsign-SSID and its symbol. So the beacon now offers a **Symbol**: *BBS* (`/B`), *Packet node* (`/n`) or *Winlink gateway* (W overlay), and a beacon never set up before starts as *This station's position*, the usual APRS way (the station shows under its own callsign). An *Object* is still there, named after your callsign by default rather than a generic name. If Winlink already posts your gateway as an object, the editor says so: a beacon would add a second marker for the same station.
+
+**📧 Winlink gateways and other objects** (v1.6.1): the Winlink system posts each RMS packet gateway on APRS as an *object* (the gateway's call or `WL-CALL`, a W-overlay symbol, frequency in the comment). Objects and items now appear under their own names, so each gateway is its own marker; until v1.6.0 they were filed under the station that sent them, so many gateways from one sender showed as a single marker that jumped around, and positions given to the nearest mile (as Winlink's are) weren't read at all. The 📧 **Winlink** button shows only Winlink gateways (the W-overlay symbol, or Winlink / RMS in the comment); a gateway's popup says *Winlink gateway* and who posted it. An object its sender deletes leaves the map. Gateways appear only if the Winlink system currently lists them (it drops a gateway after hours without a report) and they are within the map's range.
+
+**📡 Sending on the radio** (v1.6.1, optional, off by default): with a sound modem on AGW, *Station → Modems → ⚙ Settings → Also transmit through this modem* lets the APRS service send on RF as well as APRS-IS: **messages you send**, **acks** to messages heard on the radio, the **auto-reply** and the **station beacon** (each ticked separately). Messages, acks and auto-replies go on the radio only to stations heard on RF in the last hour, so the channel stays quiet; a message is sent up to 3 times, a minute apart, until it's acknowledged. The beacon goes out on RF at most every 30 minutes. Everything goes out under the station's APRS callsign on one modem port, with the path you set (default `WIDE1-1,WIDE2-1`, at most two hops), at most 8 frames a minute; SoundModem keys the radio with its own PTT setting. If APRS-IS can't be reached, a message to a station heard on RF still goes out on the radio (the page says *Sent on the radio only*). Messages and auto-replies that went out on RF carry an **RF** tag in the inbox. The dashboard never digipeats or relays what it hears. Saving with transmit on needs the admin login and a tick confirming you are the control operator.
+
+**💬 Auto-reply** (v1.6.1, 🏠 **Station Info**, under the beacon): tick it and type up to 62 characters, e.g. *BBS station, not monitored. Packet mail: N0CALL-1*. It is sent as `[AA] your text`, at most once every 6 hours to each station, never in answer to another auto-reply (text starting `[AA]` or `AA:`, or mentioning an auto-reply), and not to a station you messaged in the last 2 hours (so a service you query, or a QSO you started, doesn't get it). Like sending and acks, it needs a real passcode.
 
 Sending uses the APRS-IS login in `config.php` (`'aprs' => ['callsign' => …, 'passcode' => …]`), the same one the `bpq-aprs` service uses. If the callsign is missing, or the passcode is `-1` (receive-only) or doesn't belong to that callsign, Send is greyed out and the compose box says why. APRS delivery isn't guaranteed: if no reply arrives within a few minutes, assume it didn't get through.
 
 > 👤 **For visitors:** the map and station details are open to everyone. Sending is limited to the sysop because every message goes out under the station's callsign.
 
-### Your BBS on the map — station info
+### Your station on the map — Station Info
 
-The large orange ✉ marker is your BBS. Click it (or **🏠 BBS Info**) for its station info: a short popup on the marker and the full details in the panel at the bottom left.
+The large orange ✉ marker is your station, named by its callsign with its roles (Node · BBS · Winlink). Click it (or **🏠 Station Info**) for its station info: a short popup on the marker and the full details in the panel at the bottom left.
 
 **Adding or changing the info** (📡 sysops — needs the admin login):
-1. Click **🏠 BBS Info**, then **✏ Edit station info** (or **✏ Edit** in the marker's popup).
+1. Click **🏠 Station Info**, then **✏ Edit station info** (or **✏ Edit** in the marker's popup).
 2. Fill in what visitors should see — every field is optional:
    - **Name** (default: *callsign* BBS), **BBS callsign** (e.g. the node or BBS SSID people connect to)
    - **Location**, **Sysop**, **Hours**, **Website** (full `https://…` address)
@@ -348,17 +381,18 @@ The map, the 50-mile circle and the distances shown for weather stations are mea
 
 > ⚠️ Everything you enter is **public** — anyone who opens the APRS Map sees it, including the exact position if you set one. Leave a field empty to hide it.
 
-**Putting your BBS on aprs.fi** (📡 sysops):
+**Putting your station on aprs.fi** (📡 sysops):
 
-At the bottom of the same form, tick **📡 Beacon this BBS to APRS-IS**. The `bpq-aprs` service then sends your BBS to the APRS-IS network, so it appears on aprs.fi and other APRS maps. You don't need BPQ32's own APRS settings for this.
+At the bottom of the same form, tick **📡 Beacon this station to APRS-IS**. The `bpq-aprs` service then sends your station to the APRS-IS network, so it appears on aprs.fi and other APRS maps. You don't need BPQ32's own APRS settings for this.
 
-- **Send as** — *Object* puts a pin with its own name (up to 9 characters, e.g. `TPRFN BBS`); *This station's position* puts the pin under the APRS login callsign (`'aprs' => 'callsign'` in `config.php`, e.g. YOURCALL-1).
+- **Send as** — *This station's position* (the usual choice, and the default since v1.6.1) puts the pin under the APRS login callsign (`'aprs' => 'callsign'` in `config.php`, e.g. YOURCALL-1); *Object* puts a pin with its own name (up to 9 characters; your callsign by default).
+- **Symbol** (v1.6.1) — *BBS* (`/B`), *Packet node* (`/n`) or *Winlink gateway* (W overlay).
 - **Beacon comment** — the text aprs.fi shows next to the pin, up to 43 plain characters (no accents or symbols such as the middle dot). **↧ From info** fills it from your first port/frequency, BBS callsign and hours.
 - **Every** — 10 to 60 minutes; 30 minutes is normal for a fixed station.
-- The beacon uses the **Marker position** above, so one has to be set, with the APRS BBS icon.
+- The beacon uses the **Marker position** above, so one has to be set, with the symbol chosen.
 - **Packet preview** shows exactly what will be sent; the line under it shows whether the service is beaconing (last sent, next one), or why not.
 
-After **💾 Save** the first beacon goes out within about 2 minutes, and aprs.fi shows it a minute or so later — the **APRS** line in the BBS panel links straight to it. Untick the box (or rename the object) and the dashboard sends one "delete" packet so the old pin disappears from aprs.fi.
+After **💾 Save** the first beacon goes out within about 2 minutes, and aprs.fi shows it a minute or so later — the **APRS** line in the station panel links straight to it. Untick the box, rename the object or switch to *This station's position*, and the dashboard sends one "delete" packet so the old object disappears from aprs.fi. With transmitting switched on for the beacon (Station → Modems), it also goes out on the radio, at most every 30 minutes.
 
 Beaconing needs a real APRS-IS passcode in `config.php` (`-1` is receive-only) and the `bpq-aprs` service running.
 
@@ -370,7 +404,7 @@ The map uses CARTO's tiles, which now need a free key: `'map' => ['carto_key' =>
 
 ### What's happening under the hood
 
-The `bpq-aprs` service keeps a connection to APRS-IS, filtered to your area (`aprs.filter` in `config.php`; by default 80 km around your station), and stores what it hears where the map reads it. Outgoing messages are sent by the dashboard when you press Send. The BBS beacon goes out over the service's own connection; it checks the BBS info every 30 seconds. Its log is in the system journal: `sudo journalctl -u bpq-aprs -n 50` (add `| grep -i beacon` for beacons).
+The `bpq-aprs` service keeps a connection to APRS-IS, filtered to your area (`aprs.filter` in `config.php`; by default 80 km around your station), and stores what it hears where the map reads it. Outgoing messages are sent by the dashboard when you press Send. The station beacon goes out over the service's own connection; it checks the BBS info every 30 seconds. Its log is in the system journal: `sudo journalctl -u bpq-aprs -n 50` (add `| grep -i beacon` for beacons).
 
 ---
 
@@ -1222,7 +1256,7 @@ Commands use the installer's defaults (`/var/www/bpq-dashboard`, database `bpqda
 
 ### What's on the page
 
-- **Tiles at the top** open the other admin pages: **Firewall Status**, **System Audit**, **Log Viewer**, **Audio Map**, **LinBPQ Status** (v1.5.94), **Node Debug** (v1.5.95), **Modems** (v1.5.97), **Install Check** and the **Partners Editor**. All are also in the Admin menu.
+- **Tiles at the top** open the other admin pages: **Firewall Status**, **System Audit**, **Log Viewer**, **Audio Map**, **LinBPQ Status** (v1.5.94), **Node Debug** (v1.5.95), **Modems** (v1.5.97), **Install Check** and the **Partners Editor**. All are also in the menu (Admin; Modems under Station since v1.6.1).
 - **Health check** — one command that shows every dashboard service (nginx, PHP, MariaDB, LinBPQ, the helper daemons, vara-logger, rig-history-poller), what breaks when each is down, the bulletin clean-up timer, the parser schedule and listening ports.
 - **Admin login** — tests that the login is required, **Change admin password** (v1.5.19: current password, new one twice, 12 characters or more; it changes the login you opened the page with, and your browser then asks for the new one), adding or removing admin users over SSH, and a check that private files (`config.php`, `db-config.php`, `scripts/`, `data/`, backups, the journal) never download.
 - **Optional pages** (v1.5.19) — which `config.php` switch hides each optional page and the command that installs its helper, to add a page you left out at install time.
@@ -1345,7 +1379,7 @@ Runs dozens of checks on this install and reports each one with what it found an
 
 **Logs & updates:** security updates waiting; /var/log size; log rotation for the dashboard's own logs; each log parser scheduled, running and error-free.
 
-**Application:** LinBPQ running (as `linbpq`, `linbpq64` or `pilinbpq`); each dashboard service (bpq-telnet, bpq-chat, bpq-aprs, bpq-vara, vara-logger, vara-validator, rig-history-poller) installed, running and writing its status (a service whose page is switched off in `config.php 'pages'` shows as *not in use*, v1.5.19); the VARA log download from the TPRFN server, when used (last good download under 30 minutes); APRS-IS login and BBS beacon; the message-text and bulletin clean-up timers and their last run; flrig answering, and (v1.5.93) whether it is still on the radio's **old serial port** after a USB drop (*flrig is still on the radio's old serial port*: critical; flrig needs Config → Setup → Transceiver → Init, or a restart); the data modems (Data2G, Mercury, QtSoundModem, VARA) that were **started before the radio's USB devices last came back** (a warning: restart that modem so it opens the sound card again); recent callsign-lookup failures; web root owner and writable cache/data folders; YAPP files; every page loading the current menu loader; SSL certificate expiry; forwarding scripts whose `TIMES` bands leave hours with no forwarding (v1.5.82, *Forwarding scripts with hours not covered*, read from `linmail.cfg`).
+**Application:** LinBPQ running (as `linbpq`, `linbpq64` or `pilinbpq`); each dashboard service (bpq-telnet, bpq-chat, bpq-aprs, bpq-vara, vara-logger, vara-validator, rig-history-poller) installed, running and writing its status (a service whose page is switched off in `config.php 'pages'` shows as *not in use*, v1.5.19); the VARA log download from the TPRFN server, when used (last good download under 30 minutes); APRS-IS login and station beacon; the sound modem on AGW (v1.6.1, when switched on: connected or why not, frames heard, transmit on or off with frames sent and dropped, and a warning when frames are stuck waiting to send); the message-text and bulletin clean-up timers and their last run; flrig answering, and (v1.5.93) whether it is still on the radio's **old serial port** after a USB drop (*flrig is still on the radio's old serial port*: critical; flrig needs Config → Setup → Transceiver → Init, or a restart); the data modems (Data2G, Mercury, QtSoundModem, VARA) that were **started before the radio's USB devices last came back** (a warning: restart that modem so it opens the sound card again); recent callsign-lookup failures; web root owner and writable cache/data folders; YAPP files; every page loading the current menu loader; SSL certificate expiry; forwarding scripts whose `TIMES` bands leave hours with no forwarding (v1.5.82, *Forwarding scripts with hours not covered*, read from `linmail.cfg`).
 
 ### Reading the results
 
@@ -1389,12 +1423,19 @@ Is LinBPQ running, has it crashed or restarted, and what is it printing now. Ask
 
 It uses a read-only helper, `/usr/local/sbin/bpq-dashboard-linbpq-status`, allowed by two lines in `www-data-tools.sudoers` (no arguments, or `console`). update.sh installs both where the admin pages' sudo rules are installed. Without them the page says so and how to add them.
 
-### Modems (Admin → Modems, v1.5.97)
+### Modems (Station → Modems, v1.5.97; under Admin until v1.6.0)
+
+**LinBPQ packet monitor** (v1.6.1, optional): LinBPQ can offer its own AGW port, which passes on what **every LinBPQ port** hears and sends. With `AGWPORT=8001` in bpq32.cfg's main section (restart LinBPQ), the *LinBPQ packet monitor* panel (⚙ Settings: `127.0.0.1`, port `8001`, Test connection, Save) shows the same status and live packet monitor as a sound modem, for LinBPQ's own ports: KISS / sound-modem ports in full, and whatever LinBPQ reports for VARA, Data2G and Mercury ports. It never transmits and isn't put on the APRS map (*Installation Manual* §10.21).
+
+**Public view** (v1.6.1, asked by N3MEL; off by default): the 🌐 *Public view* bar near the top turns on a read-only copy of this page for visitors, at **Station → Modems** (`/bpq-modems.html`). It shows the AGW panels' status and, unless you untick *show the packet monitors*, their monitors: what was heard on the air. It never shows modem addresses or ports, settings, error texts, window pictures, Mercury or Data2G, and nothing on it can change anything. Visitors see the menu link only while it's on; the sysop's browser keeps the full page.
+
+**Where it is** (v1.6.1, asked by N3MEL): in the menu under **Station → Modems 🔒**. The page still needs the admin login, like the Admin pages, and so do its settings (the sound modem's AGW settings can only be saved with it). The link shows only in a browser that has opened an admin page before, so visitors to a public dashboard don't see it.
 
 Each modem's own display, without opening the station's desktop over VNC. Asked for by Tony, K1AJD. **Watch-only:** nothing on this page can click, type into or change a modem.
 
 - **VARA HF, flrig and other programs with a window** (VARA FM, QtSoundModem, ARDOP, fldigi, the Mercury and Data2G desktop programs): a picture of the window, taken on the station every 1.5 seconds while the panel is on screen. VARA HF's panel also says whether LinBPQ is attached to it. **1:1** shows the window at its real size; **Pause** stops the pictures. A window that is **minimised** can't be shown (restore it on the desktop). A window partly covered by another one on the desktop may show the other window's corner: keep the modem windows apart there. The pictures come from the desktop VARA runs in (e.g. the TigerVNC desktop of *Installation Manual* §10.15); a VARA on another computer can't be shown.
 - **Sound modems without a window** (v1.5.99): QtSoundModem started with `nogui`, Dire Wolf and other modems on a LinBPQ KISS-over-TCP port (`IPADDR` / `TCPPORT` in bpq32.cfg) have nothing to picture, so each such port gets a status panel: the modem program running on the station (with its options, user and start time; *no window* for `nogui`), the KISS address, whether LinBPQ is connected (*on air*), *LinBPQ not connected* or *modem not running*, the last station heard on that port, and every station heard there today (UTC; green = connected), as RF Connections' VHF Connections Status card shows them. When several sound-modem programs run, they are listed together (which one serves which port isn't readable without root).
+- **Sound modem on AGW** (v1.6.1, optional): set up with **⚙ Settings** in the *Sound modem on AGW* panel (at the bottom while it is off): tick **Listen to this sound modem**, type the computer it runs on and its AGW port, press **Test connection** (it checks the port answers like AGW and lists the modem's ports), untick any modem port you don't want (e.g. one used only for connected packet), and **Save**. The APRS service picks the change up within a few seconds; no restart. The address must be on your own network. (The same settings can be set in `config.php` `'agw'`, *Installation Manual* §10.20; what you save on this page takes precedence, kept in `data/agw-settings.json`.) Once on, a panel at the top for that sound modem, which can be on this computer or another one on your network (e.g. UZ7HO SoundModem on a Windows PC): connected or not (with the reason when not), the modem's AGW version, whether it gives raw frames or monitor text, connected since, frames heard (and how many were APRS), frames the modem sent for its other programs, the last station heard, and each modem port with its **transmit queue** (*N waiting to send* in amber means frames are stuck: often PTT or a busy channel). Below it, the **packet monitor**: the last 100 frames heard, newest first (UTC, modem port, from, to, digipeaters with `*` for those that repeated it, frame type such as UI, I, RR, SABM, and the text), with **APRS only**, a callsign filter and **Pause**; frames the modem sent are shown in amber with ↑. It updates every 3 seconds while on screen. The APRS service (`bpq-aprs`) runs the AGW link, so it must be running. Unless **Also transmit through this modem** is ticked in ⚙ Settings (Section 8, *Sending on the radio*), the dashboard only reads the AGW port. With it on, the panel's **Transmit** line shows the callsign, modem port, path, what may be sent, frames sent (the last one and why) and any dropped by the 8-a-minute limit, and the dashboard's own frames show in the monitor as sent (↑). It never connects, digipeats or relays.
 - **Mercury:** its spectrum and waterfall (0–3.1 kHz), S/N, bitrate, direction (TX in red), sync, the two callsigns and the bytes sent and received, live. Needs Mercury's own monitor switched on once (`sudo bash tools/mercury-monitor.sh`, Manual §10.17); the panel says so when it is off. Unlike Mercury's own page, you never have to click **Connect**.
 - **Data2G:** its waterfall (0–4 kHz, RX green-yellow, TX pink), the constellation of the last burst, the link (state, partner, bandwidth), mode, RX and TX bytes and speed, the dial frequency, PTT and BUSY lamps, and the last bursts heard with their S/N and result. Needs Data2G's monitor switched on once (`sudo bash tools/data2g-monitor.sh`, Manual §10.18). Its page has its own password: type it once in the panel. It goes to Data2G only and isn't kept by the dashboard; the browser tab keeps the session until it's closed (**Log out of Data2G** ends it). Decoded message text (the *Payloads* box of Data2G's own page) isn't shown here.
 - Each panel's header shows what the dashboard already knows about the modem: running, LinBPQ attached, in a session, sound-card trouble.
@@ -1465,7 +1506,7 @@ The pages are only the front. These parts on the server do the work; when a page
 | `bpq` / `linbpq` (your LinBPQ service) | The node, BBS and chat server | Everything |
 | `bpq-telnet` | Terminal and YAPP bridge (WebSocket, port 8765 on 127.0.0.1) | Telnet Client, YAPP |
 | `bpq-chat` | The station's permanent chat connection | Chat Client |
-| `bpq-aprs` | APRS-IS connection, station cache, BBS beacon | APRS Map |
+| `bpq-aprs` | APRS-IS connection, station cache, station beacon, inbox and acks; and (v1.6.1, when set up) the sound modem's AGW link: RF stations, the Modems panel and monitor, optional transmitting | APRS Map, Station → Modems |
 | `bpq-vara` | VARA HF session bridge (WebSocket, port 8767 on 127.0.0.1) | VARA HF Terminal |
 | `bpq-modem-relay` | Watch-only relay for Mercury's and Data2G's monitors (HTTP, port 8769 on 127.0.0.1). Since v1.5.98 started on request by `bpq-modem-relay.socket` and stopped after 10 idle minutes, so it's normally not running | Modems (v1.5.97) |
 | `vara-logger` | Writes the VARA log the RF parser reads (when VARA HF sends its syslog to this server) | RF Connections |
@@ -1548,7 +1589,8 @@ Some choices follow you to every browser; others stay in the browser where you m
 | Kept on the server (shared by every browser) | Kept in this browser only |
 |---|---|
 | BBS Mail's address book (`bpq_contacts`, v1.5.72), message filters (`bpq_mail_filters`, v1.5.73), retention policy (`bpq_mail_prefs`, v1.5.74) and signature; Email Client folders, rules, address book, 📌 pins, read state of filed messages, all saved messages, the signature (v1.5.19) | BBS Mail's layout (pane sizes, columns, sort, open folders, Quick Filter) and Settings (check interval, notifications, font, names); Email Client preferences (auto-fetch, list size, pop-up/pane, body fetching), muted groups, column widths, Archived flags, the killed list |
-| APRS BBS station info and beacon settings | Theme (and the Chat and APRS pages' own theme) |
+| The Modems page's public view switch (`data/modems-public.json`) and LinBPQ AGW monitor settings (`data/agw-bpq-settings.json`), v1.6.1 | APRS Tracks on/off and the 🚫 Hide list |
+| APRS Station Info and beacon settings (`data/stations/bbs-info.json`), the APRS inbox and sent messages (`cache/aprs/inbox.json`, `sent.json`), the sound modem's AGW and transmit settings (`data/agw-settings.json`, v1.6.1, over `config.php 'agw'`) | Theme (and the Chat and APRS pages' own theme) |
 | RF Connections forwarding partners and saved station locations | NWS callsign, destination, auto-refresh and the Post All password |
 | The propagation scheduler's partners (`data/partners.json`) and ⚙ Dashboard Settings (`data/settings.json`) | Telnet session log, YAPP *Received recently*, Chat callsign |
 | Everything in `config.php`, including automatic NWS bulletins (`nws.auto_post`: state, address, alert types), the Connect Watchdog's limits (`watchdog`: failed attempts, pause hours, exclusions; v1.5.42), the Mercury card and calls (`mercury`: enabled auto/true/false, log, ini, tnc_port; v1.5.43; `in_headlines`, v1.5.46: Mercury calls in the RF Connections headline numbers too, default false), the Data2G card and calls (`data2g`: enabled, log, unit, tnc_port, in_headlines; v1.5.56), the Audio Map's radio names (`audio_map.cards`; v1.5.57), the mail store for mail apps (`bbs_mail`: `user`, `bulletin_days` 90, `wait_for_text_hours` 48, `bulletins` true; v1.5.69; the mail password is in `/etc/dovecot/bpq-dashboard.passwd`, hashed; the Email Client's own login to it, v1.5.68, in `/etc/bpq-dashboard/bbs-mail.php`, readable by the web server only), the optional pages (`pages`, `radio.enabled`), the VARA log source (`vara_remote`), System Logs tab names (`system_logs.port_names`, v1.5.22), live MHeard on/off and watched stations with their test-connect schedule (Maintenance → *Watched stations*, kept in `data/system-logs.json` since v1.5.26; or `system_logs.live_mheard` / `system_logs.watch` in `config.php`), how long hearings are kept (`system_logs.history_days`, default 90; v1.5.50), test connects (`link_probe`: `enabled`, `offset_minutes` 7, `timeout` 150 s; v1.5.50), which LinBPQ ports are VHF packet (`vhf.ports`, v1.5.55; normally found in `bpq32.cfg`) | Maintenance page *Your install* values |
@@ -1564,6 +1606,12 @@ Clearing a browser's site data resets the right-hand column for that browser onl
 | You see | Meaning | What to do |
 |---|---|---|
 | The browser's login box | A station-acting or admin page (Section 1) | Give the admin login |
+| *Nothing answers on HOST:PORT* (Modems, sound modem on AGW; v1.6.1) | The modem isn't running, its AGW server is off, or it uses another port | Turn on the AGW server in the modem (SoundModem: Settings → Devices) and check the port |
+| *No answer from HOST:PORT* (Modems) | Usually the firewall on the modem's computer | Allow that TCP port from your network only (*Installation Manual* §10.20) |
+| *… accepts a connection but doesn't answer like an AGW port* (Modems, Test connection) | Probably the modem's KISS port | Use the AGW port number from the modem's settings |
+| *… is not an address on the station's own network* (Modems) | A public address was given for the modem | Use the modem computer's LAN address; never open an AGW port to the internet |
+| *N waiting to send* (Modems, a modem port) | Frames queued in the modem that it can't get out | Check the modem's PTT setting and whether the channel is busy |
+| *Sent on the radio only* (APRS, after Send; v1.6.1) | APRS-IS couldn't be reached, but the station was heard on RF and transmitting is on | Nothing; it may not reach stations beyond the radio |
 | *Couldn't confirm whether it was sent* / *Not confirmed: check Sent* (Email Client, BBS Mail; v1.5.76) | The connection dropped while sending and the server couldn't be reached for about 2½ minutes, so the message may or may not be on the BBS | Look in Sent or the BBS list. If it isn't there, press Send again: the same text keeps its one-time id, so it can't be posted twice |
 | *An earlier try of this message never finished* | A send stopped part-way through more than 5 minutes ago (for example the web server was restarted mid-send) | Check the BBS list before sending again; the next Send is a new try |
 | *"needs the dashboard admin login, and the web server didn't ask for it"* | The web-server config is older than the dashboard files | Re-run `install.sh` or update the site file; Install Check shows what's missing |
@@ -1626,11 +1674,11 @@ Clearing a browser's site data resets the right-hand column for that browser onl
 
 ---
 
-## 28. Known limitations in v1.6.0
+## 28. Known limitations in v1.6.1
 
 These affect what you see in this release. Each says what to do meanwhile.
 
-- **VARA retunes only `RADIO 2`.** Frequency changes and the End Session restore rewrite the `RADIO 2` block in `bpq32.cfg`; a station whose FLRIG radio has another number can't QSY from the page yet.
+- **VARA retunes `RADIO 2` directly;** other set-ups are tuned with BPQ's `RADIO` command after ATTACH (v1.6.1), which needs `radio.bpq_mode` in config.php for radios the dashboard doesn't recognise.
 - **VARA quick frequencies are fixed** (3.596, 7.103, 10.148, 14.103, 14.106 MHz). Type any other frequency in the box.
 - **Two partner lists:** the connect watchdog (v1.5.35) watches RF Connections' forwarding partners (`data/stations/partners.json`), while the propagation scheduler and storm monitor use their own list (⚙ Dashboard Settings or the partners editor, Section 19).
 - **Mercury calls have no S/N or modem rate** on RF Connections (v1.5.46): Mercury doesn't log them per session (Effective is shown, v1.5.64). The headline numbers are VARA's unless `mercury.in_headlines` is set (Section 12). `parse-mercury-log.py --reset` can only rebuild from the Mercury log still on disk (`mercury.log` and `mercury.log.1`, about 40 MB).
@@ -1642,6 +1690,8 @@ These affect what you see in this release. Each says what to do meanwhile.
 - **The NWS page doesn't know which alerts were posted automatically**, so it can't stop you posting one again by hand.
 - **Behind a reverse proxy** (dashboard on its own port, v1.5.19), the dashboard sees every visitor as 127.0.0.1: per-address limits (wrong-password lock-outs) then count all visitors together. Its own host name or port is needed; a sub-path (`/dashboard/`) doesn't work, because the pages use absolute links.
 - **Modems page pictures** (v1.5.97): a window covered in part by another on the station's desktop can show the other window's corner (the VNC desktop has no compositor), a minimised window can't be shown, and a modem on another computer (e.g. VARA HF on a Windows PC) can't be pictured from the dashboard; its panel says so. QtSoundModem with `nogui` and Dire Wolf have no window: they get a status panel instead (v1.5.99), and with several sound-modem programs running the page can't tell which serves which port.
+- **LinBPQ packet monitor** (v1.6.1): tested against a stand-in AGW server. What it shows for VARA, Data2G and Mercury ports is whatever LinBPQ's AGW port passes on, which can be little (connects and disconnects) compared with a KISS port.
+- **Sound modem on AGW** (v1.6.1): one modem at a time; transmitting has been tested on the air with UZ7HO SoundModem (QtSoundModem and Dire Wolf use the same AGW requests, but haven't been tried on the air yet). Transmitted messages are sent at most 3 times, and only to stations heard on RF in the last hour; the RF beacon goes out at most every 30 minutes. The dashboard never digipeats; leave that to your digi software.
 - **Home folders:** on Ubuntu 21.04+ / Mint 21+ a LinBPQ folder inside `/home/<user>` needs the access fix the installer offers (Maintenance → *LinBPQ in a home folder*); `bpq32.cfg` stays unreadable to the dashboard on purpose, so Install Check's bpq32.cfg rows are skipped there.
 
 ---
@@ -1705,7 +1755,7 @@ Replace `YOUR_SERVER` with your server's address. Use `https://` once the server
 | Health Check | `http://YOUR_SERVER/health-check.php` | Admin |
 | NTS Report | `http://YOUR_SERVER/nts-forwarding-report.php` (also from the Email Client) | Admin login |
 | PKTNET Forms | `http://YOUR_SERVER/pktnet-forms/` | None |
-| This guide (PDF) | `http://YOUR_SERVER/BPQ-Dashboard-v1.6.0-User-Guide.pdf` | None |
+| This guide (PDF) | `http://YOUR_SERVER/BPQ-Dashboard-v1.6.1-User-Guide.pdf` | None |
 
 If the dashboard runs on its own port (v1.5.19, e.g. next to another web site), add it to every address: `http://YOUR_SERVER:8080/...`.
 
@@ -1732,7 +1782,7 @@ From v1.5.19 a new release updates your install in place: unzip it and run `sudo
 ### When asking for help
 
 Include:
-1. Dashboard version (e.g. 1.6.0 — on the title page of this guide and on each page's badge)
+1. Dashboard version (e.g. 1.6.1 — on the title page of this guide and on each page's badge)
 2. Your platform (Debian 12, Ubuntu 24.04, Raspberry Pi OS, etc.) and web server
 3. The Install Check result (score and any red items)
 4. PHP version (`php --version`)
@@ -1741,12 +1791,16 @@ Include:
 
 Never paste passwords, `config.php` or log files into a public issue without checking them first — BPQ's own logs can contain login passwords.
 
+**A support report** (v1.6.1) gathers most of this in one file with passwords masked: `sudo bash tools/support-report.sh` in the release folder (or `/var/www/<your site>/tools/support-report.sh`). It writes `/tmp/bpq-support-<host>-<date>.txt`; read it, then email it to whoever is helping you.
+
+**Patches** between releases (v1.6.1): a fix can arrive as a small zip; apply it with `sudo bash apply-patch.sh` in its folder (`--web-root /var/www/<site>` if your site isn't in the default place). It checks the files and your version, backs up what it replaces, and `--undo` puts them back. `/etc/bpq-dashboard/patches.log` lists what's applied. The next full release includes every patch.
+
 ### Credits
 
 BPQ Dashboard is a front end for other people's work: **LinBPQ / BPQ32** by John Wiseman **G8BPQ**, **flrig** and the fldigi suite by Dave Freese **W1HKJ**, and the **PKTNET / TPRFN HTML Forms** by Glenn Allison **N3MEL**. `CREDITS.md` lists everything else the dashboard uses.
 
 ---
 
-**73 — BPQ Dashboard v1.6.0 — User Guide**
+**73 — BPQ Dashboard v1.6.1 — User Guide**
 
 *Open source · https://github.com/bpq-dashboard/bpq-dashboard*

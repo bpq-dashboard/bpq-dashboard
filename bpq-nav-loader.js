@@ -18,11 +18,11 @@
     'use strict';
 
     // Cache-busting query param — bump when _nav.html changes.
-    var NAV_VERSION = '2026-11-27-3';   // 1.5.57: must equal the ?v= on every page's script tag (System Audit checks it)
+    var NAV_VERSION = '2026-11-29-3';   // 1.5.57: must equal the ?v= on every page's script tag (System Audit checks it)
 
     // Page keys that live inside the Admin dropdown — used to also light up
     // the Admin button when one of these pages is active.
-    var ADMIN_KEYS = ['maint', 'firewall', 'logs', 'audit', 'audio', 'linbpq', 'nodedebug', 'modems'];
+    var ADMIN_KEYS = ['maint', 'firewall', 'logs', 'audit', 'audio', 'linbpq', 'nodedebug'];   // v1.6.1: Modems moved to Station
 
     // station-info.php (public-safe): the station line under the logo
     // (v1.5.100: node callsign, plus "affiliated with <network>" when the
@@ -117,6 +117,28 @@
         } else if (wasOpen) document.getElementById('bpqNavLinks').classList.add('open');
     }
 
+    // v1.6.1: menu links to admin-login pages outside the Admin panel (Modems,
+    // under Station) show only in a browser that has opened an admin page, as
+    // the indicator light does. Hiding is for tidiness: the web server's admin
+    // login is what protects those pages.
+    function sysopLinks() {
+        var sysop = false;
+        try {
+            if (/^\/admin\//.test(location.pathname)) localStorage.setItem('bpqSysop', '1');
+            sysop = localStorage.getItem('bpqSysop') === '1';
+        } catch (e) { sysop = /^\/admin\//.test(location.pathname); }
+        if (sysop) {      // the sysop has the full Modems page; the public copy's link isn't needed
+            Array.prototype.forEach.call(document.querySelectorAll('.bpq-nav-pubmodems'), function(a) { a.parentNode.removeChild(a); });
+            return;
+        }
+        Array.prototype.forEach.call(document.querySelectorAll('.bpq-nav-sysop'), function(a) { a.parentNode.removeChild(a); });
+        // v1.6.1: the public, read-only Modems view, when the sysop shares it
+        stationInfo.then(function(j) {
+            if (!j || !j.modems_public) return;
+            Array.prototype.forEach.call(document.querySelectorAll('.bpq-nav-pubmodems'), function(a) { a.style.display = ''; });
+        });
+    }
+
     function injectNav() {
         fetch('/_nav.html?v=' + NAV_VERSION, { cache: 'force-cache' })
             .then(function(r) {
@@ -132,8 +154,13 @@
                 }
                 wireUp();
                 hideOffPages();
+                sysopLinks();
                 fillStation();
                 fitNav();
+                // v1.6.1: the indicator light (sysop's browser only; see bpq-alerts.js)
+                var al = document.createElement('script');
+                al.src = '/bpq-alerts.js?v=' + NAV_VERSION; al.async = true;
+                document.head.appendChild(al);
                 window.addEventListener('resize', fitNav);
                 // the ⚙ button, the station line and web fonts arrive a moment later
                 [300, 1000, 2500].forEach(function(ms) { setTimeout(fitNav, ms); });

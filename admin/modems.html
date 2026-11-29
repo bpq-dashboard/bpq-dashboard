@@ -84,24 +84,39 @@
   .live{display:inline-flex;align-items:center;gap:6px;}
   .dot{width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;}
   .dot.off{background:var(--muted);} .dot.bad{background:var(--red);}
+  /* AGW sound modem (v1.6.1) */
+  table.mon{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:0.68rem;}
+  table.mon th,table.mon td{text-align:left;padding:2px 7px;border-bottom:1px solid var(--border);vertical-align:top;}
+  table.mon th{color:var(--muted);font-size:0.58rem;text-transform:uppercase;position:sticky;top:0;background:var(--surface);}
+  table.mon td.i{word-break:break-all;}
+  table.mon tr.tx td{color:var(--amber);}
+  .agwset{border:1px solid var(--border2);border-radius:8px;padding:10px 12px;margin:0 0 12px;background:var(--surface2);}
+  .agwset .row{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:8px;}
+  .agwset label.f{display:flex;flex-direction:column;gap:3px;font-family:var(--mono);font-size:0.62rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);}
+  .agwset input[type=text],.agwset input[type=number]{font-family:var(--mono);font-size:0.8rem;padding:5px 8px;border-radius:5px;border:1px solid var(--border2);background:var(--bg);color:var(--text);}
+  .agwset .ports label{font-family:var(--mono);font-size:0.75rem;margin-right:14px;white-space:nowrap;}
+  .agwset .res{font-family:var(--mono);font-size:0.72rem;margin-top:6px;}
+  .monwrap{max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:6px;margin-top:10px;}
+  .montools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:12px;font-family:var(--mono);font-size:0.7rem;color:var(--muted);}
   @media(max-width:700px){body{padding:20px 12px 48px;} .grid{grid-template-columns:1fr;} header .meta{text-align:left;} .d2g-row{grid-template-columns:1fr;}}
 </style>
 </head>
 <body data-nav-page="modems">
-<script src="/bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="/bpq-nav-loader.js?v=2026-11-29-3"></script>
 
 <a href="bpq-maintenance.html" class="nav-back">← BPQ Maintenance Reference</a>
 
 <header>
-  <h1>📻 BPQ Dashboard <span>//</span> Modems <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.0</span></h1>
-  <div class="meta">VARA HF, Mercury, Data2G and the other modems, as they look now<br>Watch-only: nothing here can change a modem</div>
+  <h1>📻 BPQ Dashboard <span>//</span> Modems <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.1</span></h1>
+  <div class="meta">VARA HF, Mercury, Data2G and the other modems, as they look now<br>Watch-only: nothing here can change a modem<br>(a sound modem on AGW transmits only if you switch that on)</div>
 </header>
 
 <div id="auth-gate" class="auth-gate" style="display:none;"><h2>🔒 Admin login needed</h2><p id="auth-msg"></p></div>
 <div id="loading" class="loading">Looking for the modems…</div>
 
 <div id="main" style="display:none;">
-  <p class="intro">Each modem's own display, without opening the station's desktop. VARA HF, flrig and the other programs with a window are shown as a picture of that window, taken on the station once a second or two; you can look but not click. Sound modems that run without a window (QtSoundModem with <code>nogui</code>, Dire Wolf) get a status panel: the program, whether LinBPQ is connected, and the stations heard today. Mercury's and Data2G's monitors are redrawn here from what the modem sends, through a watch-only relay that passes no command back. A panel only updates while it is on screen.</p>
+  <p class="intro">Each modem's own display, without opening the station's desktop. VARA HF, flrig and the other programs with a window are shown as a picture of that window, taken on the station once a second or two; you can look but not click. Sound modems that run without a window (QtSoundModem with <code>nogui</code>, Dire Wolf) get a status panel: the program, whether LinBPQ is connected, and the stations heard today. A sound modem with an AGW port (UZ7HO SoundModem, QtSoundModem, Dire Wolf), on this computer or another one on your network, gets a live panel with a packet monitor: set it up with <b>⚙ Settings</b> in its panel. Mercury's and Data2G's monitors are redrawn here from what the modem sends, through a watch-only relay that passes no command back. A panel only updates while it is on screen.</p>
+  <div id="pubbar" style="display:none;margin:0 0 14px;padding:8px 12px;border:1px solid var(--border2);border-radius:8px;font-family:var(--mono);font-size:0.75rem;align-items:center;gap:12px;flex-wrap:wrap"></div>
   <div id="notes" class="notes"></div>
   <div id="grid" class="grid"></div>
   <div class="pf" style="padding:14px 0 0;"><span id="stamp"></span><button class="btn" id="refresh">⟳ Look again</button></div>
@@ -126,8 +141,8 @@ function api(params, opts = {}) {
     return d;
   }));
 }
-function post(action, body) {
-  return api({ action }, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BPQ-Dashboard': '1' }, body: JSON.stringify(body) });
+function post(action, body, extra = {}) {
+  return api(Object.assign({ action }, extra), { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BPQ-Dashboard': '1' }, body: JSON.stringify(body) });
 }
 function fail(err) {
   $('loading').style.display = 'block';
@@ -413,7 +428,7 @@ function kissPanel(k, nPorts) {
   }
   p.seen = true;
   const progs = k.programs || [];
-  const label = progs.length === 1 ? progs[0].name.replace(/64$/, '') : 'Sound modem';
+  const label = k.label || (progs.length === 1 ? progs[0].name.replace(/64$/, '') : 'Sound modem');
   p.el.querySelector('h2').innerHTML = `${esc(label)}<small>LinBPQ port ${esc(k.port)} · ${esc(k.name)}</small>`;
   const S = { up: ['ok', 'on air: LinBPQ connected'], nolink: ['warn', 'LinBPQ not connected'], down: ['bad', 'modem not running'],
     remote: ['', 'on another computer'], unknown: ['', 'status unknown'] };
@@ -427,7 +442,7 @@ function kissPanel(k, nPorts) {
   p.el.querySelector('.body').innerHTML = `
     <div class="stats">
       <div class="stat" style="grid-column:1/-1"><div class="k">${progs.length > 1 && nPorts > 1 ? 'Sound-modem programs on this computer' : 'Program'}</div><div class="v" style="white-space:normal;font-weight:400;font-size:0.75rem">${progHtml}</div></div>
-      <div class="stat"><div class="k">KISS</div><div class="v">${esc(k.kiss)}</div></div>
+      <div class="stat"><div class="k">${k.label ? 'Modem at' : 'KISS'}</div><div class="v">${esc(k.kiss)}</div></div>
       <div class="stat"><div class="k">Last heard</div><div class="v">${k.last_call ? esc(k.last_call) + ' ' + when(k.last_heard) : (k.db ? '--' : 'no database')}</div></div>
       <div class="stat"><div class="k">Heard today (UTC)</div><div class="v">${heard.length}</div></div>
     </div>
@@ -435,7 +450,209 @@ function kissPanel(k, nPorts) {
       ? heard.map(h => `<span class="pill ${h.connected ? 'ok' : ''}" title="${h.connected ? 'connected' : 'heard'} ${esc(h.at)}Z">${esc(h.call)} ${when(h.at)}</span>`).join('')
       : '<span class="muted">No station heard on this port today.</span>'}</div>`;
   p.el.querySelector('.st').textContent = 'as of ' + new Date().toISOString().slice(11, 19) + 'Z';
+  if (k.label) p.el.querySelector('.pf .muted').textContent = 'status only: this modem runs on another computer';
   return p;
+}
+
+// ── sound modem on AGW (v1.6.1): status + packet monitor, listen-only ───────
+const AGW_MS = 3000;
+// v1.6.1: two AGW sources: 'main' = a sound modem (may transmit), 'bpq' = LinBPQ's own AGW port (monitor only)
+const AGW_KEY = { main: 'agw', bpq: 'agw_bpq' };
+function agwPanel(a, src = 'main') {
+  let p = panels.get(AGW_KEY[src]);
+  if (!p) {
+    const el = document.createElement('section'); el.className = 'panel wide';
+    el.innerHTML = `<div class="ph"><h2></h2><span><span class="hp"></span> <button class="btn setbtn" type="button">⚙ Settings</button></span></div><div class="pb">
+      <form class="agwset" hidden autocomplete="off">
+        <div class="row"><label style="font-family:var(--mono);font-size:0.8rem;display:flex;gap:6px;align-items:center"><input type="checkbox" name="enabled"> Listen to this sound modem</label></div>
+        <div class="row">
+          <label class="f">Computer it runs on<input type="text" name="host" placeholder="192.168.1.50" style="width:190px"></label>
+          <label class="f">AGW port<input type="number" name="port" min="1" max="65535" style="width:90px"></label>
+          <label class="f">Name on the pages<input type="text" name="mname" maxlength="40" style="width:200px"></label>
+          <button class="btn" type="button" data-a="test">Test connection</button>
+        </div>
+        <div class="row" style="flex-direction:column;align-items:flex-start;gap:4px"><span class="muted mono" style="font-size:0.62rem;text-transform:uppercase;letter-spacing:0.05em">Modem ports to listen to</span><div class="ports muted mono" style="font-size:0.75rem">Press Test connection to list the modem's ports.</div></div>
+        <div class="txbox" style="border-top:1px dashed var(--border2);margin:6px 0 10px;padding-top:10px">
+          <div class="row"><label style="font-family:var(--mono);font-size:0.8rem;display:flex;gap:6px;align-items:center"><input type="checkbox" name="tx_enabled"> 📡 Also <b>transmit</b> through this modem <span class="muted">(off unless you switch it on)</span></label></div>
+          <div class="txfields">
+            <div class="row">
+              <label class="f">Modem port to send on<input type="number" name="tx_port" min="1" max="16" style="width:90px"></label>
+              <label class="f">Path<input type="text" name="tx_path" placeholder="WIDE1-1,WIDE2-1" style="width:170px;text-transform:uppercase"></label>
+              <span class="muted mono" style="font-size:0.68rem">at most two hops; empty = direct only</span>
+            </div>
+            <div class="row ports" style="gap:4px 14px">
+              <label><input type="checkbox" name="tx_messages"> Messages you send</label>
+              <label><input type="checkbox" name="tx_acks"> Acks to messages heard on the radio</label>
+              <label><input type="checkbox" name="tx_autoreply"> Auto-reply</label>
+              <label><input type="checkbox" name="tx_beacon"> Station beacon (at most every 30 min)</label>
+            </div>
+            <div class="muted mono" style="font-size:0.68rem;margin-bottom:6px">Messages, acks and auto-replies go on the radio only to stations heard on RF in the last hour; everyone else gets them over APRS-IS as before. At most 8 frames a minute. The dashboard never digipeats or relays anything it hears.</div>
+            <div class="row"><label style="font-family:var(--mono);font-size:0.75rem;display:flex;gap:6px;align-items:flex-start;max-width:760px"><input type="checkbox" name="tx_confirm" style="margin-top:2px"> <span>I am the control operator: transmissions go out under <b class="txcall">the station's APRS callsign</b>, keyed by the sound modem's own PTT setting.</span></label></div>
+          </div>
+        </div>
+        <div class="row"><button class="btn" type="submit" style="border-color:var(--green);color:var(--green)">Save</button><button class="btn" type="button" data-a="cancel">Cancel</button>
+          <span class="muted mono" style="font-size:0.68rem">Keep the AGW port closed to the internet: anyone who reaches it can key the radio.</span></div>
+        <div class="res"></div>
+      </form>
+      <div class="body"></div>
+      <div class="agwmon"><div class="montools"><b style="color:var(--text)">Packet monitor</b>
+        <label><input type="checkbox" class="aprsonly"> APRS only</label>
+        <label><input type="checkbox" class="pause"> Pause</label>
+        <input type="search" class="callf" placeholder="callsign" style="font-family:var(--mono);font-size:0.72rem;padding:2px 6px;border-radius:4px;border:1px solid var(--border2);background:var(--bg);color:var(--text);width:110px">
+        <span class="mcount"></span></div>
+      <div class="monwrap"><table class="mon"><thead><tr><th>UTC</th><th>Port</th><th>From</th><th>To</th><th>Via</th><th>Type</th><th>Text</th></tr></thead><tbody></tbody></table></div></div></div>
+      <div class="pf"><span class="st"></span><span class="muted mfoot">listen only: the dashboard reads the modem's AGW port and sends nothing through it</span></div>`;
+    p = { el, kind: 'agw', src, frames: [] };
+    if (src !== 'main') {        // LinBPQ's AGW: no transmit settings, different wording
+      el.querySelector('.txbox').remove();
+      el.querySelector('form.agwset .row label').lastChild.textContent = ' Watch LinBPQ\'s own AGW port';
+      el.querySelector('.f input[name=mname]').closest('label').firstChild.textContent = 'Name on the pages';
+    }
+    ['aprsonly', 'callf'].forEach(c => el.querySelector('.' + c).addEventListener('input', () => agwMonitor(p)));
+    agwForm(p);
+    panels.set(AGW_KEY[src], p);
+  }
+  p.seen = true;
+  p.a = a;
+  agwStatus(p, a);
+  return p;
+}
+// settings form (v1.6.1): saved to data/agw-settings.json, picked up by the APRS service within seconds
+function agwForm(p) {
+  const f = p.el.querySelector('form.agwset'), res = f.querySelector('.res');
+  const say = (cls, h) => { res.innerHTML = h ? `<div class="note ${cls}">${h}</div>` : ''; };
+  const portBoxes = (ports, chosen) => {
+    const box = f.querySelector('.ports');
+    if (!ports || !ports.length) { box.innerHTML = 'Press Test connection to list the modem\'s ports.' + (chosen.length ? ` Listening to: ${chosen.join(', ')}.` : ' Listening to all of them.'); box.dataset.keep = JSON.stringify(chosen); return; }
+    box.dataset.keep = '';
+    box.innerHTML = ports.map(x => `<label><input type="checkbox" value="${esc(x.num)}" ${!chosen.length || chosen.includes(x.num) ? 'checked' : ''}> ${esc(x.num)}: ${esc(x.name)}</label>`).join('<br>')
+      + '<div class="muted" style="margin-top:4px;font-size:0.68rem">Untick the ports you don\'t want on the APRS map and the monitor (e.g. a port used only for connected packet).</div>';
+  };
+  const txUi = () => { f.querySelector('.txfields').style.opacity = f.tx_enabled.checked ? 1 : .45; f.querySelector('.txfields').style.pointerEvents = f.tx_enabled.checked ? '' : 'none'; };
+  const hasTx = !!f.tx_enabled;
+  if (hasTx) f.tx_enabled.onchange = txUi;
+  p.openForm = () => {
+    const a = p.a || {}, st = a.settings || {}, tx = st.tx || {};
+    if (hasTx) {
+      f.tx_enabled.checked = !!tx.enabled; f.tx_port.value = tx.port || 1; f.tx_path.value = tx.path ?? 'WIDE1-1,WIDE2-1';
+      ['messages', 'acks', 'autoreply', 'beacon'].forEach(w => { f['tx_' + w].checked = tx[w] ?? (w === 'messages' || w === 'acks'); });
+      f.tx_confirm.checked = !!tx.enabled;
+      f.querySelector('.txcall').textContent = st.tx_call || "the station's APRS callsign (config.php 'aprs')";
+      txUi();
+    }
+    f.enabled.checked = a.enabled === false ? true : !!st.enabled;
+    f.host.value = st.host || (p.src === 'bpq' ? '127.0.0.1' : ''); f.port.value = st.port || 8000; f.mname.value = st.name || (p.src === 'bpq' ? 'LinBPQ' : 'Sound modem');
+    portBoxes(a.ports || [], st.ports || []);
+    say('', ''); f.hidden = false; f.host.focus();
+  };
+  p.el.querySelector('.setbtn').onclick = () => f.hidden ? p.openForm() : (f.hidden = true);
+  f.querySelector('[data-a=cancel]').onclick = () => { f.hidden = true; };
+  f.querySelector('[data-a=test]').onclick = () => {
+    say('', 'Testing…');
+    post('agw_test', { host: f.host.value.trim(), port: +f.port.value }, { src: p.src }).then(d => {
+      if (!d.ok) return say('bad', esc(d.error));
+      const keep = JSON.parse(f.querySelector('.ports').dataset.keep || 'null') || [...f.querySelectorAll('.ports input:checked')].map(x => +x.value);
+      portBoxes(d.ports, keep);
+      say('', `✓ AGW answers${d.version ? ' (version ' + esc(d.version) + ')' : ''}, ${d.ports.length} modem port${d.ports.length === 1 ? '' : 's'}. Choose the ports and press Save.`);
+    }).catch(e => say('bad', esc(e.message)));
+  };
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    const boxes = [...f.querySelectorAll('.ports input[type=checkbox]')];
+    let ports = boxes.length ? boxes.filter(x => x.checked).map(x => +x.value) : JSON.parse(f.querySelector('.ports').dataset.keep || '[]');
+    if (boxes.length && !ports.length) return say('bad', 'Tick at least one modem port (or untick "Listen to this sound modem" to switch it off).');
+    if (boxes.length && ports.length === boxes.length) ports = [];       // all = empty list (new ports included)
+    say('', 'Saving…');
+    const tx = hasTx ? { enabled: f.tx_enabled.checked, port: +f.tx_port.value || 1, path: f.tx_path.value.trim().toUpperCase(),
+      messages: f.tx_messages.checked, acks: f.tx_acks.checked, autoreply: f.tx_autoreply.checked, beacon: f.tx_beacon.checked } : undefined;
+    post('agw_save', { enabled: f.enabled.checked, host: f.host.value.trim(), port: +f.port.value, name: f.mname.value.trim(), ports, tx, tx_confirm: hasTx && f.tx_confirm.checked }, { src: p.src }).then(d => {
+      if (!d.ok) return say('bad', esc(d.error));
+      say('ok', esc(d.note));
+      setTimeout(() => { f.hidden = true; say('', ''); loadOverview(); }, 2500);
+      setTimeout(loadOverview, 8000);
+    }).catch(e => say('bad', esc(e.message)));
+  };
+}
+function agwStatus(p, a) {
+  const mon = p.el.querySelector('.agwmon');
+  if (a.enabled === false && p.src === 'bpq') {
+    p.el.querySelector('h2').innerHTML = 'LinBPQ packet monitor (AGW)<small>off</small>';
+    p.el.querySelector('.hp').innerHTML = '<span class="pill">off</span>';
+    p.el.querySelector('.body').innerHTML = '<div class="muted" style="font-size:0.85rem">LinBPQ can offer its own AGW port, which passes on what <b>every LinBPQ port</b> hears and sends (KISS / sound-modem ports, and what LinBPQ reports for VARA, Data2G and Mercury ports). Add <code>AGWPORT=8001</code> to bpq32.cfg (main section), restart LinBPQ, then press <b>⚙ Settings</b> here: computer <code>127.0.0.1</code>, port <code>8001</code>, Test connection, Save. Monitor only: the dashboard never sends anything through it (Installation Manual §10.21).</div>';
+    mon.hidden = true;
+    p.el.querySelector('.st').textContent = '';
+    return;
+  }
+  if (a.enabled === false) {
+    p.el.querySelector('h2').innerHTML = 'Sound modem on AGW<small>off</small>';
+    p.el.querySelector('.hp').innerHTML = '<span class="pill">off</span>';
+    p.el.querySelector('.body').innerHTML = '<div class="muted" style="font-size:0.85rem">A sound modem (UZ7HO SoundModem, QtSoundModem, Dire Wolf) on this computer or another one on your network can be watched through its AGW port: what it hears goes into a packet monitor here, and APRS heard on the radio onto the APRS map. Listen only. Press <b>⚙ Settings</b> to set it up.</div>';
+    mon.hidden = true;
+    p.el.querySelector('.st').textContent = '';
+    return;
+  }
+  mon.hidden = false;
+  p.el.querySelector('.mfoot').textContent = p.src === 'bpq' ? 'monitor only: the dashboard reads LinBPQ\'s AGW port and sends nothing through it' : (a.tx && a.tx.enabled)
+    ? 'transmit ON: messages, acks, auto-replies and the beacon the dashboard builds, rate-limited; it never digipeats or relays'
+    : 'listen only: the dashboard reads the modem\'s AGW port and sends nothing through it';
+  const S = { connected: ['ok', 'connected'], connecting: ['warn', 'connecting…'], starting: ['warn', 'starting…'],
+    error: ['bad', 'not connected'], stale: ['warn', 'no news from the APRS service'], none: ['warn', 'no status yet'] };
+  const st = S[a.state] || ['', a.state || ''];
+  p.el.querySelector('h2').innerHTML = `${esc(a.label || (p.src === 'bpq' ? 'LinBPQ' : 'Sound modem'))}${p.src === 'bpq' ? ' packet monitor' : ''}<small>AGW ${esc(a.host || '?')}:${esc(a.port || '')}</small>`;
+  p.el.querySelector('.hp').innerHTML = `<span class="pill ${st[0]}">${esc(st[1])}</span>` + (a.login ? '<span class="pill">AGW login</span>' : '');
+  const t = v => v ? new Date(v * 1000).toISOString().slice(11, 19) + 'Z' : '--';
+  const ports = (a.ports || []).map(x => {
+    const lis = !(a.listen || []).length || a.listen.includes(x.num);
+    const q = x.queue == null ? '' : x.queue > 0 ? ` <span class="pill warn" title="frames waiting to be sent on this port">${x.queue} waiting to send</span>` : ' <span class="pill" title="nothing waiting to be sent">queue empty</span>';
+    return `<div>${x.num}: ${esc(x.name)}${q}${lis ? '' : ' <span class="muted">(not listened to)</span>'}</div>`;
+  }).join('');
+  p.el.querySelector('.body').innerHTML = (a.error ? `<div class="note ${a.state === 'error' ? 'bad' : 'warn'}" style="margin-bottom:8px">${esc(a.error)}</div>` : '') + `
+    <div class="stats" style="margin-top:0">
+      <div class="stat"><div class="k">AGW version</div><div class="v">${esc(a.version || '--')}</div></div>
+      <div class="stat"><div class="k">Reading</div><div class="v">${esc(a.mode || '--')}</div></div>
+      <div class="stat"><div class="k">Connected since</div><div class="v">${a.since ? esc(new Date(a.since * 1000).toISOString().slice(0, 16).replace('T', ' ')) + 'Z' : '--'}</div></div>
+      <div class="stat"><div class="k">Frames heard</div><div class="v">${esc(a.frames ?? 0)} <span class="muted" style="font-weight:400">· ${esc(a.aprs ?? 0)} APRS</span></div></div>
+      <div class="stat"><div class="k">Sent by the modem</div><div class="v">${esc(a.tx_frames ?? 0)}</div></div>
+      <div class="stat"><div class="k">Last heard</div><div class="v">${a.last_call ? esc(a.last_call) + ' ' + t(a.last_ts) : '--'}</div></div>
+      <div class="stat" style="grid-column:1/-1${p.src === 'bpq' ? ';display:none' : ''}"><div class="k">Transmit</div><div class="v" style="white-space:normal;font-weight:400;font-size:0.75rem">${(a.tx && a.tx.enabled)
+        ? `<span class="pill warn">ON</span> as <b>${esc(a.tx.call)}</b> on modem port ${esc(a.tx.port)}, path ${esc(a.tx.path || 'direct')} · ${['messages', 'acks', 'autoreply', 'beacon'].filter(w => a.tx[w]).join(', ')} · sent ${esc(a.tx_sent ?? 0)}${a.tx_last ? ' (last ' + t(a.tx_last) + ', ' + esc(a.tx_last_why) + ')' : ''}${a.tx_dropped ? ' · <span style="color:var(--amber)">' + esc(a.tx_dropped) + ' dropped (rate limit)</span>' : ''}`
+        : '<span class="pill">off</span> listen only'}</div></div>
+      <div class="stat" style="grid-column:1/-1"><div class="k">Modem ports</div><div class="v" style="white-space:normal;font-weight:400;font-size:0.75rem;line-height:1.7">${ports || '<span class="muted">not known yet</span>'}</div></div>
+    </div>`;
+  p.el.querySelector('.st').textContent = 'as of ' + new Date().toISOString().slice(11, 19) + 'Z';
+}
+function agwMonitor(p) {
+  const only = p.el.querySelector('.aprsonly').checked, cf = p.el.querySelector('.callf').value.trim().toUpperCase();
+  const rows = p.frames.filter(f => (!only || f.aprs) && (!cf || String(f.src).includes(cf) || String(f.dst).includes(cf) || String(f.path).includes(cf)));
+  p.el.querySelector('.mcount').textContent = `${rows.length} of the last ${p.frames.length} frames`;
+  p.el.querySelector('table.mon tbody').innerHTML = rows.map(f => `<tr class="${f.dir === 'tx' ? 'tx' : ''}"><td>${esc(new Date(f.ts * 1000).toISOString().slice(11, 19))}</td>
+    <td>${esc(f.port)}${f.dir === 'tx' ? ' ↑' : ''}</td><td>${esc(f.src)}</td><td>${esc(f.dst)}</td><td>${esc(f.path || '')}</td><td>${esc(f.type)}</td><td class="i">${esc(f.info)}</td></tr>`).join('')
+    || `<tr><td colspan="7" class="muted">${p.frames.length ? 'No frame matches.' : 'Nothing heard yet. Frames show here as the modem hears them.'}</td></tr>`;
+}
+function feedAgw(p) {
+  if (p.busy || !visible(p.el) || p.el.querySelector('.pause').checked) return;
+  p.busy = true;
+  api({ action: 'agw', src: p.src }).then(a => {
+    if (!a.ok) return;
+    p.a = a;
+    agwStatus(p, a);
+    if (a.enabled === false) return;
+    p.frames = a.frames_list || [];
+    agwMonitor(p);
+  }).catch(e => { if (e.message === 'auth') fail(e); }).finally(() => { p.busy = false; });
+}
+
+// v1.6.1 (asked by N3MEL): a public, read-only Modems view (bpq-modems.html), off by default
+function publicSwitch(pub) {
+  const bar = $('pubbar'); if (!bar || !pub) return;
+  bar.style.display = 'flex';
+  bar.innerHTML = `<span>🌐 <b>Public view</b> <span class="pill ${pub.enabled ? 'ok' : ''}">${pub.enabled ? 'on' : 'off'}</span></span>
+    <span class="muted">${pub.enabled ? 'Visitors see <a href="/bpq-modems.html" target="_blank">Station → Modems</a>: the AGW panels\' status' + (pub.monitor ? ' and packet monitors' : '') + ', no addresses, settings, window pictures or Data2G.' : 'Visitors can\'t see this page. Turned on, they get a read-only copy: the AGW panels\' status and packet monitors, with no addresses, settings, window pictures or Data2G.'}</span>
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="pubmon" ${pub.monitor ? 'checked' : ''}> show the packet monitors</label>
+    <button class="btn" type="button" id="pubbtn">${pub.enabled ? 'Turn off' : 'Turn on'}</button>`;
+  const save = en => post('public_save', { enabled: en, monitor: $('pubmon').checked }).then(d => { if (d.ok) publicSwitch(d.public); }).catch(fail);
+  $('pubbtn').onclick = () => save(!pub.enabled);
+  $('pubmon').onchange = () => save(pub.enabled);
 }
 
 function statusPills(m) {
@@ -464,14 +681,25 @@ function render(o) {
     const hasVara = (w.displays || []).some(d => (d.windows || []).some(x => x.kind === 'vara'));
     const localVara = (o.vara_ports || []).filter(v => v.local);
     if (!hasVara && localVara.length) notes.push(['warn', `LinBPQ has a VARA port on this computer (port ${localVara.map(v => v.num).join(', ')}), but no VARA HF window was found on a desktop here${(w.displays || []).length ? '' : ' (no desktop is running)'}. VARA under Wine shows here when it runs in the station's desktop, e.g. TigerVNC (Installation Manual §10.15).`]);
-    if ((o.vara_ports || []).some(v => !v.local)) notes.push(['', 'A VARA port in bpq32.cfg points at another computer: its window can only be shown from that computer.']);
+    if ((o.vara_ports || []).some(v => !v.local)) notes.push(['', 'A VARA-type modem in bpq32.cfg runs on another computer: its window can only be shown there, so it gets a status panel below (LinBPQ\'s link to it and the stations heard on its port).']);
   }
   for (const k of o.kiss || []) order.push(kissPanel(k, (o.kiss || []).length));
+  // v1.6.1: VARA-type modems on another computer: LinBPQ's link and what it heard on that port
+  for (const r of o.remote_modems || []) order.push(kissPanel({ port: r.port, name: r.name, label: r.label, kiss: r.addr, local: false,
+    status: r.status === 'up' ? 'up' : r.status, programs: [], last_call: r.last_call, last_heard: r.last_heard,
+    heard_today: r.heard_today, db: r.db }, 1));
+  const agwOff = [];
+  if (o.agw_bpq && o.agw_bpq.enabled) { const bp = agwPanel(o.agw_bpq, 'bpq'); order.unshift(bp); if (!bp.started) { bp.started = true; feedAgw(bp); } }
+  else if (o.agw_bpq) agwOff.push(agwPanel(o.agw_bpq, 'bpq'));
+  if (o.agw && o.agw.enabled) { const ap = agwPanel(o.agw); order.unshift(ap); if (!ap.started) { ap.started = true; feedAgw(ap); } }
+  else if (o.agw) agwOff.unshift(agwPanel(o.agw));
+  publicSwitch(o.public);
   if (o.mercury && o.mercury.enabled) order.push(mercuryPanel(o.mercury));
   if (o.data2g && o.data2g.enabled) order.push(data2gPanel(o.data2g));
   if (((o.mercury || {}).enabled || (o.data2g || {}).enabled) && o.relay && !o.relay.up)
     notes.push(['bad', 'Nothing answers for the watch-only Mercury / Data2G relay on 127.0.0.1:8769: <code>sudo systemctl enable --now bpq-modem-relay.socket</code> (it starts the relay when this page asks).']);
-  if (!order.length && !notes.length) notes.push(['', 'No modem was found on this computer: no modem window on a desktop here, no sound modem on a LinBPQ KISS port, and no Mercury or Data2G.']);
+  if (!order.length && !notes.length) notes.push(['', 'No modem was found on this computer: no modem window on a desktop here, no sound modem on a LinBPQ KISS port, and no Mercury or Data2G. A sound modem on another computer can be watched through its AGW port: <b>⚙ Settings</b> in the panel below.']);
+  agwOff.forEach(x => order.push(x));
   for (const [k, p] of [...panels]) if (!p.seen) { p.el.remove(); panels.delete(k); }
   order.forEach(p => grid.appendChild(p.el));
   $('notes').innerHTML = notes.map(([c, h]) => `<div class="note ${c}">${h}</div>`).join('');
@@ -485,6 +713,7 @@ loadOverview().then(() => {
   setInterval(() => { for (const p of panels.values()) if (p.kind === 'win') shoot(p); }, SHOT_MS);
   setInterval(() => { for (const p of panels.values()) { if (p.kind === 'mercury') feedMercury(p); if (p.kind === 'data2g') feedData2g(p); } }, FEED_MS);
   setInterval(() => { if (!document.hidden) loadOverview(); }, OVERVIEW_MS);
+  setInterval(() => { ['agw', 'agw_bpq'].forEach(k => { const p = panels.get(k); if (p && p.a && p.a.enabled !== false) feedAgw(p); }); }, AGW_MS);
   setInterval(() => { for (const p of panels.values()) if (p.kind === 'win' && p.last) { const s = p.el.querySelector('.st'); if (s) s.textContent = p.paused ? 'paused' : 'picture ' + ago(p.last); } }, 1000);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const p of panels.values()) if (p.kind === 'win') shoot(p); });

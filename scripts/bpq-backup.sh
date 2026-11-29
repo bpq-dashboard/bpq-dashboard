@@ -111,9 +111,16 @@ fi
 EXARGS=(--exclude "$REPO")
 [ -n "$LINBPQ_DIR" ] && EXARGS+=(--exclude "$LINBPQ_DIR")     # backed up via the stopped copy
 for e in $EXCLUDES; do EXARGS+=(--exclude "$e"); done
+# v1.6.1: the BBS Mail store (Dovecot) and the dashboard's own logs and
+# history live under /var, outside PATHS; always include them when present
+# (also for older backup.conf files that set their own PATHS).
+EXTRA=()
+for d in /var/mail/bpq-dashboard /var/log/bpq-dashboard /var/lib/bpq-backup; do
+    [ -d "$d" ] && EXTRA+=("$d")
+done
 # shellcheck disable=SC2086
 restic backup --tag nightly --one-file-system --exclude-caches "${EXARGS[@]}" \
-    "$STAGE" ${WEB_ROOT:+"$WEB_ROOT"} $PATHS || fail "restic backup failed"
+    "$STAGE" ${WEB_ROOT:+"$WEB_ROOT"} $PATHS "${EXTRA[@]}" || fail "restic backup failed"
 
 # 6. keep the schedule of copies
 restic forget --prune --keep-daily "$KEEP_DAILY" --keep-weekly "$KEEP_WEEKLY" --keep-monthly "$KEEP_MONTHLY" \

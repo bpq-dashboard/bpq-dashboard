@@ -102,6 +102,10 @@ html,body{height:100%;overflow:hidden}
 #connectBtn:disabled{opacity:.35;cursor:not-allowed}
 #disconnectBtn{background:transparent;color:var(--red);border:1px solid var(--red);padding:7px 16px;border-radius:var(--r);font-size:12px;cursor:pointer;display:none;transition:background .15s;align-self:flex-end;white-space:nowrap}
 #disconnectBtn:hover{background:rgba(239,68,68,.1)}
+#exitBtn{background:transparent;color:var(--muted);border:1px solid var(--border2);padding:7px 14px;border-radius:var(--r);font-size:12px;cursor:pointer;align-self:flex-end;white-space:nowrap}
+#exitBtn:hover{color:var(--text)}
+.login-cancel{width:100%;background:transparent;color:var(--muted);border:1px solid var(--border2);padding:9px;border-radius:var(--r);font-size:13px;cursor:pointer;margin-top:8px}
+.login-cancel:hover{color:var(--text)}
 
 /* TERMINAL */
 #termWrap{flex:1;display:flex;flex-direction:column;overflow:hidden}
@@ -131,13 +135,13 @@ html,body{height:100%;overflow:hidden}
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Sits ABOVE the page's own #topbar, which preserves the per-page
      status badges (IDLE/CONNECTED, BW, SNR, frequency) and tool buttons. -->
-<script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
 
 <div id="loginOverlay">
   <div class="login-box">
     <div class="login-logo">
       <span class="icon">📡</span>
-      <h1>VARA HF Terminal <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.0</span></h1>
+      <h1>VARA HF Terminal <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.1</span></h1>
       <p><span id="stationNode">This station</span> · Authorized Access Only</p>
     </div>
     <div class="lf">
@@ -145,6 +149,7 @@ html,body{height:100%;overflow:hidden}
       <input type="password" id="loginPass" placeholder="Enter password" autocomplete="current-password">
     </div>
     <button class="login-btn" onclick="doLogin()">🔐 Authenticate</button>
+    <button class="login-cancel" onclick="exitToDashboard()" title="Back to the dashboard">✕ Cancel</button>
     <div class="login-err" id="loginErr"></div>
     <div class="login-sub">
       Not authorized? <a onclick="toggleReq()">Request access from sysop</a>
@@ -196,7 +201,11 @@ html,body{height:100%;overflow:hidden}
         <label>Remote Callsign</label>
         <input type="text" id="callInput" placeholder="N3MEL" maxlength="9" oninput="this.value=this.value.toUpperCase()">
       </div>
-      <div class="fi">
+      <div class="fi" id="modemField" style="display:none">
+        <label>Modem</label>
+        <select id="modemSelect" onchange="onModemChange()" style="background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:6px 9px;border-radius:var(--r);font-size:13px;font-family:var(--mono);outline:none;"></select>
+      </div>
+      <div class="fi" id="bwField">
         <label>Bandwidth</label>
         <select id="bwSelect" onchange="currentBW=this.value" style="background:var(--bg);border:1px solid var(--border2);color:var(--text);padding:6px 9px;border-radius:var(--r);font-size:13px;font-family:var(--mono);outline:none;">
           <option value="BW500" selected>BW500</option>
@@ -207,6 +216,7 @@ html,body{height:100%;overflow:hidden}
       <div class="fi-space"></div>
       <button id="connectBtn" onclick="doConnect()">⚡ Connect</button>
       <button id="disconnectBtn" onclick="doDisconnect()">⏹ Disconnect</button>
+      <button id="exitBtn" onclick="doExit()" title="Leave the VARA terminal (ends any session first)">⟵ Exit</button>
     </div>
   </div>
 
@@ -266,6 +276,7 @@ function showApp(){
     document.getElementById('loginOverlay').classList.add('hidden');
     document.getElementById('app').classList.add('show');
     getCurrentFreq();
+    loadModems();
     setInterval(updateTimer,10000);
     setInterval(getCurrentFreq,30000);
 }
@@ -327,7 +338,9 @@ async function doQsy(mhz){
         if(d.ok){
             const c=document.getElementById('chipFreq');
             c.textContent=mhz.toFixed(4)+' MHz';c.style.display='';c.classList.add('on');
-            appendSys(`✓ ${mhz.toFixed(4)} MHz set — radio QSYs within 7s`,'ok');
+            if(d.cfg_rewritten===false)   // v1.6.1: tuned by BPQ's RADIO command once the port is attached
+                appendSys(`✓ ${mhz.toFixed(4)} MHz selected — the radio is tuned when the session opens (scanning stops while it's open)`,'ok');
+            else appendSys(`✓ ${mhz.toFixed(4)} MHz set — radio QSYs within 7s`,'ok');
         }else appendSys(`QSY failed: ${d.error}`,'err');
     }catch(e){
         // Network error — still update display optimistically
@@ -344,6 +357,39 @@ async function getCurrentFreq(){
     }catch(e){}
 }
 
+// MODEMS (v1.6.1): VARA HF, Data2G and Mercury all use LinBPQ's VARA driver,
+// so the terminal can attach any of them. The daemon lists them from bpq32.cfg.
+let MODEMS=[], lastQsy=null;
+function loadModems(){
+    try{
+        const w=new WebSocket(WS_URL);
+        w.onopen=()=>w.send(JSON.stringify({action:'modems'}));
+        w.onmessage=e=>{
+            try{
+                const d=JSON.parse(e.data);
+                if(d.type!=='modems')return;
+                MODEMS=d.ports||[];
+                const sel=document.getElementById('modemSelect');
+                const label={vara:'VARA HF',data2g:'Data2G',mercury:'Mercury'};
+                sel.innerHTML=MODEMS.map(p=>`<option value="${p.port}">${label[p.kind]||'Modem'} · port ${p.port}</option>`).join('');
+                if(MODEMS.some(p=>p.port===d.default))sel.value=String(d.default);
+                document.getElementById('modemField').style.display=MODEMS.length>1?'':'none';
+                onModemChange();
+            }catch(x){}
+            w.close();
+        };
+        w.onerror=()=>{};
+    }catch(e){}
+}
+function currentModem(){
+    const v=parseInt(document.getElementById('modemSelect').value,10);
+    return MODEMS.find(p=>p.port===v)||null;
+}
+function onModemChange(){
+    const m=currentModem();
+    document.getElementById('bwField').style.display=(!m||m.kind==='vara')?'':'none';   // BW is a VARA command
+}
+
 // WEBSOCKET
 function doConnect(){
     const freqVal=parseFloat(document.getElementById('freqInput').value);
@@ -355,15 +401,29 @@ function doConnect(){
     appendSys(`Opening VARA HF session → ${call} on ${freqVal.toFixed(4)} MHz…`,'sys');
     // Pick up selected BW at connect time
     currentBW = document.getElementById('bwSelect').value;
-    ws=new WebSocket(WS_URL);
-    ws.onopen=()=>{wsConn=true;ws.send(JSON.stringify({action:'connect'}));};
-    ws.onmessage=evt=>{try{handleMsg(JSON.parse(evt.data),call,freqVal);}catch(e){appendText(evt.data);}};
-    ws.onclose=()=>{
-        wsConn=false;
-        if(varaState!=='idle'){setStatus('idle','IDLE');appendSys('WebSocket closed','sys');setInput(false);restoreFreq();}
-        varaState='idle';showDisBtn(false);
-    };
-    ws.onerror=()=>{appendSys('WebSocket error — check: sudo systemctl status bpq-vara','err');setStatus('idle','IDLE');};
+    const modem=currentModem();
+    (async()=>{
+        // v1.6.1: QSY first, so a modem that borrows another port's radio can be tuned before ATTACH
+        lastQsy=null;
+        try{const r=await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'set_freq',mhz:freqVal})});lastQsy=await r.json();}catch(e){}
+        const req={action:'connect'};
+        if(modem){
+            req.port=modem.port;
+            const d=lastQsy;
+            if(modem.radio_owner&&modem.radio_owner!==modem.port&&d&&d.ok&&d.cfg_rewritten===false&&d.radio_mode_known){
+                req.freq=freqVal.toFixed(6); req.mode=d.radio_mode;
+            }
+        }
+        ws=new WebSocket(WS_URL);
+        ws.onopen=()=>{wsConn=true;ws.send(JSON.stringify(req));};
+        ws.onmessage=evt=>{try{handleMsg(JSON.parse(evt.data),call,freqVal);}catch(e){appendText(evt.data);}};
+        ws.onclose=()=>{
+            wsConn=false;
+            if(varaState!=='idle'){setStatus('idle','IDLE');appendSys('WebSocket closed','sys');setInput(false);restoreFreq();}
+            varaState='idle';showDisBtn(false);
+        };
+        ws.onerror=()=>{appendSys('WebSocket error — check: sudo systemctl status bpq-vara','err');setStatus('idle','IDLE');};
+    })();
 }
 
 function handleMsg(msg,call,freqMhz){
@@ -371,13 +431,35 @@ function handleMsg(msg,call,freqMhz){
         case 'connecting':setStatus('connecting','LOGGING IN');break;
         case 'connected':
             setStatus('attached','ATTACHED');
-            appendSys(`Attached to BPQ Port ${msg.vara_port} (VARA HF)`,'ok');
+            appendSys(`Attached to BPQ Port ${msg.vara_port} (${({vara:'VARA HF',data2g:'Data2G',mercury:'Mercury'})[(currentModem()||{}).kind]||'VARA HF'})`,'ok');
             (async()=>{
-                if(freqMhz){
-                    try{await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'set_freq',mhz:freqMhz})});}catch(e){}
+                const modem=currentModem();
+                const borrowed=!!(modem&&modem.radio_owner&&modem.radio_owner!==modem.port);
+                const noRadio=!!(modem&&!modem.radio_owner);
+                if(freqMhz&&borrowed){
+                    if(!(lastQsy&&lastQsy.radio_mode_known)&&lastQsy&&lastQsy.cfg_rewritten===false)
+                        appendSys(`Radio not tuned: add 'bpq_mode' to the 'radio' section of config.php (your radio's data mode, as in bpq32.cfg). Set ${freqMhz.toFixed(4)} MHz on the radio.`,'warn');
+                }else if(freqMhz&&noRadio){
+                    appendSys(`This port has no rig control in bpq32.cfg: set ${freqMhz.toFixed(4)} MHz on the radio.`,'warn');
+                }else if(freqMhz){
+                    let d=lastQsy;
+                    // v1.6.1: no "RADIO 2 / FLRIG" block to rewrite on this station:
+                    // tune with BPQ's RADIO command now the port is attached
+                    // (ATTACH has already stopped scanning; it resumes ~15 s after the session ends).
+                    if(d&&d.ok&&d.cfg_rewritten===false){
+                        if(d.radio_mode_known){
+                            appendSys(`Tuning the radio: RADIO ${freqMhz.toFixed(6)} ${d.radio_mode}`,'sys');
+                            ws.send(JSON.stringify({action:'send',data:`RADIO ${freqMhz.toFixed(6)} ${d.radio_mode}`}));
+                            await new Promise(r=>setTimeout(r,1500));
+                        }else{
+                            appendSys(`Radio not tuned: the dashboard doesn't know this radio's BPQ mode name. Scanning is stopped, so set ${freqMhz.toFixed(4)} MHz on the radio, or add 'bpq_mode' => 'USB' (your radio's name for the data mode, as in your bpq32.cfg RADIO block) to the 'radio' section of config.php.`,'warn');
+                        }
+                    }
                 }
-                ws.send(JSON.stringify({action:'send',data:currentBW}));
-                await new Promise(r=>setTimeout(r,1200)); // give VARA time to process BW command
+                if(!modem||modem.kind==='vara'){
+                    ws.send(JSON.stringify({action:'send',data:currentBW}));
+                    await new Promise(r=>setTimeout(r,1200)); // give VARA time to process BW command
+                }
                 appendSys(`Connecting to ${call}…`,'sys');
                 ws.send(JSON.stringify({action:'send',data:`C ${call}`}));
             })();
@@ -398,6 +480,8 @@ function handleMsg(msg,call,freqMhz){
 
 function handleVaraEvent(msg){
     switch(msg.event){
+        case 'error':appendSys(msg.message||'VARA error','err');break;
+        case 'radio':appendSys(`${msg.command}  →  ${msg.reply||'(no reply)'}`,'sys');break;   // v1.6.1: tuning a borrowed radio   // v1.6.1: attach errors (port in use, interlock) were never shown
         case 'connected':
             varaState='session';setStatus('session','CONNECTED');
             const cr=document.getElementById('chipRemote');
@@ -443,6 +527,24 @@ function handleVaraEvent(msg){
 function doDisconnect(){
     if(ws){appendSys('Disconnecting…','sys');ws.send(JSON.stringify({action:'send',data:'D'}));setTimeout(()=>ws&&ws.send(JSON.stringify({action:'disconnect'})),1500);}
     restoreFreq();
+}
+
+// EXIT (v1.6.1, N3MEL): leave the terminal without the browser's back arrow.
+// Back to the dashboard page you came from, else RF Connections.
+function exitToDashboard(){
+    let dest='/bpq-rf-connections.html';
+    try{
+        const r=document.referrer?new URL(document.referrer):null;
+        if(r&&r.origin===location.origin&&!/bpq-vara\.html/.test(r.pathname))dest=r.pathname+r.search;
+    }catch(e){}
+    location.href=dest;
+}
+function doExit(){
+    if(ws&&(varaState!=='idle'||wsConn)){
+        appendSys('Ending the session, then leaving…','sys');
+        doDisconnect();
+        setTimeout(exitToDashboard,2500);   // D, release the port, restore the scan
+    }else exitToDashboard();
 }
 
 // RESTORE

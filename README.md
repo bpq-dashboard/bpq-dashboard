@@ -1,6 +1,6 @@
 # BPQ Dashboard
 
-**Version 1.6.0** · A modern web interface for amateur radio packet nodes running LinBPQ / BPQ32
+**Version 1.6.1** · A modern web interface for amateur radio packet nodes running LinBPQ / BPQ32
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 [![Platform: Debian / Ubuntu / Raspberry Pi](https://img.shields.io/badge/platform-Linux-orange.svg)]()
@@ -26,14 +26,14 @@ The menu groups the pages by what a sysop does. Pages your station doesn't use, 
 
 | Menu | What you can do there |
 | --- | --- |
-| Station | See the node at a glance: who is connected, recent connections, the nodes and routes LinBPQ knows, and the reasons behind disconnects (Node Debug) |
+| Station | See the node at a glance: who is connected, recent connections, the nodes and routes LinBPQ knows, and the reasons behind disconnects (Node Debug). Modems (admin login): watch the VARA HF, Mercury, Data2G and sound modems without going to the desktop, with a live packet monitor for a sound modem on AGW |
 | Mail | Read and send BBS mail in a modern mail client (BBS Mail: folders, select-and-delete, a choice of fonts), follow forwarding and traffic reports, check NTS traffic and the White Pages |
 | On air | Use a telnet client with YAPP file transfers, BPQ Chat, and a VARA HF terminal from the browser; see RF connections from the VARA log |
 | Radio | Control the rig through flrig and watch RF power |
 | Weather | Local weather and conditions for the station |
-| Admin | Watch the VARA HF, Mercury, Data2G and QtSoundModem modems without going to the desktop (watch-only), run maintenance tasks with copy-and-paste commands, audit the system, manage the firewall, read the logs, and run Install Check and Health Check |
+| Admin | Run maintenance tasks with copy-and-paste commands, audit the system, manage the firewall, read the logs, and run Install Check and Health Check |
 
-An APRS map and beacon, and BBS mail through any standard mail app (IMAP), are there too if you want them.
+An APRS map with messaging (inbox, acknowledgements, auto-reply) and a station beacon, and BBS mail through any standard mail app (IMAP), are there too if you want them. With a sound modem (UZ7HO SoundModem, QtSoundModem, Dire Wolf) on its AGW port, the APRS map also shows the stations you hear on the radio and keeps working without the internet; sending on the radio is optional and off unless you switch it on.
 
 ## Easy to install and keep current
 
@@ -58,7 +58,8 @@ To get started, download the latest release from this repository's **Releases** 
 - **Browser-based file transfer** via YAPP — including a Browse Files mode for clickable downloads
 - **Day/night theme toggle** with light mode on every page
 - **NWS Weather alerts** with nationwide severe weather coverage, and optional automatic bulletins: new Warnings and Watches for your state posted to the BBS (e.g. `WX@GA`) every 5 minutes
-- **APRS map** with messaging, weather popups, your BBS's station info, and an optional beacon that puts the BBS on aprs.fi
+- **APRS map** with messaging (inbox kept until deleted, automatic acks, delivery status, optional auto-reply), weather popups, Winlink gateways, your station's info, and an optional beacon that puts the station on aprs.fi
+- **Sound modem on AGW** (v1.6.1): stations heard on the radio on the APRS map, a live modem panel and packet monitor, and optional rate-limited sending on RF (messages, acks, auto-reply, beacon)
 - **RF Connections analytics** — band activity heatmaps, propagation scoring, station map
 - **Full BBS message client** with NTS folder, address book, custom folders
 - **BBS Mail** (v1.5.71–1.5.79) — an email page laid out like Thunderbird: folders and subfolders, sortable columns, quick filter and search, tabs, keyboard shortcuts, an address book with vCard/CSV, message filters, drafts, Quick Check-In, NTS and bulletin sending, bulletin retention, and Tools (forwarding activity, BBSes seen, statistics). It reads an optional **mail store** (Dovecot, `tools/bbs-mail-setup.sh`, offered by the installer and update.sh) that also puts your BBS mail in Thunderbird or a phone's mail app on your home network; deleting from Trash kills the message on the BBS. Works on iPad and phones. Address suggestions as you type, callsigns first (v1.5.89); the mail store works with Dovecot 2.4 (v1.5.84)
@@ -82,19 +83,19 @@ To get started, download the latest release from this repository's **Releases** 
 - **Audio Map** (v1.5.57) — Admin page that draws, from the running system, how each LinBPQ radio port reaches its radio: modem program, shared ALSA device (dmix/dsnoop), sound card with mixer levels, and what keys the transmitter
 - **LinBPQ Status** (v1.5.94) — Admin page: is LinBPQ running and how (systemd, screen), its starts, stops and crashes (segfaults, core dumps) over 30 days, and a live view of its console
 - **Node Debug** (v1.5.95–1.5.96) — Admin page that reads LinBPQ's `NodeDebuglog` for you: restarts and *why* each happened (Connect Watchdog, a backup or other job, a user or root login, a reboot or a crash, with troubleshooting for unknown ones), neighbour links dropped, internet and Winlink server outages, Winlink channel reports, known problems explained, and a live view of today's log
-- **Modems** (v1.5.97) — Admin page with each modem's own display without opening the station's desktop, watch-only: VARA HF, flrig and other modem windows as live pictures, Mercury's spectrum and waterfall, Data2G's waterfall, constellation, link and bursts
+- **Modems** (v1.5.97; Station menu since v1.6.1, admin login) — each modem's own display without opening the station's desktop, watch-only: VARA HF, flrig and other modem windows as live pictures, Mercury's spectrum and waterfall, Data2G's waterfall, constellation, link and bursts
 - **HF Channel Quality per modem** (v1.5.96) — RF Connections cards per band for VARA, Data2G and Mercury
 - **White Pages addresses** (v1.5.96) — the To field in BBS Mail and the Email Client suggests any station your BBS knows from LinBPQ's White Pages, with its home BBS
 - **Radio settings for the Yaesu FTdx-3000** (v1.5.60) — on Rig Status, through flrig: live ALC / power / SWR / compression meters, and width, roofing filter, IPO, attenuator, AGC, noise blanker, noise reduction and notch, each with a hint for data use; changes need the sysop password and wait while a modem is transmitting. The card appears only when flrig reports an FTdx-3000
 
-See the [User Guide](BPQ-Dashboard-v1.6.0-User-Guide.pdf) for detailed feature walkthroughs.
+See the [User Guide](BPQ-Dashboard-v1.6.1-User-Guide.pdf) for detailed feature walkthroughs.
 
 ## Quick links
 
 | Document | What it covers |
 |---|---|
-| 📖 **[User Guide](BPQ-Dashboard-v1.6.0-User-Guide.pdf)** | How to use every feature — for sysops, operators, visitors |
-| 🔧 **[Installation & Troubleshooting Manual](BPQ-Dashboard-v1.6.0-Manual.pdf)** | Setting up the dashboard from scratch + diagnosing issues |
+| 📖 **[User Guide](BPQ-Dashboard-v1.6.1-User-Guide.pdf)** | How to use every feature — for sysops, operators, visitors |
+| 🔧 **[Installation & Troubleshooting Manual](BPQ-Dashboard-v1.6.1-Manual.pdf)** | Setting up the dashboard from scratch + diagnosing issues |
 | 🧭 **[Installation guide](USER-MANUAL.md#4-installation--step-by-step)** | Step-by-step install for newcomers, plus manual install and updating |
 | ⚡ **[Phase 1 Deployment Guide](docs/PHASE-1-DEPLOYMENT.md)** | Background on the DB-backed RF Connections (done automatically by `install.sh`) |
 | ⚡ **[Traffic Report Deployment Guide](docs/TRAFFIC-STATS-DEPLOYMENT.md)** | Background on the DB-backed Traffic Report (done automatically by `install.sh`) |
@@ -109,8 +110,8 @@ On the computer that already runs LinBPQ:
 ```bash
 sudo apt update && sudo apt install -y wget unzip
 cd ~
-wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.0.zip
-unzip bpq-dashboard.zip && cd bpq-dashboard-1.6.0
+wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.1.zip
+unzip bpq-dashboard.zip && cd bpq-dashboard-1.6.1
 sudo bash install.sh
 ```
 

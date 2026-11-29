@@ -8,7 +8,7 @@
 // load the new one (once). Covers web servers whose site file doesn't yet
 // tell browsers to re-check pages (Cache-Control: no-cache, CHANGELOG 1.5.79).
 (function () {
-    var BPQ_PAGE_VERSION = '1.6.0';
+    var BPQ_PAGE_VERSION = '1.6.1';
     fetch('/VERSION', { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (t) {
         t = (t || '').trim();
         if (!/^\d+\.\d+\.\d+$/.test(t) || t === BPQ_PAGE_VERSION) return;
@@ -328,7 +328,7 @@
 </style>
 </head>
 <body data-nav-page="bbs">
-<script src="/bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="/bpq-nav-loader.js?v=2026-11-29-3"></script>
 
 <div id="tb">
   <div id="tbTabs" role="tablist"></div>
@@ -378,6 +378,6 @@
 </div>
 <div id="toast"></div>
 <script src="/bpq-send-once.js?v=1.5.76"></script>
-<script src="bbs-mail.js?v=1.6.0"></script>
+<script src="bbs-mail.js?v=1.6.1"></script>
 </body>
 </html>

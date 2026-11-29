@@ -129,7 +129,16 @@
             display: block;
         }
         .aprs-sprite-pri { background-image: url('/img/aprs-symbols-pri.png'); }
+        /* v1.6.1: overlay character (e.g. the W on Winlink gateways), drawn over the alternate symbol as aprs.fi does */
+        .aprs-sprite { position: relative; }
+        .aprs-ovl { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+            font:700 13px/1 Arial, sans-serif; color:#fff; pointer-events:none;
+            text-shadow:0 0 2px #000, 0 0 2px #000, 0 0 1px #000; }
+        .st-icon .aprs-ovl { font-size:9px; }
         .aprs-sprite-alt { background-image: url('/img/aprs-symbols-alt.png'); }
+        /* v1.6.1: heard on RF through the sound modem (AGW): a green ring */
+        .aprs-marker-wrap.rf { border-radius:50%; box-shadow:0 0 0 2px #3fb950, 0 0 6px 1px rgba(63,185,80,.7); }
+        .rf-chip { font-size:8px; font-weight:700; color:#fff; background:#2b7a3d; border-radius:3px; padding:0 3px; margin-left:4px; vertical-align:1px; font-family:var(--font-mono); }
         .aprs-marker-wrap {
             position: relative;
             filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6));
@@ -175,6 +184,13 @@
         .inbox-reply { background:none; border:none; color:var(--muted); cursor:pointer; font-size:10px; margin-top:4px; padding:0; }
         .inbox-reply:hover { color:var(--accent); }
         .inbox-empty { padding:30px; text-align:center; color:var(--muted); font-size:12px; }
+        .inbox-bar { display:flex; align-items:center; gap:8px; justify-content:space-between; padding:6px 10px; font-size:10px; color:var(--muted); border-bottom:1px solid rgba(255,255,255,.08); }
+        .inbox-delall { background:none; border:1px solid var(--border, rgba(255,255,255,.15)); color:var(--muted); border-radius:4px; cursor:pointer; font-size:10px; padding:2px 8px; white-space:nowrap; }
+        .inbox-delall:hover, .inbox-del:hover { color:var(--red) !important; border-color:var(--red); }
+        .inbox-del { margin-left:10px; }
+        .inbox-chip { font-size:9px; margin-left:6px; padding:0 5px; border-radius:6px; background:rgba(255,255,255,.07); color:var(--muted); }
+        .inbox-chip.ok { color:var(--green, #3fb950); }
+        .inbox-chip.bad { color:var(--red); }
 
         /* Msg button badge */
         #msgModalBtn { position:relative; }
@@ -272,28 +288,46 @@
             #rightPanel{display:none;}
             .nav-link{display:none;}
         }
+        /* v1.6.1: keep the map's layers inside the map, so the menu's dropdowns open over it */
+        .leaflet-container{z-index:0}
     </style>
 </head>
 <body data-nav-page="aprs">
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
 
 
 <div id="app">
 
     <!-- Toolbar -->
+    <div id="hidePanel" hidden style="position:fixed;z-index:2000;width:320px;background:var(--surface,var(--bg));border:1px solid var(--border);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.35);padding:12px;font-size:12px;color:var(--text)">
+        <div style="font-weight:700;margin-bottom:6px">🚫 Hide stations <span style="font-weight:400;color:var(--muted)">(this browser only)</span></div>
+        <label for="hideCalls" style="display:block;color:var(--muted);font-size:11px;margin-bottom:3px">Callsigns, separated by spaces or commas. <b>*</b> matches anything: <code>CW*</code> hides all CWOP weather stations, <code>N0CALL*</code> every SSID of one call.</label>
+        <textarea id="hideCalls" rows="3" style="width:100%;box-sizing:border-box;font-family:var(--font-mono,monospace);font-size:12px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:4px;padding:4px;text-transform:uppercase" placeholder="CW* GW* FW*"></textarea>
+        <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input type="checkbox" id="hideWx"> Weather stations</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="hideObjects"> Objects and items (incl. Winlink gateways)</label>
+        <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="hideDigis"> Digipeaters and iGates</label>
+        <div style="display:flex;gap:6px;margin-top:10px;justify-content:flex-end">
+            <button class="tb-btn" onclick="applyHide(true)">Show all</button>
+            <button class="tb-btn" onclick="document.getElementById('hidePanel').hidden=true">Cancel</button>
+            <button class="tb-btn active" onclick="applyHide(false)">Apply</button>
+        </div>
+    </div>
     <div id="toolbar">
-        <span class="page-title">📍 APRS Map <span class="ver-badge" title="BPQ Dashboard version">v1.6.0</span></span>
+        <span class="page-title">📍 APRS Map <span class="ver-badge" title="BPQ Dashboard version">v1.6.1</span></span>
         <div class="tb-sep"></div>
         <button class="tb-btn active" id="btnAll"     onclick="setFilter('all')">All</button>
         <button class="tb-btn"        id="btnMobile"  onclick="setFilter('mobile')">🚗 Mobile</button>
         <button class="tb-btn"        id="btnWx"      onclick="setFilter('wx')">🌡 WX</button>
         <button class="tb-btn"        id="btnFixed"   onclick="setFilter('fixed')">📡 Fixed</button>
+        <button class="tb-btn"        id="btnWinlink" onclick="setFilter('winlink')" title="Winlink RMS gateways (posted on APRS by the Winlink system)">📧 Winlink</button>
+        <button class="tb-btn"        id="btnRf"      onclick="setFilter('rf')" title="Stations heard on the radio through the sound modem (AGW)" hidden>📻 RF</button>
         <div class="tb-sep"></div>
         <button class="tb-btn" onclick="refreshData()">⟳ Refresh</button>
         <button class="tb-btn" onclick="resetView()">⊡ Reset View</button>
-        <button class="tb-btn active" id="btnTracks" onclick="toggleTracks()">🛤 Tracks</button>
+        <button class="tb-btn" id="btnTracks" onclick="toggleTracks()" title="Show where moving stations have been (off by default; remembered in this browser)">🛤 Tracks</button>
+        <button class="tb-btn" id="btnHide" onclick="toggleHidePanel()" title="Hide stations you don't want to see (remembered in this browser)">🚫 Hide</button>
         <button class="tb-btn" id="btnPhg" onclick="togglePhg()">⭕ PHG</button>
         <div class="tb-sep"></div>
         <span style="font-size:11px;color:var(--muted);margin-right:2px" title="Show stations last heard within">⏱ Heard:</span>
@@ -313,7 +347,7 @@
         <input id="filterInput" type="text" placeholder="🔍 Filter callsign…" oninput="applyFilter()">
         <div class="tb-sep"></div>
         <button class="tb-btn" onclick="openBrowser()">📋 Browse</button>
-        <button class="tb-btn" id="btnBbsInfo" onclick="showBbsOnMap()" title="Show and edit this BBS's station info">🏠 BBS Info</button>
+        <button class="tb-btn" id="btnBbsInfo" onclick="showBbsOnMap()" title="Show and edit this station's info">🏠 Station Info</button>
         <button class="tb-btn" id="msgModalBtn" onclick="openMsgModal()" style="position:relative">
             ✉ Message <span id="msgBadge">0</span>
         </button>
@@ -386,12 +420,12 @@
 <div id="bbsModal" class="hidden">
     <div id="bbsModalBox">
         <div class="mm-header">
-            <span class="mm-title">🏠 BBS Station Info</span>
+            <span class="mm-title">🏠 Station Info</span>
             <button onclick="closeBbsEdit()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer">×</button>
         </div>
         <div class="mm-body">
             <div class="bbs-hint" style="margin:0 0 12px">
-                Shown on the BBS marker for <strong>everyone</strong> who opens this map, so only enter what you want public.
+                Shown on the station marker for <strong>everyone</strong> who opens this map, so only enter what you want public.
                 Saving needs the admin login. Leave a field empty to hide it.
             </div>
             <div class="bbs-grid">
@@ -400,7 +434,7 @@
                     <input class="mm-input" id="bbsName" maxlength="60" style="font-family:var(--font-ui)" placeholder="YOURCALL BBS">
                 </div>
                 <div>
-                    <label class="mm-label" for="bbsCall">BBS callsign</label>
+                    <label class="mm-label" for="bbsCall">Station callsign</label>
                     <input class="mm-input" id="bbsCall" maxlength="11" style="text-transform:uppercase"
                            autocomplete="off" autocapitalize="characters" placeholder="YOURCALL-4"
                            oninput="this.value=this.value.toUpperCase()">
@@ -451,12 +485,13 @@
                 <div class="full bbs-beacon">
                     <label class="bbs-check">
                         <input type="checkbox" id="bcnEnabled" onchange="updateBeaconUi()">
-                        <span>📡 Beacon this BBS to APRS-IS (shows on aprs.fi)</span>
+                        <span>📡 Beacon this station to APRS-IS (shows on aprs.fi)</span>
                     </label>
                     <div id="bcnFields">
                         <div class="bbs-hint" style="margin:4px 0 10px">
                             Sent by the dashboard's APRS service as <strong class="aprs-call">your station</strong>
-                            (config.php <code>aprs</code>), with the BBS icon at the marker position above.
+                            (config.php <code>aprs</code>), with the symbol you choose at the marker position above.
+                            <em>This station's position</em> is the usual APRS choice: the station appears under its own callsign.
                         </div>
                         <div class="bbs-grid">
                             <div>
@@ -466,10 +501,19 @@
                                     <option value="position">This station's position</option>
                                 </select>
                             </div>
+                            <div>
+                                <label class="mm-label" for="bcnSymbol">Symbol</label>
+                                <select class="mm-input" style="font-family:var(--font-ui)" id="bcnSymbol" onchange="updateBeaconUi()">
+                                    <option value="bbs">BBS (/B)</option>
+                                    <option value="node">Packet node (/n)</option>
+                                    <option value="winlink">Winlink gateway (W overlay)</option>
+                                </select>
+                            </div>
                             <div id="bcnNameWrap">
                                 <label class="mm-label" for="bcnName">Object name</label>
-                                <input class="mm-input" id="bcnName" maxlength="9" placeholder="TPRFN BBS" oninput="updateBeaconUi()">
+                                <input class="mm-input" id="bcnName" maxlength="9" placeholder="N0CALL-1" oninput="updateBeaconUi()">
                             </div>
+                            <div class="full bbs-hint" id="bcnDup" style="display:none"></div>
                             <div class="full">
                                 <label class="mm-label" for="bcnComment">Beacon comment
                                     <span style="text-transform:none;font-weight:400">(<span id="bcnCount">0</span>/43)</span></label>
@@ -494,6 +538,24 @@
                                 <div class="bcn-preview" id="bcnPreview">—</div>
                                 <div class="bbs-hint" id="bcnStatus"></div>
                             </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- APRS auto-reply (v1.6.1) -->
+                <div class="full bbs-beacon">
+                    <label class="bbs-check">
+                        <input type="checkbox" id="arEnabled" onchange="updateAutoReplyUi()">
+                        <span>💬 Auto-reply to APRS messages sent to <strong class="aprs-call">your station</strong></span>
+                    </label>
+                    <div id="arFields">
+                        <label class="mm-label" for="arText" style="margin-top:6px">Reply text
+                            <span style="text-transform:none;font-weight:400">(<span id="arCount">0</span>/62)</span></label>
+                        <input class="mm-input" id="arText" maxlength="62" style="font-family:var(--font-ui)"
+                               placeholder="BBS station, not monitored. Packet mail: N0CALL-1" oninput="updateAutoReplyUi()">
+                        <div class="bbs-hint">
+                            Sent as <code>[AA] your text</code>, at most once every 6 hours to each station. Never sent
+                            in answer to another auto-reply, or to a station you messaged in the last 2 hours. Needs a
+                            real passcode in config.php. Messages are always acknowledged and kept in the Inbox.
                         </div>
                     </div>
                 </div>
@@ -563,7 +625,7 @@ const API     = 'bpq-aprs.php';
 // (config.php 'station'), never the exact coordinates. Filled in by
 // loadStationInfo() before initMap() runs. (2026-09-26)
 const CENTER  = [0, 0];
-const HOME    = { callsign: 'YOURCALL', node: '', grid: '' };
+const HOME    = { callsign: 'YOURCALL', node: '', grid: '', roles: [] };
 // Position station-info.php gave (grid-square centre). CENTER moves to the
 // BBS info's own marker position when the sysop has set one. (2026-10-16)
 const STATION_POS = [0, 0];
@@ -598,6 +660,7 @@ async function loadStationInfo() {
         if (d.callsign) HOME.callsign = d.callsign;
         if (d.node) HOME.node = d.node;
         if (d.grid) HOME.grid = d.grid;
+        if (Array.isArray(d.roles)) HOME.roles = d.roles;
         if (d.carto_key) CARTO_KEY = d.carto_key;
     } catch (e) { console.warn('[station-info] not available, using defaults:', e); }
 }
@@ -617,8 +680,7 @@ function applyHomePosition() {
     CENTER[1] = custom ? lon : STATION_POS[1];
 }
 const ZOOM    = 9;
-const RADIUS_MILES = 50;
-const RADIUS_KM    = RADIUS_MILES * 1.60934;
+let   RADIUS_KM    = 80;   // v1.6.1: follows config aprs.range_km / the filter (from ?action=stations)
 
 let stations    = {};
 let markers     = {};
@@ -628,7 +690,11 @@ let pathLines   = [];    // current digi path lines shown on hover
 let filterType  = 'all';
 let filterCall  = '';
 let selectedCall = null;
-let showTracks  = true;
+let showTracks  = false;   // v1.6.1 (asked by N3MEL): off by default; the choice is remembered per browser
+try { showTracks = localStorage.getItem('aprsTracks') === '1'; } catch (e) {}
+// v1.6.1 (asked by N3MEL): stations to leave off the map and list, per browser
+let hideRules = { calls: '', wx: false, objects: false, digis: false };
+try { Object.assign(hideRules, JSON.parse(localStorage.getItem('aprsHide') || '{}')); } catch (e) {}
 let ageFilterHours = 2;    // show stations heard within N hours
 let map, radiusCircle, homeMarker;
 let pickingPosition = false;   // "Pick on map" in the BBS info editor
@@ -686,7 +752,7 @@ function initMap() {
     map = L.map('map', { center: CENTER, zoom: ZOOM, zoomControl: true });
     addTileLayer();
 
-    // 50-mile radius circle
+    // range circle (config aprs.range_km)
     radiusCircle = L.circle(CENTER, {
         radius: RADIUS_KM * 1000,
         color: '#4a9eff', weight: 1, opacity: 0.4,
@@ -722,8 +788,13 @@ function initMap() {
 // ═══════════════════════════════════════════════════════
 //  BBS STATION INFO (home marker) — 2026-10-16
 // ═══════════════════════════════════════════════════════
+// v1.6.1: the station is named by its callsign (or the name in Station Info),
+// with what it runs (Node · BBS · Winlink, from bpq32.cfg) beside it, not "BBS"
 function bbsDisplayName() {
-    return (BBS_INFO.name || '').trim() || (HOME.callsign + ' BBS');
+    return (BBS_INFO.name || '').trim() || (BBS_INFO.callsign || '').trim() || HOME.callsign;
+}
+function stationRoles() {
+    return (HOME.roles || []).join(' · ');
 }
 function bbsSafeUrl(u) {
     u = String(u || '').trim();
@@ -738,7 +809,8 @@ function buildBbsPopup() {
     const i = BBS_INFO;
     let h = `<div class="aprs-popup-call" style="color:#ff6b1a">🏠 ${escHtml(bbsDisplayName())}</div>`;
     const row = (label, val) => val ? `<div class="bbs-popup-row">${label}: <span>${escHtml(val)}</span></div>` : '';
-    h += row('BBS', i.callsign);
+    if (stationRoles()) h += `<div class="bbs-popup-row"><span>${escHtml(stationRoles())}</span></div>`;
+    if (i.callsign && i.callsign !== bbsDisplayName()) h += row('Callsign', i.callsign);
     h += row('Location', i.location);
     h += row('Services', i.services);
     if (!i.location && HOME.grid) h += row('Grid', HOME.grid);
@@ -753,7 +825,7 @@ function showBbsDetail() {
         ? `<div class="detail-row"><span class="detail-label">${label}</span><span class="detail-val${cls ? ' ' + cls : ''}">${escHtml(val)}</span></div>`
         : '';
     let h = `<div class="detail-call bbs-detail-call">🏠 ${escHtml(bbsDisplayName())}</div>`;
-    const sub = [i.callsign || HOME.node, HOME.grid].filter(Boolean).join(' · ');
+    const sub = [stationRoles(), i.callsign && i.callsign !== bbsDisplayName() ? i.callsign : '', HOME.grid].filter(Boolean).join(' · ');
     if (sub) h += `<div class="bbs-sub">${escHtml(sub)}</div>`;
     h += row('Location', i.location);
     h += row('Sysop', i.sysop);
@@ -812,7 +884,7 @@ function getBbsField(id)    { return document.getElementById(id).value.trim(); }
 
 function openBbsEdit() {
     const i = BBS_INFO;
-    document.getElementById('bbsName').placeholder = HOME.callsign + ' BBS';
+    document.getElementById('bbsName').placeholder = HOME.callsign + (stationRoles() ? ' (' + stationRoles() + ')' : '');
     document.getElementById('bbsCall').placeholder = HOME.node || (HOME.callsign + '-4');
     setBbsField('bbsName',     i.name);
     setBbsField('bbsCall',     i.callsign);
@@ -826,10 +898,16 @@ function openBbsEdit() {
     setBbsField('bbsLat',      i.lat);
     setBbsField('bbsLon',      i.lon);
     document.getElementById('bcnEnabled').checked = !!i.beacon_enabled;
-    document.getElementById('bcnType').value = i.beacon_type === 'position' ? 'position' : 'object';
+    // v1.6.1: a beacon never set up starts as the station's own position (the usual APRS way)
+    document.getElementById('bcnType').value = i.beacon_type === 'object' ? 'object' : 'position';
+    document.getElementById('bcnSymbol').value = ['bbs', 'node', 'winlink'].includes(i.beacon_symbol) ? i.beacon_symbol : 'bbs';
+    document.getElementById('bcnName').placeholder = ((i.callsign || HOME.callsign || 'N0CALL') + '').slice(0, 9);
     setBbsField('bcnName',     i.beacon_name || '');
     setBbsField('bcnComment',  i.beacon_comment || '');
     document.getElementById('bcnInterval').value = String([10,15,20,30,60].includes(+i.beacon_interval) ? +i.beacon_interval : 30);
+    document.getElementById('arEnabled').checked = !!i.autoreply_enabled;
+    setBbsField('arText', i.autoreply_text || '');
+    updateAutoReplyUi();
     updateBeaconUi();
     loadBeaconStatus();
     document.getElementById('bbsSaved').textContent = i.updated
@@ -856,7 +934,7 @@ function startPickPosition() {
     pickingPosition = true;
     document.getElementById('bbsModal').classList.add('hidden');
     document.getElementById('map').classList.add('picking');
-    showToast('Click the map where the BBS is (Esc to cancel)', 'info');
+    showToast('Click the map where the station is (Esc to cancel)', 'info');
 }
 function stopPickPosition() {
     pickingPosition = false;
@@ -886,10 +964,18 @@ function readBeaconFields() {
     return {
         beacon_enabled:  document.getElementById('bcnEnabled').checked,
         beacon_type:     document.getElementById('bcnType').value,
+        beacon_symbol:   document.getElementById('bcnSymbol').value,
         beacon_name:     document.getElementById('bcnName').value.replace(/\s+$/, ''),
         beacon_comment:  document.getElementById('bcnComment').value.trim(),
-        beacon_interval: parseInt(document.getElementById('bcnInterval').value, 10) || 30
+        beacon_interval: parseInt(document.getElementById('bcnInterval').value, 10) || 30,
+        autoreply_enabled: document.getElementById('arEnabled').checked,
+        autoreply_text:    document.getElementById('arText').value.trim()
     };
+}
+function updateAutoReplyUi() {
+    const on = document.getElementById('arEnabled').checked;
+    document.getElementById('arFields').style.opacity = on ? '1' : '.55';
+    document.getElementById('arCount').textContent = document.getElementById('arText').value.length;
 }
 // APRS text must be plain ASCII; | and ~ are reserved.
 function aprsAscii(t, max) {
@@ -927,13 +1013,21 @@ function updateBeaconUi() {
     document.getElementById('bcnNameWrap').style.display = type === 'object' ? '' : 'none';
     const c = document.getElementById('bcnComment').value;
     document.getElementById('bcnCount').textContent = c.length;
+    // v1.6.1: Winlink already posts this station's gateway as an object: a beacon adds a second marker
+    const base = x => String(x || '').toUpperCase().split('-')[0];
+    const mine = base(getBbsField('bbsCall') || HOME.callsign);
+    const wl = Object.values(stations).filter(s => s.winlink && s.isObject && base(s.call.replace(/^WL-/, '')) === mine).map(s => s.call);
+    const dup = document.getElementById('bcnDup');
+    dup.style.display = wl.length && on ? '' : 'none';
+    dup.innerHTML = wl.length ? `<span class="bcn-warn">ℹ Winlink already shows this station's gateway on APRS (${wl.map(escHtml).join(', ')}).</span> A beacon adds a second marker for the same station; if Winlink's is enough, leave the beacon off.` : '';
     const lat = parseFloat(getBbsField('bbsLat')), lon = parseFloat(getBbsField('bbsLon'));
     const prev = document.getElementById('bcnPreview');
     if (!isFinite(lat) || !isFinite(lon)) {
         prev.textContent = 'Needs a marker position (above).';
         return;
     }
-    const pos = aprsLat(lat) + '/' + aprsLon(lon) + 'B';
+    const S = { bbs: ['/', 'B'], node: ['/', 'n'], winlink: ['W', 'a'] }[document.getElementById('bcnSymbol').value] || ['/', 'B'];
+    const pos = aprsLat(lat) + S[0] + aprsLon(lon) + S[1];
     const cm  = aprsAscii(c, 43);
     const call = APRS_CALL || 'YOURCALL-1';
     let body;
@@ -986,6 +1080,10 @@ async function saveBbsInfo() {
             showBbsError('Object name: 1–9 letters, digits, spaces or . - /'); return;
         }
     }
+    if (bcn.autoreply_text !== aprsAscii(bcn.autoreply_text, 62) || /[{]/.test(bcn.autoreply_text)) {
+        showBbsError('Auto-reply: plain ASCII only, 62 characters max (no accents, ·, | ~ or {).'); return;
+    }
+    if (bcn.autoreply_enabled && !bcn.autoreply_text) { showBbsError('Type the auto-reply text, or untick Auto-reply.'); return; }
     if (bcn.beacon_comment !== aprsAscii(bcn.beacon_comment, 43)) {
         showBbsError('Beacon comment: plain ASCII only, 43 characters max (no accents, ·, | or ~). Use ↧ From info to tidy it.'); return;
     }
@@ -1016,7 +1114,7 @@ async function saveBbsInfo() {
             showBbsDetail();
             showToast(BBS_INFO.beacon_enabled
                 ? 'Saved — the APRS beacon goes out within about 2 minutes'
-                : 'BBS station info saved', 'ok');
+                : 'Station info saved', 'ok');
         } else if (r.status === 401) {
             showBbsError('Not saved: the admin login was not given.');
         } else if (r.status === 403 && !(d && d.error)) {
@@ -1038,6 +1136,11 @@ async function saveBbsInfo() {
 // APRS symbol sprites — two separate 16x6 PNG files (24x24 each)
 // /img/aprs-symbols-pri.png = primary table '/'
 // /img/aprs-symbols-alt.png = alternate table '\'
+// v1.6.1: an overlay table character (A-Z, 0-9) is drawn on top of the alternate symbol
+function symbolOverlay(table) {
+    return table && /^[A-Z0-9]$/.test(table) ? `<span class="aprs-ovl">${table}</span>` : '';
+}
+
 function getSymbolOffset(table, symbol) {
     const code = symbol ? symbol.charCodeAt(0) : 62; // default '>'
     const idx  = code - 33; // ASCII 33='!' maps to index 0
@@ -1054,7 +1157,7 @@ function getStationIcon(st) {
         const table  = st.symtbl || '/';
         const symbol = st.symbol || '>';
         const off    = getSymbolOffset(table, symbol);
-        const html   = `<div class="aprs-marker-wrap"><div class="aprs-sprite ${off.cls}" style="background-position:-${off.x}px -${off.y}px"></div></div>`;
+        const html   = `<div class="aprs-marker-wrap${heardOnRf(st) ? ' rf' : ''}"><div class="aprs-sprite ${off.cls}" style="background-position:-${off.x}px -${off.y}px">${symbolOverlay(table)}</div></div>`;
         return L.divIcon({
             html,
             iconSize:[24,24], iconAnchor:[12,12], popupAnchor:[0,-14]
@@ -1214,13 +1317,60 @@ function togglePhg() {
 
 function toggleTracks() {
     showTracks = !showTracks;
+    try { localStorage.setItem('aprsTracks', showTracks ? '1' : '0'); } catch (e) {}
     document.getElementById('btnTracks').classList.toggle('active', showTracks);
     if (!showTracks) {
         Object.values(trackLines).forEach(l => map.removeLayer(l));
         trackLines = {};
     } else {
-        Object.keys(stations).forEach(call => renderTrack(call));
+        getFiltered().forEach(st => renderTrack(st.call));
     }
+}
+
+// ── v1.6.1: hide stations (callsign patterns with *, weather, objects, digis) ──
+function hidePatterns() {
+    return String(hideRules.calls || '').toUpperCase().split(/[\s,;]+/).filter(Boolean).map(p =>
+        new RegExp('^' + p.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*') + '$'));
+}
+let _hidePats = hidePatterns();
+function isHidden(st) {
+    const c = String(st.call || '').toUpperCase();
+    if (_hidePats.some(re => re.test(c))) return true;
+    if (hideRules.wx && st.type === 'wx') return true;
+    if (hideRules.objects && st.isObject) return true;
+    if (hideRules.digis && /[#&]/.test(st.symbol || '') ) return true;
+    return false;
+}
+function hideCount() { return Object.values(stations).filter(isHidden).length; }
+function updateHideBtn() {
+    const n = (_hidePats.length || hideRules.wx || hideRules.objects || hideRules.digis) ? hideCount() : 0;
+    const b = document.getElementById('btnHide');
+    b.textContent = n ? `🚫 Hide (${n})` : '🚫 Hide';
+    b.classList.toggle('active', !!(_hidePats.length || hideRules.wx || hideRules.objects || hideRules.digis));
+}
+function toggleHidePanel() {
+    const p = document.getElementById('hidePanel');
+    if (!p.hidden) { p.hidden = true; return; }
+    document.getElementById('hideCalls').value = hideRules.calls || '';
+    document.getElementById('hideWx').checked = !!hideRules.wx;
+    document.getElementById('hideObjects').checked = !!hideRules.objects;
+    document.getElementById('hideDigis').checked = !!hideRules.digis;
+    const b = document.getElementById('btnHide').getBoundingClientRect();
+    p.style.left = Math.max(8, Math.min(b.left, window.innerWidth - 340)) + 'px';
+    p.style.top = (b.bottom + 6) + 'px';
+    p.hidden = false;
+    document.getElementById('hideCalls').focus();
+}
+function applyHide(clear) {
+    hideRules = clear ? { calls: '', wx: false, objects: false, digis: false } : {
+        calls: document.getElementById('hideCalls').value.trim().slice(0, 1000),
+        wx: document.getElementById('hideWx').checked,
+        objects: document.getElementById('hideObjects').checked,
+        digis: document.getElementById('hideDigis').checked };
+    try { localStorage.setItem('aprsHide', JSON.stringify(hideRules)); } catch (e) {}
+    _hidePats = hidePatterns();
+    document.getElementById('hidePanel').hidden = true;
+    renderStations([]);
 }
 
 function setAgeFilter(hours) {
@@ -1345,14 +1495,23 @@ function renderStations(data) {
 
     renderStationList(filtered);
     updateCounts(filtered.length);
+    updateHideBtn();
     if (showPhg) drawPhgCircles();
+}
+
+// v1.6.1: heard on the radio (sound modem via AGW) within the "Heard" window
+function heardOnRf(st) {
+    return !!st.rfTs && st.rfTs >= (Date.now()/1000) - (ageFilterHours * 3600);
 }
 
 function getFiltered() {
     const cutoff = (Date.now()/1000) - (ageFilterHours * 3600);
     return Object.values(stations).filter(st => {
-        if (filterType !== 'all' && st.type !== filterType) return false;
+        if (filterType === 'rf') { if (!heardOnRf(st)) return false; }
+        else if (filterType === 'winlink') { if (!st.winlink) return false; }
+        else if (filterType !== 'all' && st.type !== filterType) return false;
         if (filterCall && !st.call.toUpperCase().includes(filterCall.toUpperCase())) return false;
+        if (isHidden(st)) return false;   // v1.6.1: the Hide list
         if ((st.ts || 0) < cutoff) return false; // age filter
         return true;
     }).sort((a,b) => (b.ts||0)-(a.ts||0));
@@ -1363,6 +1522,12 @@ function buildPopup(st) {
     const wx  = st.wx_data || {};
     let rows  = `<div class="aprs-popup-call">${st.call}</div>
         <div class="aprs-popup-row">Last heard: <span>${age}</span></div>`;
+    if (st.winlink)
+        rows += `<div class="aprs-popup-row">📧 <span>Winlink gateway</span></div>`;
+    if (st.isObject && st.sender)
+        rows += `<div class="aprs-popup-row">Object posted by: <span>${escHtml(st.sender)}</span></div>`;
+    if (st.rfTs)
+        rows += `<div class="aprs-popup-row">📻 On RF: <span>${ageStr(st.rfTs)}${st.rfDirect ? ', direct' : st.rfVia ? ', via ' + escHtml(st.rfVia) : ', via a digipeater'}${st.rfPort ? ' (modem port ' + escHtml(String(st.rfPort)) + ')' : ''}</span></div>`;
     if (st.wx) {
         const dist = distanceMiles(st.lat, st.lon);
         const bear = bearingTo(st.lat, st.lon);
@@ -1392,14 +1557,14 @@ function renderStationList(list) {
     }
     el.innerHTML = list.map(st => {
         const off   = getSymbolOffset(st.symtbl||'/', st.symbol||'>');
-        const spriteHtml = `<div class="aprs-sprite ${off.cls}" style="background-position:-${off.x}px -${off.y}px;width:16px;height:16px;background-size:384px auto"></div>`;
+        const spriteHtml = `<div class="aprs-sprite ${off.cls}" style="background-position:-${off.x}px -${off.y}px;width:16px;height:16px;background-size:384px auto">${symbolOverlay(st.symtbl)}</div>`;
         const cls   = st.type || 'fixed';
         const age   = ageStr(st.ts);
         const sel   = selectedCall === st.call ? ' selected' : '';
         return `<div class="st-row${sel}" onclick="selectStation('${escHtml(st.call)}')">
             <div class="st-icon">${spriteHtml}</div>
             <div class="st-info">
-                <div class="st-call ${cls}">${escHtml(st.call)}</div>
+                <div class="st-call ${cls}">${escHtml(st.call)}${heardOnRf(st) ? '<span class="rf-chip" title="heard on RF">RF</span>' : ''}</div>
                 <div class="st-comment">${escHtml(st.comment||'—')}</div>
             </div>
             <div class="st-age">${age}</div>
@@ -1418,7 +1583,7 @@ function renderMessages(msgs) {
         const t = new Date(m.ts*1000).toUTCString().split(' ')[4];
         return `<div class="msg-row">
             <div style="display:flex;justify-content:space-between">
-                <span class="msg-from">${escHtml(m.call)}</span>
+                <span class="msg-from">${escHtml(m.call)}${m.rf ? '<span class="rf-chip" title="heard on RF">RF</span>' : ''}</span>
                 ${m.msgDest?`<span class="msg-to">→ ${escHtml(m.msgDest)}</span>`:''}
                 <span class="msg-time">${t}Z</span>
             </div>
@@ -1574,7 +1739,7 @@ function closeDetail() {
 // ═══════════════════════════════════════════════════════
 function setFilter(type) {
     filterType = type;
-    ['all','mobile','wx','fixed'].forEach(t => {
+    ['all','mobile','wx','fixed','winlink','rf'].forEach(t => {
         document.getElementById('btn'+t.charAt(0).toUpperCase()+t.slice(1))
             .classList.toggle('active', t===type);
     });
@@ -1596,12 +1761,19 @@ async function loadStations() {
         if (d.success) {
             stations = {};
             applyAprsCall(d.aprs_call, d.can_send);
+            if (d.range_km && d.range_km !== RADIUS_KM) { RADIUS_KM = d.range_km; if (radiusCircle) radiusCircle.setRadius(RADIUS_KM * 1000); }
             renderStations(d.stations || []);
             if (d.updated) {
                 const dt = new Date(d.updated*1000);
                 const daemonStatus = d.daemon ? '🟢 Daemon live' : '🔴 Daemon offline';
+                // v1.6.1: the sound modem (AGW), when the station listens to one
+                const rf = d.rf;
+                const rfStatus = !rf ? '' : rf.state === 'connected' ? '  📻 RF: ' + rf.label
+                               : '  📻 RF: ' + rf.label + (rf.state === 'stale' ? ' (no news)' : ' not connected');
+                document.getElementById('btnRf').hidden = !rf;
+                if (!rf && filterType === 'rf') setFilter('all');
                 document.getElementById('lastUpdate').textContent =
-                    'Updated ' + dt.toUTCString().split(' ')[4] + 'Z  ' + daemonStatus;
+                    'Updated ' + dt.toUTCString().split(' ')[4] + 'Z  ' + daemonStatus + rfStatus;
             }
         }
     } catch(e) { showToast('Failed to load stations', 'error'); }
@@ -1631,7 +1803,7 @@ async function loadMessages() {
         const d = await r.json();
         if (d.success) {
             renderMessages(d.messages || []);
-            updateInbox(d.messages || []);
+            loadInbox();
         }
     } catch {}
 }
@@ -1806,7 +1978,8 @@ function renderBrowser() {
         list.forEach(st => {
             const id  = 'bwr_' + st.call.replace(/[^A-Z0-9]/g,'_');
             const exp = bwExpanded.has(st.call);
-            const sym = `<div class="aprs-sprite ${(st.symtbl==='\\')?'aprs-sprite-alt':'aprs-sprite-pri'}" style="background-position:-${getSymbolOffset(st.symtbl||'/',st.symbol||'>').x}px -${getSymbolOffset(st.symtbl||'/',st.symbol||'>').y}px;width:20px;height:20px;background-size:320px auto;flex-shrink:0"></div>`;
+            const so  = getSymbolOffset(st.symtbl||'/', st.symbol||'>');   // v1.6.1: overlay tables use the alternate set too
+            const sym = `<div class="aprs-sprite ${so.cls}" style="background-position:-${so.x * 20 / 24}px -${so.y * 20 / 24}px;width:20px;height:20px;background-size:320px auto;flex-shrink:0">${symbolOverlay(st.symtbl)}</div>`;
             html += `<div class="bw-row${exp?' expanded':''}" id="${id}">
                 <div class="bw-row-header" onclick="toggleBwRow('${escHtml(st.call)}','${id}')">
                     <div class="bw-icon">${sym}</div>
@@ -1845,7 +2018,7 @@ function toggleBwRow(call, id) {
 // ═══════════════════════════════════════════════════════
 //  APRS MESSAGING
 // ═══════════════════════════════════════════════════════
-let msgSeq     = 1;
+let msgSeq     = Math.floor(Date.now() / 1000) % 90000 + 1;   // v1.6.1: unique per send, so acks match
 let inboxMsgs  = [];
 let inboxUnread= 0;
 
@@ -1867,6 +2040,9 @@ function switchMsgTab(tab) {
     document.getElementById('tabInbox').classList.toggle('active',   tab==='inbox');
     if (tab==='inbox') {
         inboxUnread = 0;
+        const top = inboxMsgs.filter(m => !m.sent).reduce((a, m) => Math.max(a, m.ts || 0), 0);
+        if (top) { inboxSeen = top; try { localStorage.setItem('aprsInboxSeen', String(top)); } catch (e) {} }
+        if (window.__bpqAlertsRefresh) window.__bpqAlertsRefresh();   // v1.6.1: the menu's indicator light
         updateMsgBadge();
     }
 }
@@ -1915,13 +2091,8 @@ async function sendAprsMsg() {
         if (d.success) {
             document.getElementById('msgText').value = '';
             updateCharCount();
-            showToast('Message sent to ' + to, 'ok');
-            // Add to sent log in inbox
-            inboxMsgs.unshift({
-                call: APRS_CALL, msgDest: to, msgText: txt,
-                ts: Math.floor(Date.now()/1000), sent: true
-            });
-            renderInbox();
+            showToast(d.note ? d.note + ' (' + to + ')' : 'Message sent to ' + to, 'ok');
+            loadInbox();
         } else {
             showToast('Send failed: ' + (d.error||'unknown'), 'error');
         }
@@ -1932,50 +2103,83 @@ async function sendAprsMsg() {
     btn.textContent = '📤 Send';
 }
 
+// v1.6.1: the inbox is kept by the APRS service (bpq-aprs.php ?action=inbox):
+// messages to the station's callsign stay until deleted; sent ones show
+// whether the other station acknowledged them. "Unread" = newer than the
+// last time this browser opened the Inbox tab.
+let inboxSeen = 0, inboxNotified = -1;
+try { inboxSeen = parseInt(localStorage.getItem('aprsInboxSeen') || '0', 10) || 0; } catch (e) {}
+
+function inboxTime(ts) {
+    const p = new Date(ts * 1000).toUTCString().split(' ');   // Fri, 27 Nov 2026 22:30:05 GMT
+    return p[1] + ' ' + p[2] + ' ' + (p[4] || '').slice(0, 5) + 'Z';
+}
+
+async function loadInbox() {
+    try {
+        const r = await fetch(API + '?action=inbox');
+        const d = await r.json();
+        if (!d.success) return;
+        const inc  = (d.inbox || []).map(m => ({ id: m.id, call: m.from, msgText: m.text, ts: m.ts, rf: !!m.rf }));
+        const sent = (d.sent  || []).map(m => ({ sent: true, msgDest: m.to, msgText: m.text, ts: m.ts, status: m.status, rf: !!m.rf }));
+        inboxMsgs = inc.concat(sent).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+        const newest = inc.reduce((a, m) => Math.max(a, m.ts || 0), 0);
+        inboxUnread = inc.filter(m => (m.ts || 0) > inboxSeen).length;
+        if (inboxNotified >= 0 && newest > inboxNotified) {
+            const n = inc.filter(m => m.ts > inboxNotified).length;
+            showToast(`${n} new APRS message${n > 1 ? 's' : ''}`, 'ok');
+        }
+        inboxNotified = newest;
+        updateMsgBadge();
+        renderInbox();
+    } catch (e) {}
+}
+
 function renderInbox() {
     const el = document.getElementById('inboxList');
+    const hasIn = inboxMsgs.some(m => !m.sent);
+    const bar = `<div class="inbox-bar"><span>Messages to ${escHtml(APRS_CALL || 'this station')} stay here until you delete them.</span>`
+        + (inboxMsgs.length ? `<button class="inbox-delall" onclick="deleteInbox(null)">🗑 Delete all</button>` : '') + '</div>';
     if (!inboxMsgs.length) {
-        el.innerHTML = '<div class="inbox-empty">📭 No messages for ' + escHtml(APRS_CALL || 'this station') + '</div>';
+        el.innerHTML = bar + '<div class="inbox-empty">📭 No messages for ' + escHtml(APRS_CALL || 'this station') + '</div>';
         return;
     }
-    el.innerHTML = inboxMsgs.map(m => {
-        const t   = new Date(m.ts*1000).toUTCString().split(' ')[4] + 'Z';
+    const chip = { acked: ['✓ received', 'ok'], rejected: ['✗ rejected', 'bad'], auto: ['auto-reply', ''], sent: ['sent · no ack yet', ''] };
+    el.innerHTML = bar + inboxMsgs.map(m => {
         const sent = m.sent;
         const from = sent ? `→ ${m.msgDest}` : m.call;
         const color = sent ? 'var(--muted)' : 'var(--accent)';
-        return `<div class="inbox-msg ${!sent&&!m.read?'unread':''}">
+        const unread = !sent && (m.ts || 0) > inboxSeen;
+        const c = sent ? (chip[m.status] || chip.sent) : null;
+        return `<div class="inbox-msg ${unread ? 'unread' : ''}">
             <span class="inbox-from" style="color:${color}">${escHtml(from)}</span>
-            <span class="inbox-time">${t}</span>
-            <div class="inbox-text">${escHtml(m.msgText||'')}</div>
-            ${!sent ? `<button class="inbox-reply" onclick="openMsgModal('${escHtml(m.call)}')">↩ Reply</button>` : ''}
+            ${c ? `<span class="inbox-chip ${c[1]}">${c[0]}</span>` : ''}${m.rf ? '<span class="rf-chip" title="' + (sent ? 'also sent on the radio' : 'heard on the radio') + '">RF</span>' : ''}
+            <span class="inbox-time">${inboxTime(m.ts)}</span>
+            <div class="inbox-text">${escHtml(m.msgText || '')}</div>
+            ${!sent ? `<button class="inbox-reply" onclick="openMsgModal('${escHtml(m.call)}')">↩ Reply</button>
+                       <button class="inbox-reply inbox-del" onclick="deleteInbox('${escHtml(m.id || '')}')">🗑 Delete</button>` : ''}
         </div>`;
     }).join('');
 }
 
-function updateInbox(messages) {
-    // Find messages addressed to the station's APRS callsign
-    const myCall = APRS_CALL;
-    if (!myCall) return;
-    const incoming = messages.filter(m =>
-        m.isMsg && m.msgDest &&
-        m.msgDest.trim().toUpperCase() === myCall
-    );
-    // Add new ones not already in inbox
-    const existing = new Set(inboxMsgs.filter(m=>!m.sent).map(m => m.ts + m.call + m.msgText));
-    let newCount = 0;
-    incoming.forEach(m => {
-        const key = m.ts + m.call + (m.msgText||'');
-        if (!existing.has(key)) {
-            inboxMsgs.unshift({...m, read: false});
-            newCount++;
-        }
-    });
-    if (newCount > 0) {
-        inboxUnread += newCount;
-        updateMsgBadge();
-        renderInbox();
-        showToast(`${newCount} new APRS message${newCount>1?'s':''}`, 'ok');
-    }
+async function deleteInbox(id) {
+    if (id === null && !confirmInline()) return;
+    try {
+        const r = await fetch(API, { method: 'POST', headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(id === null ? { action: 'inbox_delete', all: true } : { action: 'inbox_delete', ids: [id] }) });
+        const d = await r.json();
+        if (d.success) { showToast(id === null ? 'Inbox cleared' : 'Message deleted', 'ok'); loadInbox(); }
+        else showToast('Not deleted: ' + (d.error || 'unknown'), 'error');
+    } catch (e) { showToast('Not deleted: ' + e.message, 'error'); }
+}
+// "Delete all" asks once: the first click arms it, a second within 4 s deletes.
+let delAllArmed = 0;
+function confirmInline() {
+    const now = Date.now();
+    if (now - delAllArmed < 4000) { delAllArmed = 0; return true; }
+    delAllArmed = now;
+    showToast('Click 🗑 Delete all again to delete every message (received and sent)', 'info');
+    return false;
 }
 
 // ═══════════════════════════════════════════════════════
@@ -2015,6 +2219,7 @@ setInterval(() => {
 //  INIT
 // ═══════════════════════════════════════════════════════
 (async function init() {
+    document.getElementById('btnTracks').classList.toggle('active', showTracks);
     const saved = localStorage.getItem('aprs_theme');
     applyTheme(saved || (window.matchMedia('(prefers-color-scheme:light)').matches ? 'light' : 'dark'));
     await loadStationInfo();   // home position/callsign before the map is built
@@ -2037,6 +2242,8 @@ setInterval(() => {
     }, 30000);
     // Reload history every 5 minutes
     setInterval(loadHistory, 300000);
+    // v1.6.1: /bpq-aprs.html#inbox (from the menu's indicator light) opens the Inbox
+    if (location.hash === '#inbox') { await loadInbox(); openMsgModal(); switchMsgTab('inbox'); }
 })();
 </script>
 </body>

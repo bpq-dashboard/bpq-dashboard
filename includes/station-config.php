@@ -125,12 +125,13 @@ function bpq_linbpq_ports(): array {
             foreach ($mm[1] as $blk) {
                 $pos++;
                 $num  = preg_match('/^\s*PORTNUM\s*=\s*(\d+)/mi', $blk, $m) ? (int)$m[1] : $pos;
-                $name = preg_match('/^\s*ID\s*=\s*(.+)$/mi', $blk, $m) ? trim($m[1]) : '';
+                $name = preg_match('/^\s*ID(?:\s*=|\s)\s*(.+)$/mi', $blk, $m) ? trim($m[1]) : '';   // v1.6.1: "ID text" too (N3MEL)
                 $drv  = preg_match('/^\s*DRIVER\s*=\s*(\S+)/mi', $blk, $m) ? strtoupper($m[1]) : '';
                 $kind = in_array($drv, ['TELNET', 'BPQAXIP', 'AXIP'], true) ? 'net' : 'rf';
                 $ports[$num] = ['name' => mb_substr($name !== '' ? $name : "Port $num", 0, 40), 'kind' => $kind, 'driver' => $drv];
                 // v1.5.43: VARA-type ports (VARA, Mercury, Data2G) name their TNC with "ADDR host port"
-                if ($drv === 'VARA' && preg_match('/^\s*ADDR\s+(\S+)\s+(\d+)/mi', $blk, $ad)) {
+                // v1.6.1: also DRIVER=VARAHF (N3MEL's VARA port), not VARA FM
+                if (str_starts_with($drv, 'VARA') && $drv !== 'VARAFM' && preg_match('/^\s*ADDR\s+(\S+)\s+(\d+)/mi', $blk, $ad)) {
                     $ports[$num]['tnc_host'] = $ad[1];
                     $ports[$num]['tnc_port'] = (int)$ad[2];
                 }
@@ -149,6 +150,26 @@ function bpq_linbpq_ports(): array {
     }
     ksort($ports);
     return $ports;
+}
+
+/**
+ * What this station runs, for the APRS map's station marker (v1.6.1):
+ * ['Node', 'BBS', 'Chat', 'Winlink'] read from bpq32.cfg (APPLICATION lines,
+ * LINMAIL / LINCHAT, CMS=1). config.php station 'roles' => [...] overrides.
+ * Unreadable bpq32.cfg -> ['Node', 'BBS'] (what every dashboard station has).
+ */
+function bpq_station_roles(): array {
+    $over = bpq_station()['roles'] ?? null;
+    if (is_array($over) && $over) return array_values(array_filter(array_map(fn($r) => mb_substr(trim((string)$r), 0, 20), $over)));
+    $dir = (string)(bpq_config_section('paths')['linbpq'] ?? '');
+    $file = rtrim($dir, '/') . '/bpq32.cfg';
+    if ($dir === '' || !is_readable($file)) return ['Node', 'BBS'];
+    $t = implode("\n", array_map(fn($l) => explode(';', $l, 2)[0], preg_split('/\r\n|\r|\n/', (string)@file_get_contents($file))));
+    $roles = ['Node'];
+    if (preg_match('/^\s*APPLICATION\s+\d+\s*,\s*BBS\b/mi', $t) || preg_match('/^\s*LINMAIL\b/mi', $t)) $roles[] = 'BBS';
+    if (preg_match('/^\s*APPLICATION\s+\d+\s*,\s*CHAT\b/mi', $t) || preg_match('/^\s*LINCHAT\b/mi', $t)) $roles[] = 'Chat';
+    if (preg_match('/^\s*CMS\s*=\s*1\b/mi', $t) || preg_match('/^\s*APPLICATION\s+\d+\s*,\s*RMS\b/mi', $t)) $roles[] = 'Winlink';
+    return $roles;
 }
 
 /**

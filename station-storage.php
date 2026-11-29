@@ -382,6 +382,8 @@ function saveBbsInfo($info) {
     $clean['beacon_type']     = (($info['beacon_type'] ?? '') === 'position') ? 'position' : 'object';
     $clean['beacon_name']     = rtrim(bbsInfoLine($info['beacon_name'] ?? '', 20));
     $clean['beacon_comment']  = bbsInfoLine($info['beacon_comment'] ?? '', 100);
+    // v1.6.1: the symbol the beacon shows: BBS (/B), node (/n) or Winlink gateway (W overlay on \a)
+    $clean['beacon_symbol']   = in_array($info['beacon_symbol'] ?? '', ['bbs', 'node', 'winlink'], true) ? $info['beacon_symbol'] : 'bbs';
     $iv = (int)($info['beacon_interval'] ?? 30);
     $clean['beacon_interval'] = ($iv >= 10 && $iv <= 120) ? $iv : 30;
 
@@ -401,6 +403,19 @@ function saveBbsInfo($info) {
         if ($clean['beacon_type'] === 'object' && $clean['beacon_name'] === '') {
             apiError('The APRS beacon needs an object name (up to 9 characters)');
         }
+    }
+
+    // APRS auto-reply (v1.6.1): sent by bpq-aprs-daemon.py, once per sender per 6 h
+    $clean['autoreply_enabled'] = !empty($info['autoreply_enabled']) && $info['autoreply_enabled'] !== 'false';
+    $clean['autoreply_text']    = bbsInfoLine($info['autoreply_text'] ?? '', 100);
+    if (preg_match('/[^\x20-\x7E]|[|~{]/', $clean['autoreply_text'])) {
+        apiError('Auto-reply: plain ASCII only (no accents or symbols, no | ~ or {)');
+    }
+    if (strlen($clean['autoreply_text']) > 62) {
+        apiError('Auto-reply is too long (62 characters max)');
+    }
+    if ($clean['autoreply_enabled'] && $clean['autoreply_text'] === '') {
+        apiError('Type the auto-reply text, or untick Auto-reply');
     }
 
     $clean['updated'] = time();

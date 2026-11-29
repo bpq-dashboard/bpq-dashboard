@@ -16,6 +16,8 @@
         .cl-marker { border-radius: 50%; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
         .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: var(--rf-card); color: var(--rf-text); }
         .cl-mode { display: inline-block; padding: 1px 7px; border-radius: 6px; font-size: 11px; font-weight: 700; white-space: nowrap; color: #fff; }
+        /* v1.6.1: keep the map's layers inside the map, so the menu's dropdowns open over it */
+        .leaflet-container{z-index:0}
     </style>
 </head>
 <!--
@@ -25,14 +27,14 @@
   so "new this period" can tell first-time callers from regulars.
 -->
 <body data-nav-page="connects">
-<script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
 
 <header class="rf-head">
     <div class="rf-wrap rf-head-row">
         <div class="rf-title">
             <div class="rf-title-line">
                 <h1>Connects</h1>
-                <span class="rf-ver">v1.6.0</span>
+                <span class="rf-ver">v1.6.1</span>
             </div>
             <div class="rf-sub">
                 <span id="dateRange">Loading…</span>

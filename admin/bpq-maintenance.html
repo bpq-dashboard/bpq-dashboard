@@ -524,7 +524,7 @@
 <body data-nav-page="maint">
 <!-- Shared navigation (loaded from /_nav.html via /bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="/bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="/bpq-nav-loader.js?v=2026-11-29-3"></script>
 
 <!--
   Maintenance reference — v1.5.19 (rebuilt 2026-10-03, checked against the code 2026-10-25)
@@ -1256,7 +1256,8 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
 
 <div class="section" id="modems">
   <h2 class="section-title cyan">Modems page — see the modems without VNC</h2>
-  <p class="intro">v1.5.97–99. <a href="/admin/modems.html">Admin → Modems</a> shows each modem's own display, <b>watch-only</b>: <b>VARA HF, flrig</b> and other modem windows on the station's desktop (e.g. TigerVNC <span class="kw">:3</span>) as a picture every 1.5 s; <b>Mercury</b>'s spectrum and waterfall (its monitor must be on: <a href="#mercury">Mercury</a>); <b>Data2G</b>'s waterfall, constellation, link and bursts (its monitor must be on and its password typed once in the panel: <a href="#data2g">Data2G</a>); and a status panel per LinBPQ <b>KISS port</b> for sound modems without a window (QtSoundModem <span class="kw">nogui</span>, Dire Wolf). Pictures come from the root helper <span class="kw">/usr/local/sbin/bpq-dashboard-modem-view</span> (sudo: <span class="kw">list</span> and <span class="kw">snap</span> only; reads pixels with xwininfo / xwd, never clicks). Mercury and Data2G come through <span class="kw">bpq-modem-relay</span> on 127.0.0.1:8769, which sends them no commands; systemd starts it on request (<span class="kw">bpq-modem-relay.socket</span>) and it stops after 10 idle minutes.</p>
+  <p class="intro">v1.5.97–99. <a href="/admin/modems.html">Station → Modems</a> (in the menu under Admin until v1.6.0) shows each modem's own display, <b>watch-only</b>: <b>VARA HF, flrig</b> and other modem windows on the station's desktop (e.g. TigerVNC <span class="kw">:3</span>) as a picture every 1.5 s; <b>Mercury</b>'s spectrum and waterfall (its monitor must be on: <a href="#mercury">Mercury</a>); <b>Data2G</b>'s waterfall, constellation, link and bursts (its monitor must be on and its password typed once in the panel: <a href="#data2g">Data2G</a>); and a status panel per LinBPQ <b>KISS port</b> for sound modems without a window (QtSoundModem <span class="kw">nogui</span>, Dire Wolf). Pictures come from the root helper <span class="kw">/usr/local/sbin/bpq-dashboard-modem-view</span> (sudo: <span class="kw">list</span> and <span class="kw">snap</span> only; reads pixels with xwininfo / xwd, never clicks). Mercury and Data2G come through <span class="kw">bpq-modem-relay</span> on 127.0.0.1:8769, which sends them no commands; systemd starts it on request (<span class="kw">bpq-modem-relay.socket</span>) and it stops after 10 idle minutes.</p>
+  <p class="intro">v1.6.1: <b>Sound modem on AGW</b>. UZ7HO SoundModem, QtSoundModem or Dire Wolf, on this computer or another on your network, through its AGW port (usually 8000): stations it hears go on the APRS map (green ring), and the Modems page gets a live panel and packet monitor. Set it up with <b>⚙ Settings</b> in that panel (address, port, Test connection, which modem ports); saved in <span class="kw">data/agw-settings.json</span>, picked up by <span class="kw">bpq-aprs</span> within seconds. <b>Transmitting</b> is optional and off by default (messages, acks, auto-reply, beacon; only to stations heard on RF; 8 frames a minute; needs the control-operator tick). Keep the AGW port closed to the internet. Check it: <span class="kw">sudo journalctl -u bpq-aprs -n 30 --no-pager | grep -i agw</span> and <span class="kw">python3 -m json.tool cache/agw/status.json</span> in the web folder. Details: Installation Manual §10.20, User Guide §8 and Modems.</p>
   <div class="cmd-group">
     <div class="cmd"><div class="cmd-inner">
       <code><span class="sudo">sudo</span> <span class="flag">-u</span> www-data <span class="sudo">sudo</span> <span class="flag">-n</span> /usr/local/sbin/bpq-dashboard-modem-view list</code>
@@ -2362,7 +2363,7 @@ document.querySelectorAll('.cmd').forEach(function (cmd) {
   wsLoad();
 })();
 </script>
-<script src="/shared/settings-modal.js?v=1.6.0"></script>   <!-- 2026-10-25: Dashboard Settings (⚙) on the admin pages only -->
+<script src="/shared/settings-modal.js?v=1.6.1"></script>   <!-- 2026-10-25: Dashboard Settings (⚙) on the admin pages only -->
 <script>
 // v1.5.77: Winlink mail the dashboard has seen
 (function () {

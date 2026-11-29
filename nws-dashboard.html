@@ -85,6 +85,8 @@
             .main-content { order: 1; }
             .sidebar { order: 2; }
         }
+        /* v1.6.1: keep the map's layers inside the map, so the menu's dropdowns open over it */
+        .leaflet-container{z-index:0}
     </style>
     <style id="bpq-dark-mode">
     /* Dark Mode — auto-detects OS preference, manual toggle in nav */
@@ -204,7 +206,7 @@
 <body data-nav-page="weather">
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="bpq-nav-loader.js?v=2026-11-27-3"></script>
+<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
 
     <!-- Navigation -->
     
@@ -217,7 +219,7 @@
                         <div class="flex items-center justify-center lg:justify-start gap-3 mb-2">
                             <span class="text-4xl">🌪️</span>
                             <h1 class="text-3xl font-bold gradient-text">NWS Weather Alerts</h1>
-                            <span class="px-3 py-1 bg-gradient-to-r from-purple-500 to-blue-500 text-white text-xs font-bold rounded-full">v1.6.0</span>
+                            <span class="px-3 py-1 bg-gradient-to-r from-purple-500 to-blue-500 text-white text-xs font-bold rounded-full">v1.6.1</span>
                         </div>
                         <p class="text-gray-500">Real-time severe weather alerts • National Weather Service → BPQ BBS Gateway</p>
                     </div>

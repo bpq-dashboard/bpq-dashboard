@@ -42,9 +42,21 @@ _APRS = bpq_db_config.load_config_section('aprs')
 _STN  = bpq_db_config.load_config_section('station')
 APRS_CALL    = str(_APRS.get('callsign') or 'YOURCALL-1').upper()
 APRS_PASS    = str(_APRS.get('passcode') or '-1')
+try:   # v1.6.1: map range in km (config aprs.range_km), 10–500, default 80
+    APRS_RANGE_KM = max(10, min(500, int(float(_APRS.get('range_km') or 80))))
+except (TypeError, ValueError):
+    APRS_RANGE_KM = 80
 APRS_FILTER  = str(_APRS.get('filter') or '').strip() or (
-    f"r/{float(_STN.get('lat') or 0):.4f}/{float(_STN.get('lon') or 0):.4f}/80")
+    f"r/{float(_STN.get('lat') or 0):.4f}/{float(_STN.get('lon') or 0):.4f}/{APRS_RANGE_KM}")
 APRS_VERSION = 'BPQ-Dashboard 1.0'   # Must be: name SPACE version
+# v1.6.1: a sound modem's AGWPE port (config.php 'agw'), listen-only:
+# APRS heard on RF goes onto the map, marked as heard on RF; the modem's
+# status and the last frames go to cache/agw for Admin > Modems.
+_AGW = bpq_db_config.load_config_section('agw')
+# (1.6.0-p2 added "g/<call>" to the filter here. On N3MEL's station the
+# server then sent only those messages and no positions, so the map
+# emptied. Taken out in p5: APRS-IS already delivers messages for the
+# login callsign while it beacons, which the BBS beacon does.)
 
 # Same folder bpq-aprs.php reads: <web root>/cache/aprs
 CACHE_DIR    = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cache', 'aprs')
@@ -57,6 +69,40 @@ LOCK_FILE    = os.environ.get('BPQ_APRS_LOCK') or '/tmp/bpq-aprs-daemon.lock'
 BBS_INFO_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                              'data', 'stations', 'bbs-info.json')
 BEACON_STATE  = os.path.join(CACHE_DIR, 'beacon-state.json')
+AGW_CACHE     = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cache', 'agw')
+# choices made on Admin > Modems (on top of config.php 'agw'); picked up without a restart
+AGW_SETTINGS  = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'agw-settings.json')
+agw_manager   = None
+# v1.6.1: LinBPQ's own AGW port (AGWPORT in bpq32.cfg), a packet monitor for
+# every LinBPQ port. Monitor only: never transmits, not put on the APRS map.
+AGW_BPQ_CACHE    = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'cache', 'agw-bpq')
+AGW_BPQ_SETTINGS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'agw-bpq-settings.json')
+rf_heard      = {}     # v1.6.1: call -> when last heard on the radio (any APRS frame)
+RF_HEARD_SECS = 3600   # "heard on RF recently": within the hour
+RF_BEACON_MIN = 30     # minutes: the station beacon goes out on RF at most this often
+RF_MSG_TRIES  = 3      # a message we send goes out on RF up to 3 times, a minute apart, until acked
+
+def heard_on_rf(call):
+    return time.time() - rf_heard.get(str(call).upper(), 0) < RF_HEARD_SECS
+
+def rf_send(info, why, to=None):
+    """v1.6.1: also send this APRS packet on the radio, if transmit is on for
+    this kind and (for messages) the station was heard on RF lately."""
+    if not agw_manager or not agw_manager.tx_allows(why):
+        return False
+    if to is not None and not heard_on_rf(to):
+        return False
+    return agw_manager.send_aprs(info, why)
+# v1.6.1 inbox: messages to APRS_CALL kept until the sysop deletes them
+# (bpq-aprs.php inbox / inbox_delete); sent.json = what the page sent
+# (marked acked here); autoreply.json = when each sender last got one.
+INBOX_FILE    = os.path.join(CACHE_DIR, 'inbox.json')
+SENT_FILE     = os.path.join(CACHE_DIR, 'sent.json')
+INBOX_LOCK    = os.path.join(CACHE_DIR, 'inbox.lock')
+AUTOREPLY_STATE = os.path.join(CACHE_DIR, 'autoreply.json')
+INBOX_MAX     = 500
+AUTOREPLY_GAP = 6 * 3600     # one auto-reply per sender per 6 hours
+AUTOREPLY_SKIP_IF_WE_WROTE = 2 * 3600   # not to someone we messaged lately
 
 MAX_STATIONS  = 1000
 MAX_MESSAGES  = 200
@@ -86,7 +132,8 @@ verified  = False   # APRS-IS said "verified" (a real passcode) — beacons need
 sock      = None
 send_lock = threading.Lock()   # keepalive + beacon share the socket
 beacon_status = {'enabled': False}
-stats     = {'packets': 0, 'positions': 0, 'messages': 0, 'start': time.time()}
+stats     = {'packets': 0, 'positions': 0, 'messages': 0, 'rf': 0, 'start': time.time()}
+RF_KEYS   = ('rfTs', 'rfPort', 'rfDirect', 'rfVia')
 
 # ── Ensure cache dir ────────────────────────────────────────────────
 os.makedirs(CACHE_DIR, exist_ok=True)
@@ -110,6 +157,7 @@ def parse_packet(line):
         return None
 
     frm     = m.group(1).upper()
+    dest    = m.group(2).upper()
     path    = m.group(3).strip(',')
     payload = m.group(4)
 
@@ -121,41 +169,83 @@ def parse_packet(line):
         mm = re.match(r'^:([A-Z0-9\-\/\s]{1,9})\s*:(.+)$', payload)
         if mm:
             msg_dest = mm.group(1).strip()
-            msg_text = re.sub(r'\{[0-9]+\}$', '', mm.group(2)).strip()
+            body = mm.group(2)
+            # v1.6.1: keep the message number ({12} or reply-ack {12}AB) for acks
+            nm = re.search(r'\{([A-Za-z0-9]{1,5})(\}[A-Za-z0-9]{0,5})?\s*$', body)
+            msg_no = nm.group(1) if nm else ''
+            msg_text = (body[:nm.start()] if nm else body).strip()
+            ar = re.match(r'^(ack|rej)([A-Za-z0-9]{1,5})\s*$', msg_text, re.I)
             return {
                 'call': frm, 'type': 'msg', 'isMsg': True,
-                'msgDest': msg_dest, 'msgText': msg_text,
+                'msgDest': msg_dest, 'msgText': msg_text, 'msgNo': msg_no,
+                'ackType': ar.group(1).lower() if ar else '', 'ackNo': ar.group(2) if ar else '',
                 'path': path, 'ts': int(time.time())
             }
         return None
 
-    # Position — find DDmm.mmN/DDDmm.mmW pattern anywhere in payload
-    pos = re.search(r'(\d{2})(\d{2}\.\d+)([NS])(.)(\d{3})(\d{2}\.\d+)([EW])(.?)', payload)
-    if not pos:
+    # v1.6.1: objects (;NAME_____*DDHHMMz...) and items ()NAME!...) are named
+    # by their own name, not the station that sends them. One sender often
+    # posts many (Winlink's server posts every RMS gateway as an object), so
+    # keying them by the sender made them one marker that jumped around.
+    # '_' instead of '*' / '!' = killed: the object is taken off the map.
+    obj_name = sender = None
+    killed = False
+    if payload[:1] == ';' and len(payload) >= 18 and payload[10] in '*_':
+        obj_name, killed = payload[1:10].strip(), payload[10] == '_'
+        payload = payload[18:]                      # after the 7-character timestamp
+    elif payload[:1] == ')':
+        im = re.match(r'^\)([^!_]{3,9})([!_])', payload)
+        if im:
+            obj_name, killed = im.group(1).strip(), im.group(2) == '_'
+            payload = payload[im.end():]
+    if obj_name is not None:
+        if not obj_name or not re.match(r'^[\x20-\x7e]+$', obj_name):
+            return None
+        sender, frm = frm, obj_name.upper()
+        if killed:
+            return {'call': frm, 'isMsg': False, 'killed': True, 'sender': sender, 'ts': int(time.time())}
+
+    # v1.6.1: Mic-E (Kenwood / Yaesu radios: position in the destination
+    # call) and compressed positions (base-91), common on RF, then the
+    # plain DDmm.mmN/DDDmm.mmW form.
+    alt = None if obj_name is not None else _mic_e(dest, payload)
+    if alt is None:
+        start = 0 if obj_name is not None else (1 if payload[:1] in '!=' else 8 if payload[:1] in '/@' else -1)
+        if start >= 0:
+            alt = _compressed(payload[start:])
+    speed = course = None
+    if alt:
+        lat, lon, symtbl, symbol, comment, speed, course = alt
+        comment = comment.strip()[:200]
+    else:
+        # Position — find DDmm.mmN/DDDmm.mmW pattern anywhere in payload.
+        # v1.6.1: position ambiguity (spaces for the last digits, as Winlink's
+        # gateway objects use) is read as the middle of the area it covers.
+        pos = re.search(r'(\d{2})([0-9 ]{2}\.[0-9 ]{1,2})([NS])(.)(\d{3})([0-9 ]{2}\.[0-9 ]{1,2})([EW])(.?)', payload)
+        if not pos or pos.group(2).startswith(' ') and pos.group(2)[1] != ' ':
+            return None
+        amb = lambda m: float(m.replace(' ', '5') if m.strip(' .') else '30')
+        lat = int(pos.group(1)) + amb(pos.group(2)) / 60.0
+        lon = int(pos.group(5)) + amb(pos.group(6)) / 60.0
+        if pos.group(3) == 'S': lat = -lat
+        if pos.group(7) == 'W': lon = -lon
+        symtbl  = pos.group(4)
+        symbol  = pos.group(8) or '>'
+        comment = payload[pos.end():].strip()[:200]
+
+    if not (-90 <= lat <= 90) or not (-180 <= lon <= 180) or (lat == 0 and lon == 0):
         return None
-
-    lat = int(pos.group(1)) + float(pos.group(2)) / 60.0
-    lon = int(pos.group(5)) + float(pos.group(6)) / 60.0
-    if pos.group(3) == 'S': lat = -lat
-    if pos.group(7) == 'W': lon = -lon
-
-    if not (-90 <= lat <= 90) or not (-180 <= lon <= 180):
-        return None
-
-    symtbl  = pos.group(4)
-    symbol  = pos.group(8) or '>'
-    comment = payload[pos.end():].strip()[:200]
 
     wx      = symbol == '_' or bool(re.search(r'_\d{3}/', payload))
     mobile  = symbol in ['>', 'k', 'j', 'v', 'u', '<']
     stype   = 'wx' if wx else ('mobile' if mobile else 'fixed')
 
-    speed = course = altitude = None
+    altitude = None
     wx_data = {}
 
     # Speed/course for mobile stations
     cse = re.match(r'^(\d{3})\/(\d{3})', comment)
-    if cse and not wx:
+    if cse and not wx and speed is None:
         course  = int(cse.group(1))
         speed   = round(int(cse.group(2)) * 1.15078, 1)  # knots to mph
         comment = comment[7:]
@@ -206,8 +296,15 @@ def parse_packet(line):
         m = re.search(r's(\d{3})', payload)
         if m: wx_data['snow'] = round(_int(m.group(1)) / 10, 1)  # inches
 
+    # Winlink RMS gateways: the 'a' symbol with a W overlay, or Winlink / RMS in the comment
+    winlink = (symtbl == 'W' and symbol == 'a') or bool(re.search(r'\bwinlink\b|\bRMS\b|\bWL2K\b', comment, re.I)) \
+        or (obj_name or '').upper().startswith('WL-')
+
     return {
         'call':     frm,
+        'isObject': obj_name is not None,
+        'sender':   sender,
+        'winlink':  winlink,
         'path':     path,
         'lat':      round(lat, 6),
         'lon':      round(lon, 6),
@@ -224,16 +321,100 @@ def parse_packet(line):
         'ts':       int(time.time()),
     }
 
+def _mic_e(dest, info):
+    """v1.6.1: Mic-E position: latitude in the destination call, longitude,
+    speed and course in the first bytes of the text. -> tuple or None."""
+    if info[:1] not in ('`', "'", '\x1c', '\x1d') or len(info) < 9:
+        return None
+    d = dest.split('-')[0]
+    if len(d) != 6:
+        return None
+    digs = []
+    for c in d:
+        if c.isdigit(): digs.append(int(c))
+        elif 'A' <= c <= 'J': digs.append(ord(c) - 65)
+        elif 'P' <= c <= 'Y': digs.append(ord(c) - 80)
+        elif c in 'KLZ': digs.append(0)
+        else: return None
+    lat = digs[0] * 10 + digs[1] + (digs[2] * 10 + digs[3] + (digs[4] * 10 + digs[5]) / 100.0) / 60.0
+    north, lon_off, west = 'P' <= d[3] <= 'Z', 'P' <= d[4] <= 'Z', 'P' <= d[5] <= 'Z'
+    b = [ord(x) - 28 for x in info[1:7]]
+    deg = b[0] + (100 if lon_off else 0)
+    if 180 <= deg <= 189: deg -= 80
+    elif 190 <= deg <= 199: deg -= 190
+    mins = b[1] - 60 if b[1] >= 60 else b[1]
+    if not (0 <= deg <= 179 and 0 <= mins < 60 and 0 <= b[2] < 100):
+        return None
+    lon = deg + (mins + b[2] / 100.0) / 60.0
+    speed = b[3] * 10 + b[4] // 10
+    if speed >= 800: speed -= 800
+    course = (b[4] % 10) * 100 + b[5]
+    if course >= 400: course -= 400
+    cm = info[9:]
+    cm = re.sub(r'^[`\'\]>]', '', cm)          # radio-type byte at the start of the comment
+    cm = re.sub(r'^[!-{]{3}\}', '', cm)          # base-91 altitude (xxx})
+    return ((lat if north else -lat), (-lon if west else lon), info[8], info[7], cm,
+            round(speed * 1.15078, 1) if speed else None, course if speed else None)
+
+def _compressed(s):
+    """v1.6.1: compressed position: table, 4 lat + 4 lon base-91 bytes,
+    symbol, 3 bytes course/speed. -> tuple or None."""
+    if len(s) < 13 or not re.match(r'^[/\\A-Za-j]', s) or not all('!' <= c <= '{' for c in s[1:9]):
+        return None
+    if re.match(r'^.\d{4}\.\d', s):
+        return None                              # that's a plain position
+    b91 = lambda t: sum((ord(c) - 33) * 91 ** (3 - i) for i, c in enumerate(t))
+    lat = 90 - b91(s[1:5]) / 380926.0
+    lon = -180 + b91(s[5:9]) / 190463.0
+    tbl = s[0] if not ('a' <= s[0] <= 'j') else str(ord(s[0]) - 97)   # a-j = overlay 0-9
+    speed = course = None
+    if s[10] != ' ' and len(s) >= 13 and '!' <= s[10] <= 'z' and (ord(s[12]) - 33) & 0x18 != 0x10:
+        c, sp = ord(s[10]) - 33, ord(s[11]) - 33
+        if 0 <= c <= 89:
+            course, speed = c * 4, round((1.08 ** sp - 1) * 1.15078, 1)
+    return lat, lon, tbl, s[9], s[13:], speed, course
+
 # ── State update ────────────────────────────────────────────────────
 def update_state(pkt):
     global messages
+    rf = pkt.pop('rf', None)          # v1.6.1: {'port','direct','via'} when heard on RF (AGW)
+    if rf:
+        pkt['heardRf'] = True
     with lock:
+        if rf:
+            stats['rf'] += 1
         if pkt['isMsg']:
-            messages.insert(0, pkt)
-            messages = messages[:MAX_MESSAGES]
-            stats['messages'] += 1
+            # the same message heard on RF and from APRS-IS: keep one copy (marked RF)
+            twin = next((m for m in messages[:30] if m.get('call') == pkt['call'] and
+                         m.get('msgText') == pkt.get('msgText') and m.get('msgNo') == pkt.get('msgNo') and
+                         abs(m.get('ts', 0) - pkt['ts']) < 120), None)
+            if pkt.get('msgDest', '').upper() == APRS_CALL:
+                # handle_own_message keeps one copy in the inbox (retries / twins only re-acked)
+                threading.Thread(target=handle_own_message, args=(dict(pkt),), daemon=True).start()
+            if twin:
+                if rf:
+                    twin['rf'] = True
+            else:
+                if rf:
+                    pkt['rf'] = True
+                messages.insert(0, pkt)
+                messages = messages[:MAX_MESSAGES]
+                stats['messages'] += 1
+        elif pkt.get('killed'):
+            # v1.6.1: an object / item its sender took off the air
+            if stations.get(pkt['call'], {}).get('isObject'):
+                stations.pop(pkt['call'], None)
+                history.pop(pkt['call'], None)
         else:
             call = pkt['call']
+            prev = stations.get(call) or {}
+            if rf:
+                pkt.update({'rfTs': pkt['ts'], 'rfPort': rf.get('port'),
+                            'rfDirect': bool(rf.get('direct')), 'rfVia': rf.get('via') or ''})
+            else:
+                for k in RF_KEYS:       # heard on RF earlier: keep that
+                    if k in prev:
+                        pkt[k] = prev[k]
             # Update station
             stations[call] = pkt
 
@@ -301,11 +482,18 @@ def save_cache():
                 'call':      APRS_CALL,
                 'verified':  verified,
                 'beacon':    dict(beacon_status),
+                'rf':        stats['rf'],
+                'agw':       bool(agw_manager and agw_manager.on),
             }
             tmp = DAEMON_FILE + '.tmp'
             with open(tmp, 'w') as f:
                 json.dump(daemon_state, f)
             os.replace(tmp, DAEMON_FILE)
+            # v1.6.1: stations heard on the radio in the last hour (bpq-aprs.php: send on RF?)
+            cut = time.time() - RF_HEARD_SECS
+            for c in [c for c, t in rf_heard.items() if t < cut]:
+                rf_heard.pop(c, None)
+            _write_json(os.path.join(CACHE_DIR, 'rf-heard.json'), {c: int(t) for c, t in rf_heard.items()})
 
         except Exception as e:
             log.error(f'Cache save error: {e}')
@@ -429,6 +617,135 @@ def reader_thread():
             connect_aprs()
             buf = ''
 
+# ── Inbox, acks and auto-reply (v1.6.1) ────────────────────────────
+class _InboxLock:
+    """flock shared with bpq-aprs.php, which deletes from the same files."""
+    def __enter__(self):
+        self.f = open(INBOX_LOCK, 'a')
+        fcntl.flock(self.f, fcntl.LOCK_EX)
+        return self
+    def __exit__(self, *a):
+        fcntl.flock(self.f, fcntl.LOCK_UN)
+        self.f.close()
+
+def _read_list(path):
+    try:
+        with open(path) as f:
+            d = json.load(f)
+        return d if isinstance(d, list) else []
+    except Exception:
+        return []
+
+def _write_json(path, data):
+    tmp = path + '.tmp'
+    with open(tmp, 'w') as f:
+        json.dump(data, f)
+    os.replace(tmp, path)
+
+def _base(call):
+    return str(call or '').upper().split('-')[0]
+
+_AUTO_TEXT_RE = re.compile(r'^\s*(\[AA\]|AA:)|auto.?(reply|answer|respon)|away from', re.I)
+
+def read_autoreply_config():
+    try:
+        with open(BBS_INFO_FILE) as f:
+            info = json.load(f)
+    except Exception:
+        return None
+    if not isinstance(info, dict) or not info.get('autoreply_enabled'):
+        return None
+    text = ''.join(ch for ch in str(info.get('autoreply_text') or '')
+                   if 32 <= ord(ch) < 127 and ch not in '|~{')
+    text = ' '.join(text.split())
+    return ('[AA] ' + text)[:67] if text else None
+
+def send_message(to, text, msg_no=''):
+    """One APRS message as APRS_CALL (needs a verified login)."""
+    if not verified:
+        raise ConnectionError('login not verified (passcode -1 or wrong): cannot send')
+    line = f'{APRS_CALL}>{BEACON_TOCALL},TCPIP*::{to.upper():<9}:{text}' + (f'{{{msg_no}' if msg_no else '')
+    _send_line(line)
+    return line
+
+def handle_own_message(pkt):
+    """A message addressed to APRS_CALL: ack it, keep it, maybe auto-reply."""
+    frm, text, no = pkt['call'], pkt.get('msgText', ''), pkt.get('msgNo', '')
+    now = int(time.time())
+    try:
+        if pkt.get('ackType'):
+            # an ack/rej for something the page sent: mark it in sent.json
+            with _InboxLock():
+                sent = _read_list(SENT_FILE)
+                hit = False
+                for m in sent:   # newest first: the latest one still waiting
+                    if m.get('to', '').upper() == frm and m.get('status') == 'sent' and \
+                            str(m.get('msgno', '')).lstrip('0') == pkt['ackNo'].lstrip('0'):
+                        m['status'] = 'acked' if pkt['ackType'] == 'ack' else 'rejected'
+                        m['ack_ts'] = now
+                        hit = True
+                        break
+                if hit:
+                    _write_json(SENT_FILE, sent)
+            return
+        if no:
+            try:
+                send_message(frm, 'ack' + no)
+            except Exception as e:
+                log.warning(f'No ack sent to {frm} on APRS-IS: {e}')
+            # v1.6.1: and on the radio, when the message came that way (or the sender is heard on RF)
+            if pkt.get('heardRf') or heard_on_rf(frm):
+                rf_send(f':{frm:<9}:ack{no}', 'acks')
+        with _InboxLock():
+            inbox = _read_list(INBOX_FILE)
+            dup = any(m.get('from') == frm and (
+                        (no and m.get('msgno') == no and now - m.get('ts', 0) < 3600) or
+                        (m.get('text') == text and now - m.get('ts', 0) < 600))
+                      for m in inbox[:50])
+            if dup:
+                return                       # a retry: acked again above, not stored twice
+            inbox.insert(0, {'id': f'{now}-{frm}-{no or len(inbox)}', 'from': frm, 'to': APRS_CALL,
+                             'text': text, 'msgno': no, 'ts': now, 'rf': bool(pkt.get('heardRf'))})
+            _write_json(INBOX_FILE, inbox[:INBOX_MAX])
+            sent = _read_list(SENT_FILE)
+        log.info(f'Message from {frm}: {text}')
+
+        reply = read_autoreply_config()
+        if not reply or _base(frm) == _base(APRS_CALL) or _AUTO_TEXT_RE.search(text):
+            return
+        if any(m.get('to', '').upper() == frm and now - m.get('ts', 0) < AUTOREPLY_SKIP_IF_WE_WROTE for m in sent):
+            return                           # a conversation the sysop started (or a service answering)
+        try:
+            with open(AUTOREPLY_STATE) as f:
+                st = json.load(f)
+            if not isinstance(st, dict):
+                st = {}
+        except Exception:
+            st = {}
+        if now - int(st.get(frm, 0)) < AUTOREPLY_GAP:
+            return
+        sent_any = False
+        try:
+            send_message(frm, reply)
+            sent_any = True
+        except Exception as e:
+            log.warning(f'Auto-reply not sent on APRS-IS: {e}')
+        if (pkt.get('heardRf') or heard_on_rf(frm)) and rf_send(f':{frm:<9}:{reply}', 'autoreply'):
+            sent_any = True
+        if not sent_any:
+            return
+        st[frm] = now
+        st = {k: v for k, v in st.items() if now - int(v) < AUTOREPLY_GAP}
+        _write_json(AUTOREPLY_STATE, st)
+        with _InboxLock():
+            sent = _read_list(SENT_FILE)
+            sent.insert(0, {'to': frm, 'text': reply, 'msgno': '', 'ts': now, 'status': 'auto',
+                            'rf': bool(agw_manager and agw_manager.tx_allows('autoreply') and (pkt.get('heardRf') or heard_on_rf(frm)))})
+            _write_json(SENT_FILE, sent[:INBOX_MAX])
+        log.info(f'Auto-reply sent to {frm}')
+    except Exception as e:
+        log.error(f'Own-message handling failed: {e}')
+
 # ── Beacon (2026-10-16) ─────────────────────────────────────────────
 BEACON_TOCALL = 'APRS'
 _OBJ_NAME_RE  = re.compile(r'^[A-Za-z0-9 .\-/]{1,9}$')
@@ -484,15 +801,20 @@ def read_beacon_config():
     except (TypeError, ValueError):
         interval = 30
     interval = max(BEACON_MIN_INT, min(120, interval))
+    sym = info.get('beacon_symbol') if info.get('beacon_symbol') in BEACON_SYMBOLS else 'bbs'
     return {
-        'type': btype, 'name': name, 'lat': lat, 'lon': lon,
+        'type': btype, 'name': name, 'lat': lat, 'lon': lon, 'symbol': sym,
         'comment': clean_comment(info.get('beacon_comment')),
         'interval': interval,
     }, None
 
+# v1.6.1: (table, symbol): /B = BBS or PBBS, /n = node, W overlay on \\a = Winlink gateway
+BEACON_SYMBOLS = {'bbs': ('/', 'B'), 'node': ('/', 'n'), 'winlink': ('W', 'a')}
+
 def build_beacon(cfg, kill=False):
     """APRS-IS line for the beacon (without CRLF)."""
-    pos = aprs_lat(cfg['lat']) + '/' + aprs_lon(cfg['lon']) + 'B'   # '/B' = BBS symbol
+    tbl, sym = BEACON_SYMBOLS.get(cfg.get('symbol') or 'bbs', BEACON_SYMBOLS['bbs'])
+    pos = aprs_lat(cfg['lat']) + tbl + aprs_lon(cfg['lon']) + sym
     if cfg['type'] == 'object':
         ts = time.strftime('%d%H%Mz', time.gmtime())
         body = ';' + cfg['name'].ljust(9)[:9] + ('_' if kill else '*') + ts + pos + cfg['comment']
@@ -550,6 +872,14 @@ def beacon_tick(state, now=None):
                               'last_sent': last.get('ts'), 'last_packet': last.get('packet')})
         return state
 
+    # v1.6.1: the beacon on the radio too (transmit on, 'beacon' ticked), at most every 30 minutes
+    if agw_manager and agw_manager.tx_allows('beacon'):
+        rf_last = float(state.get('rf_last') or 0)
+        if now - rf_last >= max(RF_BEACON_MIN, cfg['interval']) * 60:
+            body = build_beacon(cfg).split(':', 1)[1]
+            if agw_manager.send_aprs(body, 'beacon'):
+                state['rf_last'] = int(now)
+                _save_beacon_state(state)
     beacon_status.clear()
     beacon_status.update({'enabled': True, 'type': cfg['type'], 'name': cfg['name'],
                           'interval': cfg['interval'], 'last_sent': last.get('ts'),
@@ -587,6 +917,35 @@ def beacon_tick(state, now=None):
         log.warning(f'Beacon not sent: {e}')
     return state
 
+def rf_message_thread():
+    """v1.6.1: messages the APRS page sent (sent.json) also go out on the radio
+    when the addressee was heard on RF lately: up to RF_MSG_TRIES times, a
+    minute apart, until the ack comes."""
+    while True:
+        time.sleep(5)
+        if not agw_manager or not agw_manager.tx_allows('messages'):
+            continue
+        try:
+            now = int(time.time())
+            with _InboxLock():
+                sent = _read_list(SENT_FILE)
+                changed = False
+                for m in sent[:30]:
+                    to = str(m.get('to', '')).upper()
+                    if m.get('status') != 'sent' or now - int(m.get('ts', 0)) > 600 or not to:
+                        continue
+                    tries = int(m.get('rf_tries', 0))
+                    if tries >= RF_MSG_TRIES or now - int(m.get('rf_last', 0)) < 60 or not heard_on_rf(to):
+                        continue
+                    no = str(m.get('msgno', ''))
+                    if rf_send(f":{to:<9}:{m.get('text', '')}" + (f'{{{no}' if no else ''), 'messages'):
+                        m['rf_tries'], m['rf_last'], m['rf'] = tries + 1, now, True
+                        changed = True
+                if changed:
+                    _write_json(SENT_FILE, sent)
+        except Exception as e:
+            log.warning(f'RF message send: {e}')
+
 def beacon_thread():
     state = _load_beacon_state()
     time.sleep(10)   # let the login settle
@@ -606,6 +965,27 @@ if __name__ == '__main__':
     t_cache = threading.Thread(target=save_cache, daemon=True)
     t_cache.start()
 
+    # v1.6.1: listen to a sound modem's AGW port (off unless config agw.enabled).
+    # Started before APRS-IS, so RF keeps the map going when the internet is down.
+    import agw_listener  # noqa: E402
+    def _rf_aprs(line, meta):
+        rf_heard[line.split('>', 1)[0].upper()] = time.time()
+        pkt = parse_packet(line)
+        if pkt:
+            pkt['rf'] = meta
+            update_state(pkt)
+    agw_manager = agw_listener.AGWManager(_AGW, AGW_SETTINGS, AGW_CACHE, on_aprs=_rf_aprs, log=log,
+                                          tx_call=APRS_CALL if APRS_CALL != 'YOURCALL-1' else '')
+    agw_manager.start()
+    threading.Thread(target=rf_message_thread, daemon=True).start()
+    agw_listener.AGWManager(bpq_db_config.load_config_section('agw_bpq'), AGW_BPQ_SETTINGS, AGW_BPQ_CACHE,
+                            on_aprs=None, log=log, tx_call='', tag='LinBPQ AGW').start()
+
+    # Beacon (off unless switched on in Station Info). v1.6.1: started before
+    # APRS-IS, so the RF beacon also goes out while the internet is down.
+    t_bc = threading.Thread(target=beacon_thread, daemon=True)
+    t_bc.start()
+
     # Connect
     connect_aprs()
 
@@ -613,9 +993,6 @@ if __name__ == '__main__':
     t_ka = threading.Thread(target=keepalive_thread, daemon=True)
     t_ka.start()
 
-    # Beacon (off unless switched on in BBS Info)
-    t_bc = threading.Thread(target=beacon_thread, daemon=True)
-    t_bc.start()
 
     # Start reader (blocks forever)
     log.info('Reader starting')

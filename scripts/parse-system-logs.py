@@ -141,6 +141,28 @@ FILENAME_RE_SYSTEM = re.compile(r'^log_(\d{6})_BBS$')
 
 RE_MSG = re.compile(r'Msg\s+(\d+)', re.I)
 RE_REJECTED = re.compile(r'rejected\s+by\s+bid', re.I)
+# v1.6.1: per-station message counts from the FBB/B2 exchange itself.
+# ">CALL  FC EM ..." = we offer CALL a message; "<CALL  FC ..." = CALL offers us one
+# (FA/FB/FC). The FS line answers the batch, one code per offer: "+", "Y", "!123"
+# or "A123" = accepted; "-", "=", ... = not. Only accepted offers count.
+RE_FBB_LINE = re.compile(r'^\d{6}\s+\d{2}:\d{2}:\d{2}\s+([<>])(\S+)\s+(.*?)\s*$')
+RE_FBB_OFFER = re.compile(r'^F[ABC]\s', re.I)
+RE_FBB_FS = re.compile(r'^FS\s+(\S+)', re.I)
+
+
+def fbb_accepted(codes):
+    """'+-=!120+' -> number of accepted offers (+, Y, !n, An)."""
+    n, i, codes = 0, 0, codes.upper()
+    while i < len(codes):
+        c = codes[i]
+        i += 1
+        if c in '!A':
+            while i < len(codes) and codes[i].isdigit():
+                i += 1
+            n += 1
+        elif c in '+Y':
+            n += 1
+    return n
 RE_CALLSIGN_TOUCH = re.compile(r'[|<>?]([A-Z0-9-]+)\s')
 RE_INTERNET_INCOMING = re.compile(
     r'^(\d{6})\s+(\d{2}):(\d{2}):(\d{2})\s+\|([A-Z0-9-]+)\s+'
@@ -286,11 +308,19 @@ def parse_system_log_file(path, line_no_offset=0):
                 d['events'] += 1
                 if '*** CONNECTED' in line:
                     d['connections'] += 1
-                if 'Msg ' in line:
-                    if '>' in line:
-                        d['messages_tx'] += 1
-                    else:  # '<', '?', or unmarked all default to Rx, same as original
-                        d['messages_rx'] += 1
+                # v1.6.1: messages = offers the other side accepted (FS),
+                # not "Msg " lines, which BPQ's BBS log doesn't write per
+                # station (the counts stayed 0).
+                fm = RE_FBB_LINE.match(line)
+                if fm:
+                    fdir, fbody = fm.group(1), fm.group(3)
+                    fs = RE_FBB_FS.match(fbody)
+                    if fs:
+                        # '<CALL FS' answers our offers (sent); '>CALL FS' answers theirs (received)
+                        if fdir == '<':
+                            d['messages_tx'] += fbb_accepted(fs.group(1))
+                        else:
+                            d['messages_rx'] += fbb_accepted(fs.group(1))
 
             # -- internet (non-RF) connected stations --
             im = RE_INTERNET_INCOMING.match(line)

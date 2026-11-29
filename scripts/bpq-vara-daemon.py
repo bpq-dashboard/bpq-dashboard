@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 bpq-vara-daemon.py — WebSocket to BPQ Telnet proxy for VARA HF terminal
-BPQ Dashboard v1.6.0
+BPQ Dashboard v1.6.1
 
 Bridges browser WebSocket connections to BPQ telnet (config.php 'bbs'),
 logging in and attaching to the VARA HF port for keyboard-to-keyboard
@@ -89,6 +89,59 @@ def find_vara_port(bpq32_cfg: str):
             continue
         return number
     return None
+
+
+
+def modem_ports(bpq32_cfg: str):
+    """v1.6.1: every HF modem port that uses LinBPQ's VARA driver (VARA HF,
+    Data2G, Mercury), and which port's radio tunes it.
+
+    radio_owner: the port to name in "RADIO <p> ..." for this port's radio:
+      - the port itself if its block has RIGCONTROL, or a top-level
+        "RADIO <n>" block matches its INTERLOCK group (ARSSYSTEM: RADIO 2 /
+        INTERLOCK=2), so "RADIO f mode" after ATTACH works;
+      - else another port in the same INTERLOCK group that has RIGCONTROL
+        (N3MEL: Data2G port 6 borrows VARA port 5's IC-7300);
+      - else None (the page can't tune; the operator sets the radio).
+    """
+    try:
+        text = Path(bpq32_cfg).read_text(errors='replace')
+    except OSError:
+        return []
+    text = re.sub(r'/\*.*?\*/', '', text, flags=re.S)
+    nocomment = '\n'.join(l.split(';', 1)[0] for l in text.splitlines())
+    outside = re.sub(r'^\s*PORT\b.*?^\s*ENDPORT\b', '', nocomment, flags=re.S | re.M | re.I)
+    global_radios = {int(n) for n in re.findall(r'^\s*RADIO\s+(\d+)\s*$', outside, flags=re.M | re.I)}
+    ports, pos = [], 0
+    for m in re.finditer(r'^\s*PORT\b(.*?)^\s*ENDPORT\b', nocomment, flags=re.S | re.M | re.I):
+        pos += 1
+        block = m.group(1)
+        num = re.search(r'^\s*PORTNUM\s*=\s*(\d+)', block, flags=re.M | re.I)
+        number = int(num.group(1)) if num else pos
+        drv = re.search(r'^\s*(?:DRIVER|DLLNAME)\s*=\s*(\S+)', block, flags=re.M | re.I)
+        driver = (drv.group(1) if drv else '').upper()
+        if not driver.startswith('VARA') or re.search(r'VARA\s*-?\s*FM', block, flags=re.I):
+            continue
+        ident = re.search(r'^\s*ID\s*[= ]\s*(.+)$', block, flags=re.M | re.I)
+        ident = ident.group(1).strip() if ident else f'Port {number}'
+        il = re.search(r'^\s*INTERLOCK\s*=\s*(\d+)', block, flags=re.M | re.I)
+        kind = 'data2g' if re.search(r'DATA\s*2\s*G', ident, re.I) else \
+               'mercury' if re.search(r'MERCURY', ident, re.I) else 'vara'
+        ports.append({'port': number, 'id': ident[:40], 'kind': kind,
+                      'interlock': int(il.group(1)) if il else 0,
+                      'own_rig': bool(re.search(r'^\s*RIGCONTROL\b', block, flags=re.M | re.I))})
+    for p in ports:
+        if p['own_rig'] or (p['interlock'] and p['interlock'] in global_radios):
+            p['radio_owner'] = p['port']
+        else:
+            partner = next((q['port'] for q in ports if q is not p and q['own_rig']
+                            and p['interlock'] and q['interlock'] == p['interlock']), None)
+            p['radio_owner'] = partner
+    return ports
+
+
+_FREQ_RE = re.compile(r'^\d{1,3}\.\d{1,6}$')
+_MODE_RE = re.compile(r'^[A-Za-z0-9-]{1,8}( [A-Za-z0-9-]{1,4}){0,2}$')
 
 
 _cfg = load_config()
@@ -199,6 +252,9 @@ class VARASession:
         self.connected     = False
         self.vara_attached = False
         self.vara_connected = False
+        self.port          = BPQ_VARA_PORT   # v1.6.1: chosen modem port
+        self.pre_cmds      = []              # node commands before ATT (borrowed radio)
+        self.post_cmds     = []              # node commands after D (resume its scan)
         self.remote_call   = None
         self.started       = time.time()
         self.last_activity = time.time()
@@ -369,9 +425,17 @@ class VARASession:
                 has_node_table
             )
             
+            # v1.6.1: BPQ's node has no prompt, and a station's telnet
+            # greeting (CTEXT) can be anything, e.g. N3MEL's "Welcome to ...
+            # Enter ? for list of commands". If the login wasn't refused and
+            # we're not in the BBS, we're at the Node.
             if not in_bbs and not in_node:
-                log.warning(f"Session {self.session_id}: login state unclear. Got: {repr(clean[-120:])}")
-                return False
+                refused = re.search(r'user:|callsign:|password|incorrect|invalid|sorry|denied|not allowed', clean, re.I)
+                if refused or not clean.strip():
+                    log.warning(f"Session {self.session_id}: login refused or no reply. Got: {repr(clean[-120:])}")
+                    return False
+                log.info(f"Session {self.session_id}: custom telnet greeting, no prompt: taking it as the Node")
+                in_node = True
             
             if in_bbs:
                 log.info(f"Session {self.session_id}: BBS login OK (user landed in BBS; prompt {clean.strip()[-40:]!r})")
@@ -404,8 +468,18 @@ class VARASession:
             log.info(f"Session {self.session_id}: at node prompt")
             await asyncio.sleep(1.0)  # let BPQ fully settle at node prompt
 
-            # Step 5 — attach to VARA HF port
-            self.writer.write(f'ATT {BPQ_VARA_PORT}\r\n'.encode())
+            # v1.6.1: a modem port that borrows another port's radio (N3MEL's
+            # Data2G): stop that radio's scan and tune it before attaching
+            for cmd in self.pre_cmds:
+                self.writer.write((cmd + '\r\n').encode())
+                await self.writer.drain()
+                reply = await self.read_until('Ok', 4.0)
+                log.info(f"Session {self.session_id}: {cmd} -> {self.strip_iac(reply).decode('utf-8','replace').strip()[-60:]!r}")
+                await self.send_event('radio', {'command': cmd,
+                    'reply': self.strip_iac(reply).decode('utf-8', 'replace').strip()[-80:]})
+
+            # Step 5 — attach to the modem port
+            self.writer.write(f'ATT {self.port}\r\n'.encode())
             await self.writer.drain()
             # Wait up to 15s for "Ok" — generous margin for the extra TCP hop
             # through the vara-callsign-validator proxy (BPQ → 9025 → validator → 8300).
@@ -417,8 +491,15 @@ class VARASession:
             if 'port in use' in clean:
                 await self.send_event('error', {'message': 'VARA HF port is in use — try again shortly'})
                 return False
+            if 'interlock' in clean:
+                # BPQ INTERLOCK: another port sharing this radio is in use
+                # (N3MEL: "Sorry, interlocked port is in use")
+                await self.send_event('error', {'message':
+                    f'BPQ Port {self.port} shares its radio with another port that is in use '
+                    '(BPQ interlock). Wait for that session to finish, or check PORTS / USERS on the node.'})
+                return False
             if 'invalid port' in clean:
-                await self.send_event('error', {'message': f'BPQ Port {BPQ_VARA_PORT} is not a VARA port'})
+                await self.send_event('error', {'message': f'BPQ Port {self.port} is not a VARA port'})
                 return False
             if 'ok' not in clean:
                 log.warning(f"Session {self.session_id}: ATT failed. Got: {repr(clean[-60:])}")
@@ -426,8 +507,8 @@ class VARASession:
 
             await asyncio.sleep(0.5)  # let VARA port fully initialise
             self.vara_attached = True
-            log.info(f"Session {self.session_id}: attached to VARA HF port {BPQ_VARA_PORT}")
-            await self.send_event('attached', {'port': BPQ_VARA_PORT})
+            log.info(f"Session {self.session_id}: attached to modem port {self.port}")
+            await self.send_event('attached', {'port': self.port})
             return True
 
         except Exception as e:
@@ -500,7 +581,8 @@ class VARASession:
         try:
             if self.writer and self.vara_attached:
                 # D releases VARA port, BYE closes telnet
-                self.writer.write(b'D\r\nBYE\r\n')
+                post = ''.join(c + '\r\n' for c in self.post_cmds)   # v1.6.1: resume a borrowed radio's scan
+                self.writer.write(('D\r\n' + post + 'BYE\r\n').encode())
                 await self.writer.drain()
                 await asyncio.sleep(0.8)  # let BPQ fully release VARA port
         except Exception:
@@ -544,13 +626,36 @@ async def handle_websocket(websocket, path=None):
 
             action = msg.get('action', '')
 
+            if action == 'modems':
+                # v1.6.1: the modem ports the page can offer
+                await websocket.send(json.dumps({'type': 'modems', 'default': BPQ_VARA_PORT,
+                                                 'ports': modem_ports(BPQ32_CFG)}))
+                continue
+
             if action == 'connect':
-                # Connect to BPQ and attach VARA HF port
+                # Connect to BPQ and attach the chosen modem port (default: VARA HF)
                 if session and session.connected:
                     await session.disconnect()
 
                 session = VARASession(session_id, websocket)
                 sessions[session_id] = session
+                try:
+                    want = int(msg.get('port') or BPQ_VARA_PORT)
+                except (TypeError, ValueError):
+                    want = BPQ_VARA_PORT
+                if want != BPQ_VARA_PORT:
+                    mp = {p['port']: p for p in modem_ports(BPQ32_CFG)}
+                    if want not in mp:
+                        await websocket.send(json.dumps({'type': 'error',
+                            'message': f'BPQ Port {want} is not a modem port in bpq32.cfg'}))
+                        sessions.pop(session_id, None)
+                        continue
+                session.port = want
+                owner = next((p.get('radio_owner') for p in modem_ports(BPQ32_CFG) if p['port'] == want), None)
+                freq, mode = str(msg.get('freq') or ''), str(msg.get('mode') or '').strip()
+                if owner and owner != want and _FREQ_RE.match(freq) and _MODE_RE.match(mode):
+                    session.pre_cmds  = [f'RADIO {owner} SCANSTOP', f'RADIO {owner} {freq} {mode}']
+                    session.post_cmds = [f'RADIO {owner} SCANSTART 15']
 
                 await websocket.send(json.dumps({'type': 'connecting'}))
 
@@ -574,7 +679,7 @@ async def handle_websocket(websocket, path=None):
                 await websocket.send(json.dumps({
                     'type': 'connected',
                     'session_id': session_id,
-                    'vara_port': BPQ_VARA_PORT
+                    'vara_port': session.port
                 }))
                 write_heartbeat()
                 asyncio.ensure_future(session.bpq_to_ws())
