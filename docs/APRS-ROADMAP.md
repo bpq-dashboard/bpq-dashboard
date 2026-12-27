@@ -38,5 +38,5 @@ Phase 1 (1.6.2): 1, 2, 6. Phase 2: 5, 7, 8. Phase 3: 3. (4 done in 1.6.1, as AGW
 ## Limits to keep in mind
 
 - APRS message text: 67 characters; no `|`, `~`, `{` in text
-- Nothing is sent on RF unless transmit is switched on (Station > Modems); then only what the dashboard builds, to stations heard on RF, 8 frames a minute, never digipeating
+- Nothing is sent on RF unless transmit is switched on (Station > Modems); then only what the dashboard builds, to stations heard on RF, 8 frames a minute, digipeating only when the 🔁 digipeater is switched on (patch 1.6.1-p3)
 - Any automatic answer must never answer another automatic answer

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run the BPQ Dashboard Forwarding Review daily
+
+[Timer]
+# After the day's BBS log has rolled over (UTC) and after the 03:30 bulletin clean-up.
+OnCalendar=*-*-* 04:20:00
+Persistent=true
+RandomizedDelaySec=900
+
+[Install]
+WantedBy=timers.target

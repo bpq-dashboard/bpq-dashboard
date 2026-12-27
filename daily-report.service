@@ -1,0 +1,15 @@
+[Unit]
+Description=BPQ Dashboard: daily sysop report (private BBS message)
+Documentation=file:///var/www/bpq-dashboard/USER-MANUAL.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+# v1.6.1-p45. Settings: config.php 'daily_report'. State: cache/daily-report.json.
+# One private message to the sysop: what needs attention (System Audit, Stalled
+# Mail, Forwarding Check, White Pages, RF partners, the last 24 hours).
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php /var/www/bpq-dashboard/scripts/daily-report.php
+Nice=10
+TimeoutStartSec=600

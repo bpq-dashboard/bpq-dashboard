@@ -102,12 +102,12 @@
 </style>
 </head>
 <body data-nav-page="modems">
-<script src="/bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
 
 <a href="bpq-maintenance.html" class="nav-back">← BPQ Maintenance Reference</a>
 
 <header>
-  <h1>📻 BPQ Dashboard <span>//</span> Modems <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.1</span></h1>
+  <h1>📻 BPQ Dashboard <span>//</span> Modems <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.2</span></h1>
   <div class="meta">VARA HF, Mercury, Data2G and the other modems, as they look now<br>Watch-only: nothing here can change a modem<br>(a sound modem on AGW transmits only if you switch that on)</div>
 </header>
 
@@ -437,6 +437,7 @@ function kissPanel(k, nPorts) {
   const when = t => t ? String(t).slice(11, 16) + 'Z' : '';
   const progHtml = !k.local ? '<span class="muted">runs on another computer (' + esc(k.kiss) + ')</span>'
     : progs.length ? progs.map(x => `<code>${esc(x.name)}${x.args ? ' ' + esc(x.args) : ''}</code> <span class="muted">pid ${x.pid}${x.user ? ', ' + esc(x.user) : ''}${x.since ? ', since ' + esc(x.since.slice(0, 16).replace('T', ' ')) + 'Z' : ''}${x.gui ? '' : ', no window'}</span>`).join('<br>')
+    : k.label === 'ARDOP' ? '<span class="muted">no ardopc program found running here</span>'
     : '<span class="muted">no QtSoundModem, Dire Wolf, soundmodem or ARDOP program found running here</span>';
   const heard = k.heard_today || [];
   p.el.querySelector('.body').innerHTML = `
@@ -450,14 +451,114 @@ function kissPanel(k, nPorts) {
       ? heard.map(h => `<span class="pill ${h.connected ? 'ok' : ''}" title="${h.connected ? 'connected' : 'heard'} ${esc(h.at)}Z">${esc(h.call)} ${when(h.at)}</span>`).join('')
       : '<span class="muted">No station heard on this port today.</span>'}</div>`;
   p.el.querySelector('.st').textContent = 'as of ' + new Date().toISOString().slice(11, 19) + 'Z';
-  if (k.label) p.el.querySelector('.pf .muted').textContent = 'status only: this modem runs on another computer';
+  if (k.label) p.el.querySelector('.pf .muted').textContent = k.local ? 'status only: this modem has no window to show' : 'status only: this modem runs on another computer';
+  return p;
+}
+
+// ── open-hf-2800 (p29): no window; status from its own local API ──────────
+function openhfPanel(r) {
+  const key = 'openhf:' + r.port;
+  let p = panels.get(key);
+  if (!p) {
+    const el = document.createElement('section'); el.className = 'panel';
+    el.innerHTML = `<div class="ph"><h2></h2><span class="hp"></span></div><div class="pb body"></div>
+      <div class="pf"><span class="st"></span><span class="muted">status only: open-hf-2800 runs without a window</span></div>`;
+    p = { el, kind: 'openhf' };
+    panels.set(key, p);
+  }
+  p.seen = true;
+  const a = r.api || {}, s = a.status || {};
+  const when = t => t ? String(t).slice(11, 16) + 'Z' : '';
+  const num = (v, d) => (v === null || v === undefined || v === '') ? '--' : Number(v).toFixed(d);
+  p.el.querySelector('h2').innerHTML = `open-hf-2800<small>LinBPQ port ${esc(r.port)} · ${esc(r.name)}</small>`;
+  let hp = '';
+  if (!r.local) hp += '<span class="pill">on another computer</span>';
+  else if (!a.ok) hp += '<span class="pill bad">modem not answering</span>';
+  else hp += r.linked === false ? '<span class="pill warn">LinBPQ not connected</span>'
+    : r.linked ? '<span class="pill ok">on air: LinBPQ connected</span>' : '<span class="pill">LinBPQ link unknown</span>';
+  if (a.ok) {
+    const st = String(s.state || '').toUpperCase();
+    if (st === 'CONNECTED') hp += `<span class="pill ok">in session${s.peer ? ' with ' + esc(s.peer) : ''}</span>`;
+    else if (st && st !== 'IDLE') hp += `<span class="pill warn">${esc(st.toLowerCase())}${s.peer ? ' ' + esc(s.peer) : ''}</span>`;
+    hp += s.channel_busy ? '<span class="pill warn">channel busy</span>' : '<span class="pill">channel clear</span>';
+    if (s.tx_hold) hp += '<span class="pill warn">TX held</span>';
+  }
+  p.el.querySelector('.hp').innerHTML = hp;
+  const mhz = s.dial_freq_hz ? (s.dial_freq_hz / 1e6).toFixed(4) + ' MHz' : 'unknown';
+  const modemHeard = a.heard || [];
+  const bpqHeard = r.heard_today || [];
+  const stat = (k, v, title) => `<div class="stat"${title ? ` title="${esc(title)}"` : ''}><div class="k">${k}</div><div class="v">${v}</div></div>`;
+  const body = !a.ok
+    ? `<div class="muted mono" style="font-size:0.75rem;line-height:1.6">${esc(a.error || 'no answer')}.<br>On the server: <code>systemctl status ${esc(r.unit || 'open-hf-2800')}</code> and <code>journalctl -u ${esc(r.unit || 'open-hf-2800')} -n 30</code></div>`
+    : `<div class="stats">
+        ${stat('Frequency', esc(mhz) + (s.cat_live === false ? ' <span class="muted">(no CAT)</span>' : ''), s.cat_rig_name ? 'CAT: ' + s.cat_rig_name : '')}
+        ${stat('State', esc(String(s.state || '--').toLowerCase()) + (s.last_disconnect_reason && String(s.state).toUpperCase() === 'IDLE' ? ' <span class="muted">(last: ' + esc(s.last_disconnect_reason) + ')</span>' : ''))}
+        ${stat('Speed level', esc(s.tx_gear || '--') + (s.tx_bps ? ' <span class="muted">' + esc(s.tx_bps) + ' bps</span>' : '') + (s.narrow_only ? ' <span class="muted">500 Hz only</span>' : ''), 'The gear it would send at now (G0 slowest .. G7 fastest; N1-N3 narrow)')}
+        ${stat('Last signal', s.rx_snr_db === null || s.rx_snr_db === undefined ? '--' : num(s.rx_snr_db, 1) + ' dB S/N', 'From the last burst it decoded')}
+        ${stat('Band rules', s.unattended ? 'unattended limits on' + (s.regulatory_blocks ? ` <span class="muted">· ${esc(s.regulatory_blocks)} TX blocked</span>` : '') : '<span class="muted">off (attended)</span>', 'With --unattended it reads the dial frequency over CAT and refuses to transmit outside the automatic-control segments')}
+        ${stat('Bursts', `${esc(s.frames_rx ?? 0)} heard · ${esc(s.frames_tx ?? 0)} sent`)}
+        ${stat('Audio', (s.rx_audio_drops ? `<span style="color:var(--amber)">${esc(s.rx_audio_drops)} input drop${s.rx_audio_drops == 1 ? "" : "s"}</span>` : 'no drops') + (s.rx_scans_shed_recent ? ` <span class="muted">· ${esc(s.rx_scans_shed_recent)} scans skipped (busy CPU)</span>` : ''), 'Input overflows since it started; skipped scans mean the computer is short of time')}
+        ${stat('Transmitter check', esc(String(s.tx_check || '--').replace(/_/g, ' ')), "Confirmed clean when another station reports good EVM on its signal")}
+        ${stat('Last heard (LinBPQ)', r.last_call ? esc(r.last_call) + ' ' + when(r.last_heard) : (r.db ? '--' : 'no database'))}
+      </div>
+      <div class="k muted mono" style="font-size:0.68rem;margin-top:10px">Stations the modem decoded (last 24 h)</div>
+      <div style="margin-top:4px;font-family:var(--mono);font-size:0.72rem;line-height:1.9">${modemHeard.length
+        ? modemHeard.map(h => `<span class="pill" title="${esc(h.at)}${h.mhz ? ' · ' + h.mhz + ' MHz' : ''}${h.gear ? ' · ' + esc(h.gear) : ''}">${esc(h.call)} ${when(h.at)}${h.snr !== null && h.snr !== undefined ? ' ' + num(h.snr, 0) + ' dB' : ''}</span>`).join('')
+        : '<span class="muted">None yet: no other open-hf-2800 station heard.</span>'}</div>
+      <div class="k muted mono" style="font-size:0.68rem;margin-top:8px">LinBPQ on port ${esc(r.port)} today (UTC)</div>
+      <div style="margin-top:4px;font-family:var(--mono);font-size:0.72rem;line-height:1.9">${bpqHeard.length
+        ? bpqHeard.map(h => `<span class="pill ${h.connected ? 'ok' : ''}" title="${h.connected ? 'connected' : 'heard'} ${esc(h.at)}Z">${esc(h.call)} ${when(h.at)}</span>`).join('')
+        : '<span class="muted">No station on this port today.</span>'}</div>`;
+  p.el.querySelector('.body').innerHTML = body;
+  p.el.querySelector('.st').textContent = 'as of ' + new Date().toISOString().slice(11, 19) + 'Z';
   return p;
 }
 
 // ── sound modem on AGW (v1.6.1): status + packet monitor, listen-only ───────
 const AGW_MS = 3000;
 // v1.6.1: two AGW sources: 'main' = a sound modem (may transmit), 'bpq' = LinBPQ's own AGW port (monitor only)
-const AGW_KEY = { main: 'agw', bpq: 'agw_bpq' };
+const AGW_KEY = { main: 'agw', bpq: 'agw_bpq', hf: 'kiss_hf' };   // v1.6.1-p24: hf = VARA HF's KISS port
+const HF_FORM = `
+        <div class="row"><label style="font-family:var(--mono);font-size:0.8rem;display:flex;gap:6px;align-items:center"><input type="checkbox" name="enabled"> Listen to VARA HF's KISS port</label></div>
+        <div class="row">
+          <label class="f">Computer VARA HF runs on<input type="text" name="host" placeholder="192.168.1.60" style="width:190px"></label>
+          <label class="f">KISS port<input type="number" name="port" min="1" max="65535" style="width:90px"></label>
+          <label class="f">Name on the pages<input type="text" name="mname" maxlength="40" style="width:160px"></label>
+          <label class="f">HF callsign<input type="text" name="call" maxlength="9" placeholder="APRS call" style="width:110px;text-transform:uppercase"></label>
+          <button class="btn" type="button" data-a="test">Test connection</button>
+        </div>
+        <div class="muted mono" style="font-size:0.68rem;margin-bottom:8px;max-width:780px">In VARA HF: Settings → VARA Setup → tick <b>KISS Interface</b> and note its port (default 8100; use another if a sound modem already has 8100). VARA's KISS port takes one program at a time: close PinPoint / APRSIS32 first. LinBPQ keeps using VARA as before. Messages to the HF callsign land in the APRS page's inbox. Empty HF callsign = the station's APRS callsign.</div>
+        <div class="row" style="gap:4px 14px"><label class="f">📶 Receive-only iGate from HF<select name="igate" style="font-family:var(--mono);font-size:0.75rem">
+          <option value="off">Off</option><option value="messages">Messages heard on HF (email, SMS…) to APRS-IS</option><option value="all">Everything heard on HF to APRS-IS</option></select></label>
+          <span class="muted mono" style="font-size:0.68rem;max-width:460px">Passes what's heard on HF to APRS-IS (<code>qAR</code>), e.g. a request to EMAIL-2 or SMSGTE. Never messages to this station (they stay in the inbox), its own packets, or NOGATE / RFONLY / TCPIP. Needs a verified APRS-IS passcode. Nothing from the internet goes on the air.</span></div>
+        <div class="txbox" style="border-top:1px dashed var(--border2);margin:6px 0 10px;padding-top:10px">
+          <div class="row"><label style="font-family:var(--mono);font-size:0.8rem;display:flex;gap:6px;align-items:center"><input type="checkbox" name="tx_enabled"> 📡 Also <b>transmit</b> through VARA HF <span class="muted">(off unless you switch it on)</span></label></div>
+          <div class="txfields">
+            <div class="row ports" style="gap:4px 14px">
+              <label><input type="checkbox" name="tx_acks"> Acks to messages heard on HF</label>
+              <label><input type="checkbox" name="tx_beacon"> Station beacon, every <select name="tx_beacon_min" style="font-family:var(--mono);font-size:0.72rem"><option value="30">30 min</option><option value="60">60 min</option><option value="120">2 h</option><option value="240">4 h</option></select></label>
+              <label><input type="checkbox" name="tx_messages"> Messages you send (to stations heard on HF)</label>
+              <label><input type="checkbox" name="tx_autoreply"> Auto-reply</label>
+              <label title="The transmit half of an iGate: an APRS-IS message (or ack) for a station heard directly on VARA HF within the hour, and not on APRS-IS itself, is sent on to it over HF. Mail-waiting notices also go out on HF to such a station."><input type="checkbox" name="tx_gate"> Gate messages to HF-only stations</label>
+            </div>
+            <div class="row" style="gap:4px 14px;align-items:end">
+              <label class="f">💬 HF beacon comment <span class="muted">(empty = Station Info's)</span><input type="text" name="tx_comment" maxlength="43" placeholder="e.g. BBS K1AJD-4 msgs ok 10.1482 USB" style="width:300px"></label>
+              <span class="muted mono" style="font-size:0.68rem;max-width:420px">Only the HF beacon uses it; APRS-IS and VHF keep the comment set in APRS &gt; Station Info. 43 characters at most.</span>
+            </div>
+            <div class="muted mono txgate-note" style="font-size:0.68rem;margin-bottom:6px;max-width:780px">🔁 <b>Gate messages to HF</b>: only to a station heard <b>directly</b> on HF in the last hour and not on APRS-IS itself; never from a station already on HF, never NOGATE / RFONLY paths; each message once in 30 minutes, sent third-party (<code>}FROM&gt;APRS,TCPIP,HFCALL*:…</code>). For messages from far away to reach you, keep the HF iGate on (APRS-IS sends a message to the iGate that last passed on that station). This is automatic operation: keep the APRS frequency inside the 30 m automatic-control segment (10.140–10.150 MHz).</div>
+            <div class="row" style="gap:4px 14px;align-items:end">
+              <label class="f">📻 Only when the radio is on (MHz)<input type="text" name="tx_freq" inputmode="decimal" placeholder="e.g. 10.1482" style="width:120px"></label>
+              <label class="f">flrig at<input type="text" name="tx_rig" placeholder="127.0.0.1:12345" style="width:150px"></label>
+              <label style="font-size:0.78rem"><input type="checkbox" name="tx_parked"> or: this radio stays on the APRS frequency (no check)</label>
+              <span class="muted mono" style="font-size:0.68rem;max-width:470px">For a radio that LinBPQ scans or moves: frames wait until flrig reports this frequency, and go in the first seconds after the radio arrives there so they are sent before the scan moves on. Empty = no check (a radio parked on the APRS frequency).</span>
+            </div>
+            <div class="muted mono" style="font-size:0.68rem;margin-bottom:6px;max-width:780px">⏸ Held while LinBPQ has a BBS session open (from LinBPQ's BBS log), then sent; an ack that waited over 5 minutes is dropped. At most 4 frames a minute, 15 s apart, no digipeater path. Nothing it hears is repeated. Replies from EMAIL-2 / SMSGTE are <b>not</b> sent back over HF unless <b>Gate messages to HF</b> is ticked.</div>
+            <div class="row"><label style="font-family:var(--mono);font-size:0.75rem;display:flex;gap:6px;align-items:flex-start;max-width:760px"><input type="checkbox" name="tx_confirm" style="margin-top:2px"> <span>I am the control operator: transmissions go out on HF under <b class="txcall">the HF callsign</b>, keyed by VARA HF's own PTT.</span></label></div>
+          </div>
+        </div>
+        <div class="row"><button class="btn" type="submit" style="border-color:var(--green);color:var(--green)">Save</button><button class="btn" type="button" data-a="cancel">Cancel</button>
+          <span class="muted mono" style="font-size:0.68rem">Open VARA's KISS port to this station only, never to the internet: anyone who reaches it can transmit.</span></div>
+        <div class="res"></div>`;
 function agwPanel(a, src = 'main') {
   let p = panels.get(AGW_KEY[src]);
   if (!p) {
@@ -486,7 +587,26 @@ function agwPanel(a, src = 'main') {
               <label><input type="checkbox" name="tx_autoreply"> Auto-reply</label>
               <label><input type="checkbox" name="tx_beacon"> Station beacon (at most every 30 min)</label>
             </div>
-            <div class="muted mono" style="font-size:0.68rem;margin-bottom:6px">Messages, acks and auto-replies go on the radio only to stations heard on RF in the last hour; everyone else gets them over APRS-IS as before. At most 8 frames a minute. The dashboard never digipeats or relays anything it hears.</div>
+            <div class="row"><label style="font-family:var(--mono);font-size:0.75rem;display:flex;gap:6px;align-items:flex-start;max-width:760px"><input type="checkbox" name="tx_igate" style="margin-top:2px"> <span>📶 <b>Receive-only iGate</b>: pass APRS packets heard on the radio to APRS-IS (<code>qAR</code> with this station's call), as other iGates do. Nothing from the internet goes on the air. Never this station's own packets, third-party packets, or packets marked NOGATE / RFONLY / TCPIP; each packet once in 30 s, at most 60 a minute. Needs a verified APRS-IS passcode, and the radio on the APRS frequency (it stops when Transmit is off).</span></label></div>
+            <div class="row" style="gap:4px 14px">
+              <label class="f">Messages, acks, auto-replies on the radio<select name="tx_msg_rf" style="font-family:var(--mono);font-size:0.75rem">
+                <option value="heard">only to stations heard on RF in the last hour</option>
+                <option value="always">to every station (always on RF too)</option></select></label>
+              <label class="f">Station beacon route<select name="tx_beacon_route" style="font-family:var(--mono);font-size:0.75rem">
+                <option value="both">APRS-IS and RF (as before)</option>
+                <option value="rf">RF first: APRS-IS only if no RF beacon went out</option></select></label>
+            </div>
+            <div class="row" id="beaconRouteNote" style="display:none"><span class="muted mono" style="font-size:0.68rem;max-width:760px">RF first: the beacon goes out on the radio (with <i>Station beacon</i> ticked) and nearby digis and iGates carry it to APRS-IS, so its path shows on aprs.fi. If no RF beacon has gone out within the beacon interval (or 30 minutes), it goes to APRS-IS instead; with Transmit off it always does. ⚠ Only with the radio on the APRS frequency (144.390 in North America): the dashboard can't see which frequency the radio is on. Untick Transmit before moving the radio.</span></div>
+            <div class="row"><label style="font-family:var(--mono);font-size:0.75rem;display:flex;gap:6px;align-items:flex-start;max-width:760px"><input type="checkbox" name="tx_rf_only" style="margin-top:2px"> <span><b>RF only</b>: don't use APRS-IS for sending. Messages, acks, auto-replies and the beacon go out on the radio only; the map still <i>receives</i> from APRS-IS.</span></label></div>
+            <div class="row" style="gap:4px 14px;margin-top:4px">
+              <label class="f">🔁 Digipeater<select name="tx_digi" style="font-family:var(--mono);font-size:0.75rem">
+                <option value="off">Off</option>
+                <option value="fillin">Fill-in: WIDE1-1 only (recommended)</option>
+                <option value="wide">Wide: WIDE1-1 and WIDE2-N</option></select></label>
+              <span class="muted mono" style="font-size:0.68rem;max-width:520px">Repeats APRS packets heard on the transmit port, with this station's call inserted (traced). Needs a modem that gives raw frames. Never its own packets, loops, TRACE / RELAY / WIDE3+, third-party packets or the same packet twice; at most 20 a minute.</span>
+            </div>
+            <div class="row digiok" style="display:none"><label style="font-family:var(--mono);font-size:0.75rem;display:flex;gap:6px;align-items:flex-start;max-width:760px;color:var(--amber)"><input type="checkbox" name="digi_confirm" style="margin-top:2px"> <span>I understand the digipeater runs unattended under <b class="txcall">the station's APRS callsign</b>, and I've checked with the local digipeater owners that a fill-in here helps rather than adds collisions.</span></label></div>
+            <div class="muted mono" style="font-size:0.68rem;margin-bottom:6px">Unless RF only is ticked, everything also goes out over APRS-IS as before. At most 8 frames a minute. It never relays anything it hears, except as the 🔁 digipeater below when you switch that on.</div>
             <div class="row"><label style="font-family:var(--mono);font-size:0.75rem;display:flex;gap:6px;align-items:flex-start;max-width:760px"><input type="checkbox" name="tx_confirm" style="margin-top:2px"> <span>I am the control operator: transmissions go out under <b class="txcall">the station's APRS callsign</b>, keyed by the sound modem's own PTT setting.</span></label></div>
           </div>
         </div>
@@ -503,7 +623,8 @@ function agwPanel(a, src = 'main') {
       <div class="monwrap"><table class="mon"><thead><tr><th>UTC</th><th>Port</th><th>From</th><th>To</th><th>Via</th><th>Type</th><th>Text</th></tr></thead><tbody></tbody></table></div></div></div>
       <div class="pf"><span class="st"></span><span class="muted mfoot">listen only: the dashboard reads the modem's AGW port and sends nothing through it</span></div>`;
     p = { el, kind: 'agw', src, frames: [] };
-    if (src !== 'main') {        // LinBPQ's AGW: no transmit settings, different wording
+    if (src === 'hf') el.querySelector('form.agwset').innerHTML = HF_FORM;
+    else if (src !== 'main') {        // LinBPQ's AGW: no transmit settings, different wording
       el.querySelector('.txbox').remove();
       el.querySelector('form.agwset .row label').lastChild.textContent = ' Watch LinBPQ\'s own AGW port';
       el.querySelector('.f input[name=mname]').closest('label').firstChild.textContent = 'Name on the pages';
@@ -521,6 +642,7 @@ function agwPanel(a, src = 'main') {
 function agwForm(p) {
   const f = p.el.querySelector('form.agwset'), res = f.querySelector('.res');
   const say = (cls, h) => { res.innerHTML = h ? `<div class="note ${cls}">${h}</div>` : ''; };
+  if (p.src === 'hf') return hfForm(p, f, say);
   const portBoxes = (ports, chosen) => {
     const box = f.querySelector('.ports');
     if (!ports || !ports.length) { box.innerHTML = 'Press Test connection to list the modem\'s ports.' + (chosen.length ? ` Listening to: ${chosen.join(', ')}.` : ' Listening to all of them.'); box.dataset.keep = JSON.stringify(chosen); return; }
@@ -537,6 +659,16 @@ function agwForm(p) {
       f.tx_enabled.checked = !!tx.enabled; f.tx_port.value = tx.port || 1; f.tx_path.value = tx.path ?? 'WIDE1-1,WIDE2-1';
       ['messages', 'acks', 'autoreply', 'beacon'].forEach(w => { f['tx_' + w].checked = tx[w] ?? (w === 'messages' || w === 'acks'); });
       f.tx_confirm.checked = !!tx.enabled;
+      f.tx_msg_rf.value = tx.msg_rf === 'always' ? 'always' : 'heard'; f.tx_rf_only.checked = !!tx.rf_only;
+      f.tx_beacon_route.value = tx.beacon_route === 'rf' ? 'rf' : 'both';
+      f.tx_igate.checked = !!tx.igate;
+      document.getElementById('beaconRouteNote').style.display = f.tx_beacon_route.value === 'rf' ? '' : 'none';
+      f.tx_beacon_route.onchange = () => { document.getElementById('beaconRouteNote').style.display = f.tx_beacon_route.value === 'rf' ? '' : 'none'; };
+      f.tx_digi.value = ['fillin', 'wide'].includes(tx.digi) ? tx.digi : 'off'; f.tx_digi.dataset.was = f.tx_digi.value;
+      f.digi_confirm.checked = false;
+      const digiUi = () => { f.querySelector('.digiok').style.display = (f.tx_digi.value === 'off' || f.tx_digi.value === f.tx_digi.dataset.was) ? 'none' : ''; };
+      f.tx_digi.onchange = digiUi; digiUi();
+      f.querySelectorAll('.txcall').forEach(el => { el.textContent = st.tx_call || "the station's APRS callsign (config.php 'aprs')"; });
       f.querySelector('.txcall').textContent = st.tx_call || "the station's APRS callsign (config.php 'aprs')";
       txUi();
     }
@@ -564,8 +696,10 @@ function agwForm(p) {
     if (boxes.length && ports.length === boxes.length) ports = [];       // all = empty list (new ports included)
     say('', 'Saving…');
     const tx = hasTx ? { enabled: f.tx_enabled.checked, port: +f.tx_port.value || 1, path: f.tx_path.value.trim().toUpperCase(),
-      messages: f.tx_messages.checked, acks: f.tx_acks.checked, autoreply: f.tx_autoreply.checked, beacon: f.tx_beacon.checked } : undefined;
-    post('agw_save', { enabled: f.enabled.checked, host: f.host.value.trim(), port: +f.port.value, name: f.mname.value.trim(), ports, tx, tx_confirm: hasTx && f.tx_confirm.checked }, { src: p.src }).then(d => {
+      messages: f.tx_messages.checked, acks: f.tx_acks.checked, autoreply: f.tx_autoreply.checked, beacon: f.tx_beacon.checked,
+      msg_rf: f.tx_msg_rf.value, rf_only: f.tx_rf_only.checked, beacon_route: f.tx_beacon_route.value, igate: f.tx_igate.checked, digi: f.tx_digi.value } : undefined;
+    post('agw_save', { enabled: f.enabled.checked, host: f.host.value.trim(), port: +f.port.value, name: f.mname.value.trim(), ports, tx, tx_confirm: hasTx && f.tx_confirm.checked,
+      digi_confirm: hasTx && f.digi_confirm.checked }, { src: p.src }).then(d => {
       if (!d.ok) return say('bad', esc(d.error));
       say('ok', esc(d.note));
       setTimeout(() => { f.hidden = true; say('', ''); loadOverview(); }, 2500);
@@ -573,7 +707,105 @@ function agwForm(p) {
     }).catch(e => say('bad', esc(e.message)));
   };
 }
+// v1.6.1-p24: VARA HF's KISS port: settings form
+function hfForm(p, f, say) {
+  const txUi = () => { const t = f.querySelector('.txfields'); t.style.opacity = f.tx_enabled.checked ? 1 : .45; t.style.pointerEvents = f.tx_enabled.checked ? '' : 'none'; };
+  f.tx_enabled.onchange = txUi;
+  p.openForm = () => {
+    const a = p.a || {}, st = a.settings || {}, tx = st.tx || {};
+    f.enabled.checked = a.enabled === false ? true : !!st.enabled;
+    f.host.value = st.host || ''; f.port.value = st.port || 8100; f.mname.value = st.name || 'VARA HF'; f.call.value = st.call || '';
+    f.igate.value = ['messages', 'all'].includes(tx.igate) ? tx.igate : 'off';
+    f.tx_enabled.checked = !!tx.enabled; f.tx_confirm.checked = !!tx.enabled;
+    ['acks', 'beacon', 'messages', 'autoreply', 'gate'].forEach(w => { f['tx_' + w].checked = tx[w] ?? (w === 'acks'); });
+    f.tx_comment.value = tx.comment || '';   // p69
+    f.tx_beacon_min.value = String(tx.beacon_min || 60);
+    f.tx_freq.value = tx.freq || ''; f.tx_rig.value = tx.rig || '127.0.0.1:12345'; f.tx_parked.checked = !!tx.parked;
+    f.querySelector('.txcall').textContent = st.tx_call || "the HF callsign (or config.php 'aprs' callsign)";
+    txUi(); say('', ''); f.hidden = false; f.host.focus();
+  };
+  p.el.querySelector('.setbtn').onclick = () => f.hidden ? p.openForm() : (f.hidden = true);
+  f.querySelector('[data-a=cancel]').onclick = () => { f.hidden = true; };
+  f.querySelector('[data-a=test]').onclick = () => {
+    say('', 'Testing…');
+    post('agw_test', { host: f.host.value.trim(), port: +f.port.value }, { src: 'hf' }).then(d => {
+      say(d.ok ? 'ok' : 'bad', d.ok ? '✓ Something accepts connections on that port. KISS has no greeting to check, so make sure it is VARA HF\'s KISS port, then press Save.' : esc(d.error));
+    }).catch(e => say('bad', esc(e.message)));
+  };
+  f.onsubmit = ev => {
+    ev.preventDefault();
+    say('', 'Saving…');
+    const tx = { enabled: f.tx_enabled.checked, acks: f.tx_acks.checked, beacon: f.tx_beacon.checked, beacon_min: +f.tx_beacon_min.value,
+      messages: f.tx_messages.checked, autoreply: f.tx_autoreply.checked, igate: f.igate.value,
+      freq: f.tx_freq.value.trim(), rig: f.tx_rig.value.trim(), parked: f.tx_parked.checked,
+      gate: f.tx_gate.checked, comment: f.tx_comment.value.trim() };   // p69
+    post('agw_save', { enabled: f.enabled.checked, host: f.host.value.trim(), port: +f.port.value, name: f.mname.value.trim(),
+      call: f.call.value.trim().toUpperCase(), tx, tx_confirm: f.tx_confirm.checked }, { src: 'hf' }).then(d => {
+      if (!d.ok) return say('bad', esc(d.error));
+      say('ok', esc(d.note));
+      setTimeout(() => { f.hidden = true; say('', ''); loadOverview(); }, 2500);
+      setTimeout(loadOverview, 8000);
+    }).catch(e => say('bad', esc(e.message)));
+  };
+}
+// v1.6.1-p24: VARA HF's KISS port: status
+function hfStatus(p, a) {
+  const mon = p.el.querySelector('.agwmon');
+  if (a.enabled === false) {
+    p.el.querySelector('h2').innerHTML = 'VARA HF APRS (KISS)<small>off</small>';
+    p.el.querySelector('.hp').innerHTML = '<span class="pill">off</span>';
+    p.el.querySelector('.body').innerHTML = '<div class="muted" style="font-size:0.85rem">VARA HF can carry APRS through its KISS interface while LinBPQ uses it for forwarding, as PinPoint and APRSIS32 do. The dashboard can listen there: messages to this station go to the APRS inbox, messages heard on HF (email via EMAIL-2, SMS via SMSGTE) can be passed to APRS-IS, and, if you switch transmit on, it acks messages and sends an hourly beacon, holding everything while LinBPQ is in a session. Press <b>⚙ Settings</b> to set it up.</div>';
+    mon.hidden = true; p.el.querySelector('.st').textContent = '';
+    return;
+  }
+  mon.hidden = false;
+  const S = { connected: ['ok', 'connected'], connecting: ['warn', 'connecting…'], starting: ['warn', 'starting…'],
+    error: ['bad', 'not connected'], stale: ['warn', 'no news from the APRS service'], none: ['warn', 'no status yet'] };
+  const st = S[a.state] || ['', a.state || ''];
+  const t = v => v ? new Date(v * 1000).toISOString().slice(11, 19) + 'Z' : '--';
+  const tx = a.tx || {}, ig = (a.settings && a.settings.tx && a.settings.tx.igate) || tx.igate || 'off';
+  p.el.querySelector('h2').innerHTML = `${esc(a.label || 'VARA HF')} APRS<small>KISS ${esc(a.host || '?')}:${esc(a.port || '')}</small>`;
+  p.el.querySelector('.hp').innerHTML = `<span class="pill ${st[0]}">${esc(st[1])}</span>` + (a.held_now ? ` <span class="pill warn" title="${esc(a.held_now)}">⏸ holding</span>` : '');
+  p.el.querySelector('.mfoot').textContent = tx.enabled ? 'transmit ON: only what is ticked, held while LinBPQ is busy, rate-limited' : 'listen only: the dashboard sends nothing through VARA';
+  p.el.querySelector('.body').innerHTML = (a.error ? `<div class="note ${a.state === 'error' ? 'bad' : 'warn'}" style="margin-bottom:8px">${esc(a.error)}</div>` : '') + `
+    <div class="stats" style="margin-top:0">
+      <div class="stat"><div class="k">Connected since</div><div class="v">${a.since ? esc(new Date(a.since * 1000).toISOString().slice(0, 16).replace('T', ' ')) + 'Z' : '--'}</div></div>
+      <div class="stat"><div class="k">Frames heard</div><div class="v">${esc(a.frames ?? 0)} <span class="muted" style="font-weight:400">· ${esc(a.aprs ?? 0)} APRS</span></div></div>
+      <div class="stat"><div class="k">Last heard</div><div class="v">${a.last_call ? esc(a.last_call) + ' ' + t(a.last_ts) : '--'}</div></div>
+      <div class="stat"><div class="k">Sent on HF</div><div class="v"><span title="${a.tx_last ? 'last ' + esc(a.tx_last_why) + ' at ' + t(a.tx_last) : ''}">${esc(a.tx_sent ?? 0)}${a.tx_last ? ' <span class="muted" style="font-weight:400">· ' + t(a.tx_last) + '</span>' : ''}</span></div></div>
+      <div class="stat"><div class="k">Held for LinBPQ</div><div class="v"><span title="times a frame waited for a LinBPQ session to end${a.held_dropped ? '; ' + esc(a.held_dropped) + ' dropped as too late' : ''}">${esc(a.held ?? 0)}${a.queue ? ' · ' + esc(a.queue) + ' waiting' : ''}${a.held_dropped ? ' · <span style="color:var(--amber)">' + esc(a.held_dropped) + ' dropped</span>' : ''}</span></div></div>
+      <div class="stat"><div class="k">📶 iGate</div><div class="v">${ig === 'off' ? '<span class="muted" style="font-weight:400">off</span>' : '<span title="' + (ig === 'all' ? 'everything heard on HF' : 'messages heard on HF') + ' passed to APRS-IS' + (a.igate_last ? '; last ' + esc(a.igate_last_call || '') + ' at ' + t(a.igate_last) : '') + '">' + (ig === 'all' ? 'all' : 'msgs') + ' · ' + esc(a.igate_gated ?? 0) + ' passed</span>'}</div></div>
+      <div class="stat" style="grid-column:1/-1"><div class="k">Transmit</div><div class="v" style="white-space:normal;font-weight:400;font-size:0.75rem">${tx.enabled
+        ? `<span class="pill warn">ON</span> as <b>${esc(tx.call)}</b> · ${['acks', 'beacon', 'messages', 'autoreply', 'gate'].filter(w => tx[w]).map(w => w === 'beacon' ? 'beacon every ' + (tx.beacon_min >= 120 ? tx.beacon_min / 60 + ' h' : tx.beacon_min + ' min') : (w === 'gate' ? 'gate to HF' : w)).join(', ')}${tx.freq ? ' · only on ' + esc(tx.freq) + ' MHz' : (tx.parked ? ' · no frequency check (radio parked)' : ' · <span style="color:var(--red)">⚠ no APRS frequency set: nothing is sent</span>')}${a.held_now ? ' · <span style="color:var(--amber)">⏸ holding: ' + esc(a.held_now) + '</span>' : ''}`
+        : '<span class="pill">off</span> listen only'}${tx.enabled ? ' <button class="btn bnow" type="button" style="margin-left:8px;padding:2px 10px;font-size:0.72rem;border-color:var(--amber);color:var(--amber)" title="Send the station beacon on VARA HF once, now (at most once every two minutes)">📡 Beacon on HF now</button> <span class="bnres mono" style="font-size:0.7rem"></span>' : ''}</div></div>
+    </div>`;
+  p.el.querySelector('.st').textContent = 'as of ' + new Date().toISOString().slice(11, 19) + 'Z';
+  const bn = p.el.querySelector('.bnow');
+  if (bn) { bn.onclick = () => beaconNow(bn, true); p.el.querySelector('.bnres').innerHTML = beaconNowText(true); }
+}
+let BEACON_NOW = null;   // v1.6.1-p2: the last "Beacon on RF now" request and its result
+let BEACON_NOW_HF = null; // v1.6.1-p25: the same for "Beacon on HF now"
+function beaconNowText(hf) {
+  const b = hf ? BEACON_NOW_HF : BEACON_NOW;
+  if (!b || !b.ts || Date.now() / 1000 - b.ts > 600) return '';
+  if (!b.done) return '<span class="muted">waiting for the APRS service…</span>';
+  return b.ok ? `<span style="color:var(--green)">✓ ${esc(b.msg)} at ${new Date(b.done * 1000).toISOString().slice(11, 19)}Z</span>`
+              : `<span style="color:var(--red)">✗ ${esc(b.msg)}</span>`;
+}
+function beaconNow(btn, hf) {
+  if (hf && !confirm('Send the station beacon on VARA HF now?\n\nIt goes out as the HF callsign, on whatever frequency the radio is on, and waits while LinBPQ has a BBS session.')) return;
+  btn.disabled = true;
+  post('beacon_now', {}, hf ? { src: 'hf' } : {}).then(d => {
+    const r = btn.parentElement.querySelector('.bnres');
+    if (!d.ok) { r.innerHTML = `<span style="color:var(--red)">${esc(d.error)}</span>`; btn.disabled = false; return; }
+    if (hf) BEACON_NOW_HF = { ts: Date.now() / 1000 }; else BEACON_NOW = { ts: Date.now() / 1000 };
+    r.innerHTML = beaconNowText(hf);
+    setTimeout(loadOverview, 6000); setTimeout(loadOverview, 12000);
+    setTimeout(() => { btn.disabled = false; }, hf ? 120000 : 60000);
+  }).catch(e => { btn.disabled = false; alert(e.message); });
+}
 function agwStatus(p, a) {
+  if (p.src === 'hf') return hfStatus(p, a);
   const mon = p.el.querySelector('.agwmon');
   if (a.enabled === false && p.src === 'bpq') {
     p.el.querySelector('h2').innerHTML = 'LinBPQ packet monitor (AGW)<small>off</small>';
@@ -593,7 +825,7 @@ function agwStatus(p, a) {
   }
   mon.hidden = false;
   p.el.querySelector('.mfoot').textContent = p.src === 'bpq' ? 'monitor only: the dashboard reads LinBPQ\'s AGW port and sends nothing through it' : (a.tx && a.tx.enabled)
-    ? 'transmit ON: messages, acks, auto-replies and the beacon the dashboard builds, rate-limited; it never digipeats or relays'
+    ? ('transmit ON: messages, acks, auto-replies and the beacon the dashboard builds, rate-limited' + (['fillin', 'wide'].includes(a.tx.digi) ? '; 🔁 digipeater on' : '; no digipeating'))
     : 'listen only: the dashboard reads the modem\'s AGW port and sends nothing through it';
   const S = { connected: ['ok', 'connected'], connecting: ['warn', 'connecting…'], starting: ['warn', 'starting…'],
     error: ['bad', 'not connected'], stale: ['warn', 'no news from the APRS service'], none: ['warn', 'no status yet'] };
@@ -615,11 +847,15 @@ function agwStatus(p, a) {
       <div class="stat"><div class="k">Sent by the modem</div><div class="v">${esc(a.tx_frames ?? 0)}</div></div>
       <div class="stat"><div class="k">Last heard</div><div class="v">${a.last_call ? esc(a.last_call) + ' ' + t(a.last_ts) : '--'}</div></div>
       <div class="stat" style="grid-column:1/-1${p.src === 'bpq' ? ';display:none' : ''}"><div class="k">Transmit</div><div class="v" style="white-space:normal;font-weight:400;font-size:0.75rem">${(a.tx && a.tx.enabled)
-        ? `<span class="pill warn">ON</span> as <b>${esc(a.tx.call)}</b> on modem port ${esc(a.tx.port)}, path ${esc(a.tx.path || 'direct')} · ${['messages', 'acks', 'autoreply', 'beacon'].filter(w => a.tx[w]).join(', ')} · sent ${esc(a.tx_sent ?? 0)}${a.tx_last ? ' (last ' + t(a.tx_last) + ', ' + esc(a.tx_last_why) + ')' : ''}${a.tx_dropped ? ' · <span style="color:var(--amber)">' + esc(a.tx_dropped) + ' dropped (rate limit)</span>' : ''}`
+        ? `<span class="pill warn">ON</span>${a.tx.rf_only ? ' <span class="pill bad" title="nothing is sent on APRS-IS">RF only</span>' : ''} as <b>${esc(a.tx.call)}</b> on modem port ${esc(a.tx.port)}, path ${esc(a.tx.path || 'direct')} · ${['messages', 'acks', 'autoreply', 'beacon'].filter(w => a.tx[w]).join(', ')}${a.tx.msg_rf === 'always' ? ' (to every station)' : ''}${a.tx.beacon && a.tx.beacon_route === 'rf' ? ' · beacon RF first' : ''}${a.tx.igate ? ` · <span class="pill" title="receive-only iGate: packets heard on RF passed to APRS-IS">📶 iGate</span> ${esc(a.igate_gated ?? 0)} passed to APRS-IS${a.igate_last ? ', last ' + esc(a.igate_last_call || '') + ' ' + t(a.igate_last) : ''}` : ''}${['fillin', 'wide'].includes(a.tx.digi)
+          ? ` · <span class="pill warn" title="digipeater on">🔁 digi ${a.tx.digi === 'fillin' ? 'fill-in' : 'WIDE1+WIDE2'}</span> repeated ${esc(a.digi_sent ?? 0)}${a.digi_last ? ' (last ' + t(a.digi_last) + ')' : ''}${a.digi_dropped ? ' · ' + esc(a.digi_dropped) + ' dropped' : ''}${a.digi_state === 'needs raw frames' ? ' <span style="color:var(--red)">· not repeating: the modem gives no raw frames</span>' : ''}` : ''} · sent ${esc(a.tx_sent ?? 0)}${a.tx_last ? ' (last ' + t(a.tx_last) + ', ' + esc(a.tx_last_why) + ')' : ''}${a.tx_dropped ? ' · <span style="color:var(--amber)">' + esc(a.tx_dropped) + ' dropped (rate limit)</span>' : ''}`
+          + ` <button class="btn bnow" type="button" style="margin-left:8px;padding:2px 10px;font-size:0.72rem;border-color:var(--amber);color:var(--amber)" title="Send the station beacon on the radio once, now (at most once a minute)">📡 Beacon on RF now</button> <span class="bnres mono" style="font-size:0.7rem"></span>`
         : '<span class="pill">off</span> listen only'}</div></div>
       <div class="stat" style="grid-column:1/-1"><div class="k">Modem ports</div><div class="v" style="white-space:normal;font-weight:400;font-size:0.75rem;line-height:1.7">${ports || '<span class="muted">not known yet</span>'}</div></div>
     </div>`;
   p.el.querySelector('.st').textContent = 'as of ' + new Date().toISOString().slice(11, 19) + 'Z';
+  const bn = p.el.querySelector('.bnow');
+  if (bn) { bn.onclick = () => beaconNow(bn, false); p.el.querySelector('.bnres').innerHTML = beaconNowText(false); }
 }
 function agwMonitor(p) {
   const only = p.el.querySelector('.aprsonly').checked, cf = p.el.querySelector('.callf').value.trim().toUpperCase();
@@ -647,12 +883,14 @@ function publicSwitch(pub) {
   const bar = $('pubbar'); if (!bar || !pub) return;
   bar.style.display = 'flex';
   bar.innerHTML = `<span>🌐 <b>Public view</b> <span class="pill ${pub.enabled ? 'ok' : ''}">${pub.enabled ? 'on' : 'off'}</span></span>
-    <span class="muted">${pub.enabled ? 'Visitors see <a href="/bpq-modems.html" target="_blank">Station → Modems</a>: the AGW panels\' status' + (pub.monitor ? ' and packet monitors' : '') + ', no addresses, settings, window pictures or Data2G.' : 'Visitors can\'t see this page. Turned on, they get a read-only copy: the AGW panels\' status and packet monitors, with no addresses, settings, window pictures or Data2G.'}</span>
+    <span class="muted">${pub.enabled ? 'Visitors see <a href="/bpq-modems.html" target="_blank">Station → Modems</a>: the AGW panels\' status' + (pub.monitor ? ' and packet monitors' : '') + (pub.hf ? ', the HF modems (state, stations heard today, the radio\'s frequency and scan list)' : '') + '; no addresses, settings, window pictures or waterfalls.' : 'Visitors can\'t see this page. Turned on, they get a read-only copy: the AGW panels\' status and packet monitors, with no addresses, settings, window pictures or Data2G.'}</span>
     <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="pubmon" ${pub.monitor ? 'checked' : ''}> show the packet monitors</label>
+    <label style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="pubhf" ${pub.hf ? 'checked' : ''}> show the HF modems</label>
     <button class="btn" type="button" id="pubbtn">${pub.enabled ? 'Turn off' : 'Turn on'}</button>`;
-  const save = en => post('public_save', { enabled: en, monitor: $('pubmon').checked }).then(d => { if (d.ok) publicSwitch(d.public); }).catch(fail);
+  const save = en => post('public_save', { enabled: en, monitor: $('pubmon').checked, hf: $('pubhf').checked }).then(d => { if (d.ok) publicSwitch(d.public); }).catch(fail);
   $('pubbtn').onclick = () => save(!pub.enabled);
   $('pubmon').onchange = () => save(pub.enabled);
+  $('pubhf').onchange = () => save(pub.enabled);
 }
 
 function statusPills(m) {
@@ -664,6 +902,8 @@ function statusPills(m) {
 
 // ── overview ─────────────────────────────────────────────────────────────────
 function render(o) {
+  BEACON_NOW = o.beacon_now || null;
+  BEACON_NOW_HF = o.beacon_now_hf || null;
   OV = o;
   const notes = [];
   const grid = $('grid');
@@ -688,11 +928,19 @@ function render(o) {
   for (const r of o.remote_modems || []) order.push(kissPanel({ port: r.port, name: r.name, label: r.label, kiss: r.addr, local: false,
     status: r.status === 'up' ? 'up' : r.status, programs: [], last_call: r.last_call, last_heard: r.last_heard,
     heard_today: r.heard_today, db: r.db }, 1));
+  // v1.6.1-p27: ARDOP ports
+  for (const r of o.ardop_modems || []) order.push(kissPanel({ port: r.port, name: r.name, label: r.label, kiss: r.addr, local: r.local,
+    status: r.status, programs: r.programs || [], last_call: r.last_call, last_heard: r.last_heard,
+    heard_today: r.heard_today, db: r.db }, 1));
+  for (const r of o.openhf_modems || []) order.push(openhfPanel(r));      // p29
   const agwOff = [];
   if (o.agw_bpq && o.agw_bpq.enabled) { const bp = agwPanel(o.agw_bpq, 'bpq'); order.unshift(bp); if (!bp.started) { bp.started = true; feedAgw(bp); } }
   else if (o.agw_bpq) agwOff.push(agwPanel(o.agw_bpq, 'bpq'));
   if (o.agw && o.agw.enabled) { const ap = agwPanel(o.agw); order.unshift(ap); if (!ap.started) { ap.started = true; feedAgw(ap); } }
   else if (o.agw) agwOff.unshift(agwPanel(o.agw));
+  // v1.6.1-p24: VARA HF's KISS port (APRS over VARA HF)
+  if (o.kiss_hf && o.kiss_hf.enabled) { const hp = agwPanel(o.kiss_hf, 'hf'); order.unshift(hp); if (!hp.started) { hp.started = true; feedAgw(hp); } }
+  else if (o.kiss_hf) agwOff.push(agwPanel(o.kiss_hf, 'hf'));
   publicSwitch(o.public);
   if (o.mercury && o.mercury.enabled) order.push(mercuryPanel(o.mercury));
   if (o.data2g && o.data2g.enabled) order.push(data2gPanel(o.data2g));
@@ -713,7 +961,7 @@ loadOverview().then(() => {
   setInterval(() => { for (const p of panels.values()) if (p.kind === 'win') shoot(p); }, SHOT_MS);
   setInterval(() => { for (const p of panels.values()) { if (p.kind === 'mercury') feedMercury(p); if (p.kind === 'data2g') feedData2g(p); } }, FEED_MS);
   setInterval(() => { if (!document.hidden) loadOverview(); }, OVERVIEW_MS);
-  setInterval(() => { ['agw', 'agw_bpq'].forEach(k => { const p = panels.get(k); if (p && p.a && p.a.enabled !== false) feedAgw(p); }); }, AGW_MS);
+  setInterval(() => { ['agw', 'agw_bpq', 'kiss_hf'].forEach(k => { const p = panels.get(k); if (p && p.a && p.a.enabled !== false) feedAgw(p); }); }, AGW_MS);
   setInterval(() => { for (const p of panels.values()) if (p.kind === 'win' && p.last) { const s = p.el.querySelector('.st'); if (s) s.textContent = p.paused ? 'paused' : 'picture ' + ago(p.last); } }, 1000);
 });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) for (const p of panels.values()) if (p.kind === 'win') shoot(p); });

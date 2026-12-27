@@ -132,7 +132,8 @@ if [[ "$OLD_VER" != unknown ]]; then
 fi
 
 # config.php values (booleans as 1 / 0; missing = empty)
-php_cfg() { php -r '$c = @include $argv[1]; $v = is_array($c) ? ($c[$argv[2]][$argv[3]] ?? "") : ""; echo is_bool($v) ? ($v ? "1" : "0") : (is_scalar($v) ? $v : "");' -- "$WEB_ROOT/config.php" "$1" "$2" 2>/dev/null; }
+# p58: config.php with Admin > Settings changes laid over it, as the dashboard reads it
+php_cfg() { php -r '$c = @include $argv[1]; $o = dirname($argv[1]) . "/includes/settings-overrides.php"; if (is_array($c) && is_file($o)) { require_once $o; $c = bpq_overrides_apply($c, dirname($argv[1]) . "/data/settings-overrides.json"); } $v = is_array($c) ? ($c[$argv[2]][$argv[3]] ?? "") : ""; echo is_bool($v) ? ($v ? "1" : "0") : (is_scalar($v) ? $v : "");' -- "$WEB_ROOT/config.php" "$1" "$2" 2>/dev/null; }
 command -v php >/dev/null 2>&1 || die "php (CLI) not found; the dashboard needs it"
 VF=$(php_cfg logs vara_file); VF=$(basename "${VF:-}")
 CALL_LC=$(php_cfg station callsign | tr '[:upper:]' '[:lower:]')
@@ -277,9 +278,9 @@ if [[ -f /etc/sudoers.d/www-data-tools && -f "$SRC/tools/linbpq-status-helper" ]
 fi
 if [[ -f /etc/sudoers.d/www-data-tools && -f "$SRC/tools/modem-view-helper" ]] && ! kept /etc/sudoers.d/www-data-tools && \
    ! cmp -s "$SRC/tools/modem-view-helper" /usr/local/sbin/bpq-dashboard-modem-view; then
-    say "Modems helper to install: /usr/local/sbin/bpq-dashboard-modem-view  (watch-only window pictures, for Admin > Modems)"
+    say "Modems helper to install: /usr/local/sbin/bpq-dashboard-modem-view  (watch-only window pictures, for Station > Modems)"
 fi
-[[ -f /etc/systemd/system/bpq-modem-relay.socket ]] || say "To install: bpq-modem-relay.socket  (Admin > Modems' relay, started only while the page is open; 127.0.0.1 only)"
+[[ -f /etc/systemd/system/bpq-modem-relay.socket ]] || say "To install: bpq-modem-relay.socket  (Station > Modems' relay, started only while the page is open; 127.0.0.1 only)"
 
 if (( ${#REPL[@]} + ${#ADD[@]} + ${#REMOVE[@]} == 0 )) && [[ $FORCE != y ]]; then
     echo; ok "Nothing to copy: every file already matches $NEW_VER."
@@ -377,6 +378,11 @@ for d in /var/log/bpq-dashboard /var/lib/bpq-dashboard; do
     elif ! sudo -u "$WEB_USER" test -w "$d"; then chown "$WEB_USER:$WEB_GROUP" "$d" && ok "$d now writable by $WEB_USER"
     else ok "$d"; fi
 done
+# p58: the web user writes data/ (Admin > Settings, partners, APRS) and cache/
+for d in "$WEB_ROOT/data" "$WEB_ROOT/cache"; do
+    [[ -d "$d" ]] || { mkdir -p "$d" && chown "$WEB_USER:$WEB_GROUP" "$d" && chmod 750 "$d" && ok "Created $d"; continue; }
+    if ! sudo -u "$WEB_USER" test -w "$d"; then chown "$WEB_USER:$WEB_GROUP" "$d" && ok "$d now writable by $WEB_USER (Admin > Settings saves there)"; fi
+done
 if [[ ! -e /etc/logrotate.d/bpq-dashboard ]]; then
     printf '# BPQ Dashboard'"'"'s own logs (update.sh)\n/var/log/bpq-dashboard/*.log {\n    weekly\n    rotate 8\n    compress\n    delaycompress\n    missingok\n    notifempty\n    copytruncate\n}\n' > /etc/logrotate.d/bpq-dashboard \
         && ok "Weekly log rotation added (/etc/logrotate.d/bpq-dashboard)"
@@ -439,13 +445,58 @@ for unit in "$SRC"/*.service "$SRC"/*.timer "$SRC"/*.socket; do
 done
 (( ${#UNITS_CHANGED[@]} )) && systemctl daemon-reload
 # New optional units this release adds, when config.php already asks for them
+# v1.6.1-p15: Admin > Forwarding Review, made daily (read-only, runs as root)
+if [[ ! -f /etc/systemd/system/station-watch.timer && -f "$WEB_ROOT/station-watch.timer" ]]; then   # v1.6.1-p21
+    unit_want "$WEB_ROOT/station-watch.service" > /etc/systemd/system/station-watch.service
+    cp "$WEB_ROOT/station-watch.timer" /etc/systemd/system/
+    echo station-watch.service >> "$BK/units-added.txt"; echo station-watch.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now station-watch.timer >/dev/null 2>&1 && ok "station-watch.timer installed (phone alerts; off until config.php 'notify' is set, Manual §10.24)"
+fi
+if [[ ! -f /etc/systemd/system/daily-report.timer && -f "$WEB_ROOT/daily-report.timer" ]]; then   # v1.6.1-p45
+    unit_want "$WEB_ROOT/daily-report.service" > /etc/systemd/system/daily-report.service
+    cp "$WEB_ROOT/daily-report.timer" /etc/systemd/system/
+    echo daily-report.service >> "$BK/units-added.txt"; echo daily-report.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now daily-report.timer >/dev/null 2>&1 && ok "daily-report.timer installed (daily sysop report, private BBS message)"
+fi
+if [[ ! -f /etc/systemd/system/stalled-mail.timer && -f "$WEB_ROOT/stalled-mail.timer" ]]; then   # v1.6.1-p36
+    unit_want "$WEB_ROOT/stalled-mail.service" > /etc/systemd/system/stalled-mail.service
+    cp "$WEB_ROOT/stalled-mail.timer" /etc/systemd/system/
+    echo stalled-mail.service >> "$BK/units-added.txt"; echo stalled-mail.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now stalled-mail.timer >/dev/null 2>&1 && ok "stalled-mail.timer installed (Admin > Stalled Mail, daily summary)"
+fi
+if [[ ! -f /etc/systemd/system/forwarding-review.timer && -f "$WEB_ROOT/forwarding-review.timer" ]]; then
+    unit_want "$WEB_ROOT/forwarding-review.service" > /etc/systemd/system/forwarding-review.service
+    cp "$WEB_ROOT/forwarding-review.timer" /etc/systemd/system/
+    echo forwarding-review.service >> "$BK/units-added.txt"; echo forwarding-review.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now forwarding-review.timer >/dev/null 2>&1 && ok "forwarding-review.timer installed (Admin > Forwarding Review, daily)"
+    systemctl start --no-block forwarding-review.service >/dev/null 2>&1
+fi
+if [[ ! -f /etc/systemd/system/visitor-stats.timer && -f "$WEB_ROOT/visitor-stats.timer" ]]; then   # v1.6.1-p61
+    unit_want "$WEB_ROOT/visitor-stats.service" > /etc/systemd/system/visitor-stats.service
+    cp "$WEB_ROOT/visitor-stats.timer" /etc/systemd/system/
+    echo visitor-stats.service >> "$BK/units-added.txt"; echo visitor-stats.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now visitor-stats.timer >/dev/null 2>&1 && ok "visitor-stats.timer installed (web site visits on Admin > Visitors, Manual §10.43)"
+fi
+if [[ ! -f /etc/systemd/system/network-snapshot.timer && -f "$WEB_ROOT/network-snapshot.timer" ]]; then   # v1.6.1-p60
+    unit_want "$WEB_ROOT/network-snapshot.service" > /etc/systemd/system/network-snapshot.service
+    cp "$WEB_ROOT/network-snapshot.timer" /etc/systemd/system/
+    echo network-snapshot.service >> "$BK/units-added.txt"; echo network-snapshot.timer >> "$BK/units-added.txt"
+    mkdir -p "$WEB_ROOT/img"; chown "$WEB_USER" "$WEB_ROOT/img"
+    systemctl daemon-reload; systemctl enable --now network-snapshot.timer >/dev/null 2>&1 && ok "network-snapshot.timer installed (network map picture for a home page, Manual §10.42)"
+fi
+if [[ ! -f /etc/systemd/system/hf-path-test.timer && -f "$WEB_ROOT/hf-path-test.timer" ]]; then   # v1.6.1-p55 (root: reads linmail.cfg)
+    unit_want "$WEB_ROOT/hf-path-test.service" > /etc/systemd/system/hf-path-test.service
+    cp "$WEB_ROOT/hf-path-test.timer" /etc/systemd/system/
+    echo hf-path-test.service >> "$BK/units-added.txt"; echo hf-path-test.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now hf-path-test.timer >/dev/null 2>&1 && ok "hf-path-test.timer installed (HF path tests; does nothing until switched on in Admin > Settings, Manual §10.40)"
+fi
 if [[ "$(php_cfg vara_remote enabled)" == "1" && ! -f /etc/systemd/system/vara-remote.timer && -f "$WEB_ROOT/vara-remote.timer" ]]; then
     sed "s|/var/www/bpq-dashboard|$WEB_ROOT|g; s|^User=www-data$|User=$WEB_USER|; s|^Group=www-data$|Group=$WEB_GROUP|" "$WEB_ROOT/vara-remote.service" > /etc/systemd/system/vara-remote.service
     cp "$WEB_ROOT/vara-remote.timer" /etc/systemd/system/
     echo vara-remote.service >> "$BK/units-added.txt"; echo vara-remote.timer >> "$BK/units-added.txt"
     systemctl daemon-reload; systemctl enable --now vara-remote.timer >/dev/null 2>&1 && ok "vara-remote.timer installed (config.php vara_remote is on)"
 fi
-# v1.5.97/98: Admin > Modems' watch-only relay (Mercury and Data2G monitors).
+# v1.5.97/98: Station > Modems' watch-only relay (Mercury and Data2G monitors).
 # Since 1.5.98 systemd listens on 127.0.0.1:8769 (bpq-modem-relay.socket) and
 # starts the relay on the first request; it exits after 10 idle minutes. A
 # 1.5.97 station had the service enabled on its own: switched over here.
@@ -465,7 +516,7 @@ if [[ -f "$WEB_ROOT/bpq-modem-relay.socket" && ! -f /etc/systemd/system/bpq-mode
     echo bpq-modem-relay.socket >> "$BK/units-added.txt"
     systemctl daemon-reload
     systemctl enable --now bpq-modem-relay.socket >/dev/null 2>&1 \
-        && ok "bpq-modem-relay.socket listening (Admin → Modems; the relay starts only when the page is open)" \
+        && ok "bpq-modem-relay.socket listening (Station → Modems; the relay starts only when the page is open)" \
         || warn "bpq-modem-relay.socket didn't start — check: sudo journalctl -u bpq-modem-relay.socket -n 20"
 fi
 # Restart a running helper only if its program, a module it uses, or its unit changed
@@ -531,7 +582,7 @@ if grep -qs 'bpq-dashboard-linbpq-status' /etc/sudoers.d/* && [[ -f "$SRC/tools/
     fi
 fi
 
-# v1.5.97: Admin > Modems' window-picture helper, where its sudo rule is in place
+# v1.5.97: Station > Modems' window-picture helper, where its sudo rule is in place
 if grep -qs 'bpq-dashboard-modem-view' /etc/sudoers.d/* && [[ -f "$SRC/tools/modem-view-helper" ]]; then
     H=/usr/local/sbin/bpq-dashboard-modem-view
     if ! cmp -s "$SRC/tools/modem-view-helper" "$H"; then
@@ -540,8 +591,8 @@ if grep -qs 'bpq-dashboard-modem-view' /etc/sudoers.d/* && [[ -f "$SRC/tools/mod
     fi
     # it reads windows with xwininfo / xwd: only where an X desktop runs (VARA under Wine)
     if pgrep -x 'Xtigervnc|Xvnc|Xorg' >/dev/null 2>&1 && ! { command -v xwininfo && command -v xwd; } >/dev/null 2>&1; then
-        apt-get install -y -q x11-utils x11-apps >/dev/null 2>&1 && ok "x11-utils and x11-apps installed (Admin → Modems)" \
-            || warn "Couldn't install x11-utils x11-apps: Admin → Modems can't show modem windows until they are"
+        apt-get install -y -q x11-utils x11-apps >/dev/null 2>&1 && ok "x11-utils and x11-apps installed (Station → Modems)" \
+            || warn "Couldn't install x11-utils x11-apps: Station → Modems can't show modem windows until they are"
     fi
 fi
 
@@ -631,6 +682,10 @@ if [[ -f "$SRC/tools/system-check.sh" ]]; then
     [[ "$SC_REBOOT" == yes ]] && warn "This computer needs a restart to finish earlier updates (sudo reboot when convenient)"
 fi
 
+# v1.6.1-p28: the log parsers' schedule (a station without /etc/cron.d/bpq-dashboard never updates its database pages; KE4QCM)
+hdr "Log parsers"
+[[ -f "$WEB_ROOT/tools/ensure-log-parsers.sh" ]] && bash "$WEB_ROOT/tools/ensure-log-parsers.sh" --web-root "$WEB_ROOT" --web-user "$WEB_USER"
+
 # v1.5.95: Admin → Node Debug reads LinBPQ's NodeDebuglog_YYMMDD.log from its logs folder
 hdr "Node debug log"
 NDL_DIR=$(php_cfg paths logs); NDL_DIR="${NDL_DIR:-$WEB_ROOT/logs}"; NDL_DIR="${NDL_DIR%/}"
@@ -638,6 +693,12 @@ NDL_NEW=$(ls -1t "$NDL_DIR"/NodeDebuglog_[0-9][0-9][0-9][0-9][0-9][0-9].log 2>/d
 if [[ -z "$NDL_NEW" ]]; then
     say "No NodeDebuglog_YYMMDD.log in $NDL_DIR: this LinBPQ doesn't write one (or not there)."
     say "Admin → Node Debug will say so; nothing else depends on it."
+    # v1.6.1-p28: LinBPQ writes this file only from 6.0.25.40 (Sept 2026); older
+    # versions send the same messages to the system log (ident LINBPQ) (N3MEL)
+    if command -v journalctl >/dev/null 2>&1 && journalctl -q -t LINBPQ -n 1 --no-pager 2>/dev/null | grep -q .; then
+        say "LinBPQ is writing to the system log (journalctl -t LINBPQ). LinBPQ before 6.0.25.40 puts its debug messages there"
+        say "instead of NodeDebuglog_YYMMDD.log; from 6.0.25.40 on it writes the file that Admin → Node Debug reads."
+    fi
 elif ! sudo -u "$WEB_USER" test -r "$NDL_NEW" 2>/dev/null; then
     warn "Node debug log found ($(basename "$NDL_NEW")) but $WEB_USER can't read it: Node Debug will be empty. Install Check shows the folder fix."
 else
@@ -663,10 +724,23 @@ cat <<EOF
   Next: open each page once with ${BOLD}Ctrl+Shift+R${NC} (the menu is cached), then
   ${BOLD}Install Check${NC} (/install-check.php) and ${BOLD}Admin → System Audit${NC}.
   What's new: CHANGELOG.md, section $NEW_VER.
+  Options: ${BOLD}Admin → Settings${NC} (/admin/settings.php) changes them without editing config.php.
 
   Backup and log: $BK
   Undo:           sudo bash $SRC/update.sh --rollback $BK
 EOF
+# p58: optional features and whether this station uses them (all on Admin > Settings)
+_st() { [[ "$1" == "1" ]] && echo "${GRN}on${NC}" || echo "${DIM}off${NC}"; }
+_hpt=$(php_cfg hf_path_test enabled); _hpl=$(php_cfg hf_path_test live); _dr=$(php_cfg daily_report enabled); _vs=$(php_cfg visitor_stats enabled)
+cat <<FEATEOF
+
+  ${BOLD}Optional features${NC} ${DIM}(Admin → Settings switches each one on or off):${NC}
+    Phone alerts (ntfy) ........ $(_st "$(php_cfg notify enabled)")
+    Daily sysop report ......... $(_st "${_dr:-1}")
+    Live status for a web site . $(_st "$(php_cfg public_status enabled)")
+    Visitor counting ........... $(_st "${_vs:-1}") ${DIM}(Admin → Visitors)${NC}
+    HF path test ............... $( [[ "$_hpt" == "1" ]] && { [[ "$_hpl" == "1" ]] && echo "${GRN}live${NC} (transmits)" || echo "${YLW}watch only${NC}"; } || echo "${DIM}off${NC} (tests the HF path to partners whose scripts try NET/ROM first; Manual §10.40)" )
+FEATEOF
 # v1.5.76: BBS Mail, when the question was skipped (unattended run or problems)
 if [[ "$MAIL_NOTE" == "later" ]]; then
     cat <<EOF

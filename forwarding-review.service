@@ -1,0 +1,13 @@
+[Unit]
+Description=BPQ Dashboard — Forwarding Review (per-partner BBS forwarding, read-only)
+After=network.target
+
+[Service]
+Type=oneshot
+# root: linmail.cfg and the BBS logs may be readable only by root. Read-only:
+# it changes nothing in LinBPQ; it writes data/forwarding-review.json.
+ExecStart=/usr/bin/python3 /var/www/bpq-dashboard/scripts/forwarding-review.py
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

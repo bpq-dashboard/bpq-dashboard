@@ -1,0 +1,46 @@
+# TPRFN hubs for the HUBS command. Edit freely; no restart needed.
+# title: one line shown at the top
+title|TPRFN hubs (proposed plan, Dec 2026)
+# hub|region|callsign|place|G for gateway
+hub|West|KD6MTU-1|Crescent Valley NV|G
+hub|West|W7BMH-1|Eugene OR|
+hub|West|W7EES|Hillsboro OR|
+hub|Texas|N5MDT-4|Montgomery TX|G
+hub|Texas|AA5AF-1|Seguin TX|
+hub|Gulf/Florida|KK4DIV-1|Lynn Haven FL|G
+hub|Gulf/Florida|KD4WLE-3|Titusville FL|
+hub|Gulf/Florida|N4SFL-1|Boca Raton FL|
+hub|Georgia|K1AJD-7|Hephzibah GA|G
+hub|Va/Md|KN4LQN-2|Chesterfield VA|G
+hub|Va/Md|N4SD-11|Virginia Beach VA|
+hub|Va/Md|N3HYM-5|Brunswick MD|
+hub|Pa/De/NE|N3MEL-2|Downingtown PA|G
+hub|Pa/De/NE|KA3VSP-1|New Castle DE|
+hub|Pa/De/NE|VA2OPS-11|Montreal QC|
+hub|Pa/De/NE|VA2RIZ-1|Joliette QC|
+hub|Pa/De/NE|W1DTX-4|Hancock ME|
+hub|Midwest|WW6Q-1|Pleasant Lake IN|G
+hub|Midwest|WC9P|Belvidere IL|
+hub|Midwest|K5DAT-1|Wisconsin|
+hub|Midwest|KA0PND-1|Cascade IA|
+# link|call|call|miles|bands|backbone or branch
+link|KD6MTU|N5MDT|1360|20m or 30m day, 40m night|backbone
+link|N5MDT|KK4DIV|599|40m day, 80m night, 30m backup|backbone
+link|KK4DIV|K1AJD|297|40m day, 80m night|backbone
+link|K1AJD|KN4LQN|382|40m day, 80m night|backbone
+link|KN4LQN|N3MEL|206|80m/40m NVIS|backbone
+link|N3MEL|WW6Q|499|40m day, 80m night|backbone
+link|KD6MTU|W7BMH|417|40m day, 80m night|branch
+link|W7BMH|W7EES|102|80m/40m NVIS|branch
+link|N5MDT|AA5AF|147|80m/40m NVIS|branch
+link|KK4DIV|KD4WLE|312|40m day, 80m night|branch
+link|KD4WLE|N4SFL|160|80m/40m NVIS|branch
+link|KN4LQN|N4SD|91|80m/40m NVIS|branch
+link|KN4LQN|N3HYM|134|80m/40m NVIS|branch
+link|N3MEL|KA3VSP|25|VHF/UHF, else 80m|branch
+link|N3MEL|VA2OPS|394|40m day, 80m night|branch
+link|VA2OPS|VA2RIZ|36|VHF/UHF, else 80m|branch
+link|VA2OPS|W1DTX|264|40m day, 80m night|branch
+link|WW6Q|WC9P|202|80m/40m NVIS|branch
+link|WC9P|K5DAT|160|80m/40m NVIS|branch
+link|WC9P|KA0PND|111|80m/40m NVIS|branch

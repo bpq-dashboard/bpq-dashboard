@@ -524,7 +524,7 @@
 <body data-nav-page="maint">
 <!-- Shared navigation (loaded from /_nav.html via /bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="/bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
 
 <!--
   Maintenance reference — v1.5.19 (rebuilt 2026-10-03, checked against the code 2026-10-25)
@@ -537,7 +537,7 @@
   <h1>📡 BPQ Dashboard <span>//</span> Maintenance</h1>
   <div class="meta">
     <span id="stationLine">Admin reference for sysops</span><br>
-    v1.5.95 · updated November 2026
+    v1.6.1 · updated December 2026 (patch p58)
   </div>
 </header>
 
@@ -552,6 +552,13 @@
   <a href="/admin/log-viewer.html"><span class="tl-icon">📋</span><span><strong style="color:var(--cyan)">Log Viewer</strong><small>daemon and BBS logs</small></span></a>
   <a href="/admin/audio-map.html"><span class="tl-icon">🎛️</span><span><strong style="color:var(--purple)">Audio Map</strong><small>ports · modems · sound cards · radios</small></span></a>
   <a href="/admin/linbpq-status.html"><span class="tl-icon">🩺</span><span><strong style="color:var(--red)">LinBPQ Status</strong><small>crashes · restarts · live console</small></span></a>
+  <a href="/admin/settings.php"><span class="tl-icon">⚙️</span><span><strong style="color:var(--green)">Settings</strong><small>config.php options from the browser (p57)</small></span></a>
+  <a href="/admin/forwarding-review.html"><span class="tl-icon">📬</span><span><strong style="color:var(--amber)">Forwarding Review</strong><small>what each BBS partner brings · suggestions</small></span></a>
+  <a href="/admin/link-health.php"><span class="tl-icon">🔗</span><span><strong style="color:var(--blue)">Partner Link Health</strong><small>links day by day · HF path tests</small></span></a>
+  <a href="/admin/forwarding-check.php"><span class="tl-icon">🧭</span><span><strong style="color:var(--purple)">Forwarding Check</strong><small>routing mistakes · segments · TIMES gaps</small></span></a>
+  <a href="/admin/stalled-mail.php"><span class="tl-icon">📭</span><span><strong style="color:var(--red)">Stalled Mail</strong><small>undelivered personal and NTS mail</small></span></a>
+  <a href="/admin/bulletin-rejects.php"><span class="tl-icon">♻️</span><span><strong style="color:var(--amber)">Bulletin Rejects</strong><small>duplicates partners turn down</small></span></a>
+  <a href="/admin/hf-airtime.php"><span class="tl-icon">⏱️</span><span><strong style="color:var(--cyan)">HF Airtime</strong><small>hours on air · idle time · who used it</small></span></a>
   <a href="/admin/node-debug.html"><span class="tl-icon">🔬</span><span><strong style="color:var(--cyan)">Node Debug</strong><small>LinBPQ's debug log, explained · live</small></span></a>
   <a href="/admin/modems.html"><span class="tl-icon">📻</span><span><strong style="color:var(--green)">Modems</strong><small>VARA HF · Mercury · Data2G, watch-only</small></span></a>
   <a href="/install-check.php"><span class="tl-icon">✅</span><span><strong style="color:var(--amber)">Install Check</strong><small>full self-test</small></span></a>
@@ -572,7 +579,7 @@
     <button type="button" class="editor-btn reload" id="installReset">Reset to defaults</button></p>
 </details>
 
-<nav class="toc" aria-label="Sections"><a href="#health">Health check</a><a href="#protection">Admin login</a><a href="#optional-pages">Optional pages</a><a href="#firewall-setup">Firewall setup</a><a href="#homefolder">LinBPQ in a home folder</a><a href="#sudo">Firewall &amp; Audit sudo rules</a><a href="#database">Database &amp; credentials</a><a href="#parsers">Log parsers</a><a href="#watch">Watched stations</a><a href="#messages">Email Client</a><a href="#retention">Bulletin retention</a><a href="#nwsauto">NWS auto-post</a><a href="#nts">NTS forwarding report</a><a href="#fwdqueue">RF forwarding queue</a><a href="#rig">Rig Status &amp; RF Power Monitor</a><a href="#vara">VARA HF Terminal</a><a href="#validator">VARA callsign validator</a><a href="#mercury">Mercury HF modem</a><a href="#data2g">Data2G HF modem</a><a href="#syscheck">System check</a><a href="#modems">Modems page</a><a href="#bbsmail">BBS mail in a mail app</a><a href="#winlink">Winlink mail</a><a href="#wp">Winlink White Pages clean-up</a><a href="#watchdog">Connect Watchdog</a><a href="#fwdtimes">Forwarding schedule gaps</a><a href="#prop">Propagation scheduler &amp; storm monitor</a><a href="#partners-editor">Partners editor</a><a href="#geomag">Geomagnetic data proxy</a><a href="#chat">Chat</a><a href="#aprs">APRS map &amp; beacon</a><a href="#lookups">Callsign lookups</a><a href="#yapp">YAPP file transfer</a><a href="#linbpq">LinBPQ &amp; sysop commands</a><a href="#web">Web server &amp; PHP</a><a href="#perms">Permissions</a><a href="#backup">Backups</a><a href="#update">Install check, updates &amp; backups</a><a href="#disk">Logs, disk &amp; archives</a><a href="#nav">Shared navigation bar</a><a href="#harmless">Messages you can ignore</a><a href="#paths">Key paths</a></nav>
+<nav class="toc" aria-label="Sections"><a href="#health">Health check</a><a href="#protection">Admin login</a><a href="#optional-pages">Optional pages</a><a href="#firewall-setup">Firewall setup</a><a href="#homefolder">LinBPQ in a home folder</a><a href="#sudo">Firewall &amp; Audit sudo rules</a><a href="#database">Database &amp; credentials</a><a href="#parsers">Log parsers</a><a href="#watch">Watched stations</a><a href="#messages">Email Client</a><a href="#retention">Bulletin retention</a><a href="#nwsauto">NWS auto-post</a><a href="#nts">NTS forwarding report</a><a href="#fwdqueue">RF forwarding queue</a><a href="#rig">Rig Status &amp; RF Power Monitor</a><a href="#vara">VARA HF Terminal</a><a href="#validator">VARA callsign validator</a><a href="#mercury">Mercury HF modem</a><a href="#data2g">Data2G HF modem</a><a href="#syscheck">System check</a><a href="#modems">Modems page</a><a href="#bbsmail">BBS mail in a mail app</a><a href="#winlink">Winlink mail</a><a href="#wp">Winlink White Pages clean-up</a><a href="#watchdog">Connect Watchdog</a><a href="#fwdtimes">Forwarding schedule gaps</a><a href="#prop">Propagation scheduler &amp; storm monitor</a><a href="#partners-editor">Partners editor</a><a href="#geomag">Geomagnetic data proxy</a><a href="#chat">Chat</a><a href="#aprs">APRS map &amp; beacon</a><a href="#hf-aprs">HF APRS</a><a href="#visitors">Visitors &amp; map picture</a><a href="#lookups">Callsign lookups</a><a href="#yapp">YAPP file transfer</a><a href="#linbpq">LinBPQ &amp; sysop commands</a><a href="#tools">Station tools</a><a href="#web">Web server &amp; PHP</a><a href="#perms">Permissions</a><a href="#phonealerts">Phone alerts</a><a href="#backup">Backups</a><a href="#update">Install check, updates &amp; backups</a><a href="#disk">Logs, disk &amp; archives</a><a href="#nav">Shared navigation bar</a><a href="#harmless">Messages you can ignore</a><a href="#paths">Key paths</a></nav>
 
 <div class="section" id="health">
   <h2 class="section-title green">Health check — is everything running?</h2>
@@ -719,6 +726,25 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
   </div>
 </div>
 
+<div class="section" id="settings-page">
+  <h2 class="section-title green">Admin → Settings — change options without editing config.php</h2>
+  <p class="intro">Patch 1.6.1-p57. <a href="/admin/settings.php">Admin → Settings</a> changes about 100 of config.php's options (station, pages, live status, phone alerts, daily report, NWS posting, HF path test, test connects, Stalled Mail, APRS, modems, BBS mail) with checks on every value. Changes go to <span class="kw">data/settings-overrides.json</span>, which every part of the dashboard lays over config.php; config.php itself is never written and keeps its passwords. Passwords, tokens, the ntfy topic, hosts, ports, paths and the login settings are not on the page. Settings with their own editor (the Watchdog, the sound modem, VARA HF KISS, watched stations) are listed there under <i>Set on another page</i>. Installation Manual §10.41.</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> cat <var data-v="root">/var/www/bpq-dashboard</var>/data/settings-overrides.json; <span class="sudo">sudo</span> tail <span class="flag">-20</span> /var/log/bpq-dashboard/settings.log</code>
+      <div class="cmd-label">What has been changed on the page (no secrets in it), and who changed what, with old and new values (also in the Log Viewer: <i>Settings changes</i>).</div>
+    </div><div class="cmd-tag blue">see changes</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> cp <var data-v="root">/var/www/bpq-dashboard</var>/data/settings-overrides.json.prev <var data-v="root">/var/www/bpq-dashboard</var>/data/settings-overrides.json</code>
+      <div class="cmd-label">Undo the last save (the file before it is kept as <span class="kw">.prev</span>). To go back to config.php alone: <span class="kw">sudo rm <var data-v="root">/var/www/bpq-dashboard</var>/data/settings-overrides.json</span>.</div>
+    </div><div class="cmd-tag amber">undo</div></div>
+    <div class="cmd note"><div class="cmd-inner">
+      <div class="note-head">"The web server can't write to …/data"</div>
+      <div class="cmd-label">The page can't save. <span class="kw">sudo chown www-data <var data-v="root">/var/www/bpq-dashboard</var>/data</span> (your web user). A setting changed on the page wins over config.php: if editing config.php seems to do nothing, check the page for a <i>changed here</i> badge and press <i>Use config.php</i>.</div>
+    </div><div class="cmd-tag amber">know this</div></div>
+  </div>
+</div>
+
 <div class="section" id="firewall-setup">
   <h2 class="section-title purple">Firewall setup (optional, v1.5.19)</h2>
   <p class="intro">Why a firewall helps on a packet station: BPQ's telnet and FBB ports send passwords in clear text; the dashboard can send mail, post bulletins and transmit as the station; and a forwarded port, guest Wi-Fi or a router's UPnP can expose them without you noticing. <span class="kw">tools/setup-firewall.sh</span> sets up <span class="kw">ufw</span> for you. It asks before deciding anything: your home network (detected), SSH from home only or anywhere, the dashboard from home only or anywhere, BPQ telnet/FBB from home only or anywhere (forwarding partners). BPQ's web management port stays home-only; VARA HF's syslog (UDP 514) and BPQ AXIP/AXUDP ports are found by themselves. It always keeps the SSH session you run it from open, shows every rule and asks again before switching the firewall on. Run it as often as you like: on an active ufw it only adds what's missing.</p>
@@ -797,6 +823,10 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
   <p class="intro">Database settings live in <span class="kw"><var data-v="root">/var/www/bpq-dashboard</var>/db-config.php</span> (or the <span class="kw">db</span> section of config.php). No program file contains the password. PHP pages read it through <span class="kw">tprfn-db.php</span>, the Python parsers through <span class="kw">scripts/bpq_db_config.py</span>.</p>
   <div class="cmd-group">
     <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> bash <var data-v="root">/var/www/bpq-dashboard</var>/tools/db-setup.sh</code>
+      <div class="cmd-label">Sets up the database if the installer skipped it, or repairs it: a missing database user (<i>ALTER USER</i> error 1396), missing tables, a password that no longer matches config.php. Keeps all data; keeps a copy of config.php before saving a new password; asks for the database root password only if it needs one (used for that run only). Patch 1.6.1-p75.</div>
+    </div><div class="cmd-tag green">repair</div></div>
+    <div class="cmd"><div class="cmd-inner">
       <code><span class="sudo">sudo</span> <span class="flag">-u</span> www-data php <span class="flag">-r</span> 'require "<var data-v="root">/var/www/bpq-dashboard</var>/tprfn-db.php"; tprfn_db()-&gt;query("SELECT 1"); echo "DB OK: ", TPRFN_DB_USER, "@", TPRFN_DB_HOST, "/", TPRFN_DB_NAME, " from ", tprfn_db_settings()["source"], "\n";'</code>
       <div class="cmd-label">Connects exactly the way the web pages do, as www-data. Prints who it connected as and which file the settings came from. An <span class="kw">Access denied</span> error means the password in db-config.php doesn't match the database.</div>
     </div><div class="cmd-tag green">test php</div></div>
@@ -859,6 +889,10 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
   <h2 class="section-title green">Log parsers — RF Connections, Traffic, System Logs</h2>
   <p class="intro">Three scripts read the BPQ logs into the database every 5 minutes, so those pages load fast. If a page shows <span class="kw">(DB)</span> but the data is old, start here.</p>
   <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> bash <var data-v="root">/var/www/bpq-dashboard</var>/tools/ensure-log-parsers.sh</code>
+      <div class="cmd-label">p28: start here when RF Connections, Traffic or System Logs stop updating. It adds <span class="kw">/etc/cron.d/bpq-dashboard</span> (the three parsers every 5 minutes) when it is missing, and says so when it is there. It never changes an existing file. update.sh and patches run it too.</div>
+    </div><div class="cmd-tag green">schedule</div></div>
     <div class="cmd"><div class="cmd-inner">
       <code><span class="sudo">sudo</span> <span class="flag">-u</span> www-data php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/poll-mheard.php <span class="flag">--verbose</span></code>
       <div class="cmd-label">v1.5.25: System Logs' live MHeard. Logs in to the node with <span class="kw">bbs.user</span> / <span class="kw">bbs.pass</span>, runs <span class="kw">MHU</span> per port and prints the stations as JSON; <span class="kw">"ok":false</span> says what failed (login, no ports because bpq32.cfg isn't readable at <span class="kw">paths.linbpq</span>, or switched off with <span class="kw">system_logs.live_mheard</span>). The System Logs parser runs it every 5 minutes.</div>
@@ -1014,7 +1048,7 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
 
 <div class="section" id="nwsauto">
   <h2 class="section-title amber">NWS automatic bulletins (optional)</h2>
-  <p class="intro">Every 5 minutes <span class="kw">nws-auto-post.timer</span> posts the first issue of each new NWS Warning or Watch for one state as a bulletin (<span class="kw">SB</span>, e.g. <span class="kw">WX@GA</span>). No updates or cancellations, nothing already ended, never the same alert twice; a watch issued by several NWS offices becomes one bulletin. Settings: config.php <span class="kw">'nws' =&gt; ['auto_post' =&gt; [...]]</span> (<span class="kw">enabled</span>, <span class="kw">area</span>, <span class="kw">destination</span>, <span class="kw">events</span>, <span class="kw">exclude</span>). Installation Manual §10.4.</p>
+  <p class="intro">Every 5 minutes <span class="kw">nws-auto-post.timer</span> posts new NWS Warnings and Watches as bulletins (<span class="kw">SB</span>): for one state (<span class="kw">WX@GA</span>) or, since p45, by call area (<span class="kw">call_areas</span> → <span class="kw">WX@RN4BBS</span>), with extra copies of chosen events. The kinds in <span class="kw">immediate</span> go at once; the rest wait for a digest per region at <span class="kw">digest_times</span>, grouped by state (p48), with a short changes bulletin between digests at most every <span class="kw">changes_every_minutes</span> (p46). Bulletins of the kinds in <span class="kw">withdraw_when_over</span> (default Tornado) are killed on this BBS once NWS says the alert is over, so a queued copy is never forwarded late (p49). Never the same alert twice; a watch issued by several NWS offices becomes one bulletin. Settings: <a href="/admin/settings.php">Admin → Settings → NWS weather posting</a>, or config.php <span class="kw">'nws' =&gt; ['auto_post' =&gt; [...]]</span> (routes and extra copies only there). The Weather page reads the alerts through the server (<span class="kw">nws-alerts-proxy.php</span>, p50). Installation Manual §10.4.</p>
   <div class="cmd-group">
     <div class="cmd"><div class="cmd-inner">
       <code><span class="sudo">sudo</span> journalctl <span class="flag">-u</span> nws-auto-post.service <span class="flag">--since</span> today <span class="flag">--no-pager</span> | grep nws-auto-post:</code>
@@ -1258,7 +1292,12 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
   <h2 class="section-title cyan">Modems page — see the modems without VNC</h2>
   <p class="intro">v1.5.97–99. <a href="/admin/modems.html">Station → Modems</a> (in the menu under Admin until v1.6.0) shows each modem's own display, <b>watch-only</b>: <b>VARA HF, flrig</b> and other modem windows on the station's desktop (e.g. TigerVNC <span class="kw">:3</span>) as a picture every 1.5 s; <b>Mercury</b>'s spectrum and waterfall (its monitor must be on: <a href="#mercury">Mercury</a>); <b>Data2G</b>'s waterfall, constellation, link and bursts (its monitor must be on and its password typed once in the panel: <a href="#data2g">Data2G</a>); and a status panel per LinBPQ <b>KISS port</b> for sound modems without a window (QtSoundModem <span class="kw">nogui</span>, Dire Wolf). Pictures come from the root helper <span class="kw">/usr/local/sbin/bpq-dashboard-modem-view</span> (sudo: <span class="kw">list</span> and <span class="kw">snap</span> only; reads pixels with xwininfo / xwd, never clicks). Mercury and Data2G come through <span class="kw">bpq-modem-relay</span> on 127.0.0.1:8769, which sends them no commands; systemd starts it on request (<span class="kw">bpq-modem-relay.socket</span>) and it stops after 10 idle minutes.</p>
   <p class="intro">v1.6.1: <b>Sound modem on AGW</b>. UZ7HO SoundModem, QtSoundModem or Dire Wolf, on this computer or another on your network, through its AGW port (usually 8000): stations it hears go on the APRS map (green ring), and the Modems page gets a live panel and packet monitor. Set it up with <b>⚙ Settings</b> in that panel (address, port, Test connection, which modem ports); saved in <span class="kw">data/agw-settings.json</span>, picked up by <span class="kw">bpq-aprs</span> within seconds. <b>Transmitting</b> is optional and off by default (messages, acks, auto-reply, beacon; only to stations heard on RF; 8 frames a minute; needs the control-operator tick). Keep the AGW port closed to the internet. Check it: <span class="kw">sudo journalctl -u bpq-aprs -n 30 --no-pager | grep -i agw</span> and <span class="kw">python3 -m json.tool cache/agw/status.json</span> in the web folder. Details: Installation Manual §10.20, User Guide §8 and Modems.</p>
+  <p class="intro">Since v1.6.1-p24 the page also has: a <b>VARA HF APRS</b> panel for APRS over VARA HF's KISS port (off until switched on there; <b>📡 Beacon on HF now</b> for admins, p25), a status panel for each <b>ARDOP</b> port (<span class="kw">DRIVER=ARDOP</span>, p27), and a panel for <b>open-hf-2800</b> (NT7S's beta HF modem, p29), read from its local API: LinBPQ link, busy/clear, frequency, speed level, S/N, stations decoded. All three are watch-only apart from the HF beacon button. open-hf's settings are read from its systemd unit; the first command below checks it.</p>
   <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code>systemctl is-active open-hf-2800; timeout 2 bash <span class="flag">-c</span> '&lt;/dev/tcp/127.0.0.1/7350' &amp;&amp; echo API listening</code>
+      <div class="cmd-label">p29: is open-hf-2800 running and its local API (default port 7350) listening? The Modems panel reads the API port from <span class="kw">/etc/systemd/system/open-hf-2800.service</span> (<span class="kw">--api-port</span>), so check there if you changed it. System Audit warns when the service runs but is not enabled (it would not start after a reboot).</div>
+    </div><div class="cmd-tag cyan">open-hf</div></div>
     <div class="cmd"><div class="cmd-inner">
       <code><span class="sudo">sudo</span> <span class="flag">-u</span> www-data <span class="sudo">sudo</span> <span class="flag">-n</span> /usr/local/sbin/bpq-dashboard-modem-view list</code>
       <div class="cmd-label">The desktops and modem windows the page will show, as the web server sees them. <span class="kw">"windows": []</span> on your desktop: the modem has no window (QtSoundModem <span class="kw">nogui</span> gets a status panel instead) or its title starts differently; <span class="kw">a password is required</span>: the sudo rules are missing (run update.sh); <span class="kw">xwininfo is not installed</span>: next row.</div>
@@ -1384,6 +1423,75 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
       <code><span class="sudo">sudo</span> crontab <span class="flag">-l</span> | grep connect-watchdog; <span class="sudo">sudo</span> tail <span class="flag">-20</span> /var/log/bpq-dashboard/connect-watchdog.log</code>
       <div class="cmd-label">Scheduled? It runs from root's crontab every 5 minutes: <span class="kw">*/5 * * * * /usr/bin/python3 <var data-v="root">/var/www/bpq-dashboard</var>/scripts/connect-watchdog.py</span> (root: it edits linmail.cfg and restarts LinBPQ). The log shows each run's decision. Also in Admin → Log Viewer.</div>
     </div><div class="cmd-tag amber">schedule + log</div></div>
+  </div>
+</div>
+
+<div class="section" id="hf-path-test">
+  <h2 class="section-title green">HF path test — prove the radio path to each partner (optional, transmits)</h2>
+  <p class="intro">Patches 1.6.1-p55, p56. Partners whose connect scripts try NET/ROM or AXIP first may not use HF for days. Every 15 minutes <span class="kw">hf-path-test.timer</span> (root, to read linmail.cfg's BBSForwarding section) finds a partner with no successful HF session for 24–36 hours and, in its TIMES window, runs just the HF part of its own script at the node: <span class="kw">ATTACH n</span>, <span class="kw">RADIO f PKT-U</span>, <span class="kw">C CALL</span>, one line at a time. <i>Connected to</i> passes (it waits for the partner's prompt, says <span class="kw">B</span> and hangs up; no mail moves); <i>Channel is busy</i> is retried after 5 minutes; a failure is retried 3 hours later on another band. Only frequencies inside the automatic-control segments; at most one test an hour and 8 a day; a phone alert after 2 failures in a row. Results: <a href="/admin/link-health.php">Partner Link Health → HF path tests</a>. Off until <span class="kw">hf_path_test.enabled</span>, watch only until <span class="kw">live</span> (<a href="/admin/settings.php">Admin → Settings → HF path test</a>). Installation Manual §10.40.</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> python3 <var data-v="root">/var/www/bpq-dashboard</var>/scripts/hf-path-test.py <span class="flag">--list</span></code>
+      <div class="cmd-label">Each partner's HF slots (out-of-segment ones marked), last HF proof, status and when the next test is due; live or watch only, and test calls today. Transmits nothing.</div>
+    </div><div class="cmd-tag blue">plan</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> python3 <var data-v="root">/var/www/bpq-dashboard</var>/scripts/hf-path-test.py <span class="flag">--now</span> N0CALL</code>
+      <div class="cmd-label"><b>Transmits.</b> One test now, in the partner's current window, showing the node dialogue (the password is masked). Use the linmail.cfg partner name. <span class="kw">--due --dry-run</span> says what is due without sending.</div>
+    </div><div class="cmd-tag red">test now</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code>tail <span class="flag">-f</span> /var/log/bpq-dashboard/hf-path-test.log; systemctl list-timers hf-path-test.timer</code>
+      <div class="cmd-label">Tests as they happen (Log Viewer: <i>HF Path Test</i>) and when the timer runs next. Results are kept in <span class="kw">data/hf-path-test.json</span>.</div>
+    </div><div class="cmd-tag blue">log</div></div>
+    <div class="cmd note"><div class="cmd-inner">
+      <div class="note-head">A partner shows "off" or "no slot in segment"</div>
+      <div class="cmd-label"><i>off</i>: Enable Forwarding is not ticked for it in BPQ's Forwarding settings (<span class="kw">Enabled = 0</span>). <i>no slot in segment</i>: every HF line in its script is outside the automatic-control segments (e.g. 7.115), so it is never called automatically. A slot with no <span class="kw">RADIO</span> line (e.g. <span class="kw">c 3 CALL</span>) can't be tested either.</div>
+    </div><div class="cmd-tag amber">know this</div></div>
+  </div>
+</div>
+
+<div class="section" id="visitors">
+  <h2 class="section-title green">Visitors and the network map picture — for your web sites</h2>
+  <p class="intro">Patches 1.6.1-p60 to p62, p65. <b>Visitors</b> (<a href="/admin/visitors.php">Admin → Visitors</a>): every 10 minutes <span class="kw">visitor-stats.timer</span> (root, nginx's logs are root's) counts the real pages browsers opened on the dashboard, the network map and (with the one-line counter, <span class="kw">sv.php</span>) a home page hosted elsewhere. No IP addresses or browser strings are stored; places come from the DB-IP City Lite database on this computer, refreshed monthly. Kept 90 days in <span class="kw">/var/lib/bpq-dashboard/visitors/</span>, summary in <span class="kw">data/visitors.json</span>. <b>Network map picture</b>: every 30 minutes <span class="kw">network-snapshot.timer</span> draws <span class="kw">img/network-snapshot.webp</span> for a home page (needs PHP with GD and WebP). Settings: <a href="/admin/settings.php">Admin → Settings → Visitors / Network map picture</a>. Installation Manual §10.42, §10.43.</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> python3 <var data-v="root">/var/www/bpq-dashboard</var>/scripts/visitor-stats.py <span class="flag">--status</span></code>
+      <div class="cmd-label">Which nginx logs it reads, how far it has got, the location database's date, and today's counts.</div>
+    </div><div class="cmd-tag blue">status</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> python3 <var data-v="root">/var/www/bpq-dashboard</var>/scripts/visitor-stats.py <span class="flag">--rebuild</span></code>
+      <div class="cmd-label">Counts again everything still in nginx's logs (after a change in what counts as a page). <span class="kw">--geo-update</span> downloads the location database now.</div>
+    </div><div class="cmd-tag amber">recount</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code>php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/network-snapshot.php; systemctl list-timers network-snapshot.timer</code>
+      <div class="cmd-label">Draws the map picture now and shows when the timer runs next. It says which PHP it used; it looks for one with GD by itself.</div>
+    </div><div class="cmd-tag blue">picture</div></div>
+    <div class="cmd note"><div class="cmd-inner">
+      <div class="note-head">Visitors shows nothing, or only "dashboard"</div>
+      <div class="cmd-label">Nothing after 10 minutes: <span class="kw">sudo systemctl status visitor-stats.timer</span>. Only <i>dashboard</i> and <i>map</i>: nginx's log has no host name; that is how sites are told apart without it (Manual §10.43). Your own visits are left out unless <i>Count visits from your own LAN</i> is on.</div>
+    </div><div class="cmd-tag amber">know this</div></div>
+  </div>
+</div>
+
+<div class="section" id="hf-aprs">
+  <h2 class="section-title green">HF APRS — reach, mail-waiting notices, beacon alerts and the gate to HF</h2>
+  <p class="intro">Patches 1.6.1-p63, p67 to p72. All of it runs inside the APRS service (<span class="kw">bpq-aprs</span>). <b>HF reach</b>: stations heard on VARA HF and the iGates that heard your HF call (from your own packets coming back from APRS-IS with <span class="kw">qAR,IGATE</span>), kept 30 days in <span class="kw">cache/aprs/hf-reach.json</span>; shown with the 📡 HF filter on the APRS map, in the daily report and in <span class="kw">public-status.php</span>. <b>Mail-waiting notices</b>: every 5 minutes, an APRS message to listed BBS users with personal mail waiting (<a href="/admin/settings.php">Settings → APRS mail-waiting notices</a>). <b>Beacon alerts</b>: Station Watch tells your phone when the HF beacon is not going out or not heard (<span class="kw">notify.watch.hf_aprs</span>, <span class="kw">notify.hf_unheard_hours</span>). <b>Gate to HF</b> and the <b>HF beacon comment</b>: Station → Modems → VARA HF APRS, transmit section. Installation Manual §10.44–§10.46.</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> journalctl <span class="flag">-u</span> bpq-aprs <span class="flag">--since</span> today | grep <span class="flag">-E</span> "HF reach|Gated to HF|Mail notice|sent on HF"</code>
+      <div class="cmd-label">What the APRS service did on HF today: iGates that heard you, messages passed on to HF, mail notices, frames sent.</div>
+    </div><div class="cmd-tag blue">log</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code>php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/aprs-mail-waiting.php</code>
+      <div class="cmd-label">The personal mail waiting for pickup, per callsign, as the notices see it. Only listed callsigns get notices.</div>
+    </div><div class="cmd-tag blue">notices</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code>php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/station-watch.php <span class="flag">--dry-run</span> | grep <span class="flag">-i</span> "hf aprs"</code>
+      <div class="cmd-label">The two HF beacon checks now, without sending anything.</div>
+    </div><div class="cmd-tag blue">alerts</div></div>
+    <div class="cmd note"><div class="cmd-inner">
+      <div class="note-head">Nobody under "Heard here on HF", or no iGates</div>
+      <div class="cmd-label">Heard here: only frames heard since the HF reach list started count (patch 1.6.1-p68; p70 fixed one that was heard just after a beacon and not saved). Heard by: needs APRS-IS connected and Transmit with the beacon ticked; check the raw packets for your HF call on aprs.fi. Transmit needs an APRS frequency, or the tick that the radio stays on it (p63); the panel says <i>no APRS frequency set</i> otherwise.</div>
+    </div><div class="cmd-tag amber">know this</div></div>
   </div>
 </div>
 
@@ -1572,6 +1680,37 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
   </div>
 </div>
 
+<div class="section" id="tools">
+  <h2 class="section-title cyan">Station tools — support report, modem report, node commands, VarAC gateway</h2>
+  <p class="intro">Optional tools in the <span class="kw">tools/</span> folder. None of them changes the dashboard; run them when you need them.</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> bash <var data-v="root">/var/www/bpq-dashboard</var>/tools/support-report.sh</code>
+      <div class="cmd-label">One text file with what is needed to help with a problem: versions, patches, the system check, Install Check and Health Check warnings, the services and their recent log lines, web server errors, file system errors (p28) and LinBPQ's ports. Passwords, keys and tokens are masked and config.php is not included. Read it before you send it.</div>
+    </div><div class="cmd-tag blue">support</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> python3 <var data-v="root">/var/www/bpq-dashboard</var>/tools/modem-compare.py <span class="flag">--days</span> 30</code>
+      <div class="cmd-label">p26: VARA HF against Data2G over the last 30 days (default 90): sessions, success rate, speed over the time the link was up, messages moved, by band and hour. Read-only; writes a text report and a CSV of sessions to <span class="kw">/tmp</span> and prints where.</div>
+    </div><div class="cmd-tag purple">report</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> systemctl start forwarding-review.service</code>
+      <div class="cmd-label"><a href="/admin/forwarding-review.html">Forwarding Review</a> is rebuilt once a day by <span class="kw">forwarding-review.timer</span> (7, 30 and 60 days, p28). This rebuilds it now, for example after a change to the forwarding.</div>
+    </div><div class="cmd-tag amber">review</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> bash <var data-v="root">/var/www/bpq-dashboard</var>/tools/bpq-apps/install.sh <span class="flag">--web-root</span> <var data-v="root">/var/www/bpq-dashboard</var></code>
+      <div class="cmd-label">Optional node commands for people who connect to your node by Telnet or RF: <b>PROP</b> (band conditions), <b>HUBS</b> (the hubs in <span class="kw">hubs.txt</span>), <b>WX</b>, <b>HEARD</b> and <b>TODAY</b>. It installs a small service on ports 63001–63005 (localhost only) with a read-only database login, and takes your callsign and location (rounded to about 1 km) from config.php. Edit <span class="kw">/etc/bpq-apps/hubs.txt</span> for your network. Then add the ports to <span class="kw">CMDPORT</span> in bpq32.cfg and one <span class="kw">APPLICATION n,NAME,C p HOST h S</span> line per command (<span class="kw">p</span> = your Telnet port number, <span class="kw">h</span> = the command's place in the CMDPORT list, counting from 0), with LinBPQ stopped. User Manual: Node commands for visitors.</div>
+    </div><div class="cmd-tag cyan">node</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> bash <var data-v="root">/var/www/bpq-dashboard</var>/tools/varac-gateway/install-linux.sh</code>
+      <div class="cmd-label">p35, optional: N3MEL's BPQ ↔ VarAC VMail Gateway as a service on this computer (when VarAC's folder is mounted here). Usually it runs on the Windows PC next to VarAC instead: take the Windows package from <a href="/admin/varac-gateway.php">Admin → VarAC Gateway</a>. Needs BPQ's POP3 on (LAN only) and a gateway BBS account without Sysop. Then <span class="kw">sudo systemctl enable --now varac-gateway</span>; log: <span class="kw">journalctl -u varac-gateway -f</span>.</div>
+    </div><div class="cmd-tag cyan">varac</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> -u www-data php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/stalled-mail-report.php <span class="flag">--dry-run</span></code>
+      <div class="cmd-label">p36: the daily Stalled Mail summary, shown here and not sent: personal and NTS messages still undelivered after 15–30 days (<a href="/admin/stalled-mail.php">Admin → Stalled Mail</a>). Without <span class="kw">--dry-run</span> it sends it (BBS message, and phone when ntfy is set up); <span class="kw">stalled-mail.timer</span> does that once a day. Settings: config.php <span class="kw">'stalled_mail'</span>.</div>
+    </div><div class="cmd-tag cyan">mail</div></div>
+  </div>
+</div>
+
 <div class="section" id="web">
   <h2 class="section-title purple">Web server &amp; PHP</h2>
   <p class="intro">Always test before reloading; a broken config stops every page.</p>
@@ -1620,6 +1759,41 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
       <div class="note-head">set-permissions.sh</div>
       <div class="cmd-label">First-install only. It also <b>copies nginx-bpq-dashboard.conf over your nginx site config</b> (pointing it at this server's PHP-FPM socket since 2026-10-30). Don't run it on a working install.</div>
     </div><div class="cmd-tag red">caution</div></div>
+  </div>
+</div>
+
+<div class="section" id="live-status">
+  <h2 class="section-title cyan">Live status for your own web site (optional)</h2>
+  <p class="intro">Patches 1.6.1-p19, p53, p54. <span class="kw">public-status.php</span> gives a station home page a public-safe summary, built at most once a minute: node on the air and since when, modems ready, the scan list, recent RF sessions, bands worked in 24 h, messages by medium (24 h and per day for 7 days), HF airtime by week, and NWS alerts in force where you post weather bulletins. Counts and times only. On: <a href="/admin/settings.php">Admin → Settings → Live status</a> (or config.php <span class="kw">'public_status' =&gt; ['enabled' =&gt; true]</span>). A page on another site that reads it from visitors' browsers needs that site in config.php <span class="kw">cors.allowed_origins</span>; a server-side copy on that site needs nothing more. The network map's <span class="kw">network-api.php?action=today</span> (p51) gives today's TPRFN figures the same way. Installation Manual §10.23, §10.37–10.39.</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code>curl <span class="flag">-s -m 20</span> http://127.0.0.1/public-status.php <span class="flag">-H</span> 'Host: <var data-v="site">bpq.example.com</var>' | python3 <span class="flag">-m</span> json.tool | head <span class="flag">-40</span></code>
+      <div class="cmd-label">What visitors' pages get. Asked from the station itself by its local address, because many home routers don't let a computer reach its own public address (the request then hangs, though the site works from outside).</div>
+    </div><div class="cmd-tag blue">check</div></div>
+  </div>
+</div>
+
+<div class="section" id="phonealerts">
+  <h2 class="section-title cyan">Phone alerts — problems sent to your phone (ntfy)</h2>
+  <p class="intro"><b>Optional</b> (patch 1.6.1-p21). Every 2 minutes <span class="kw">station-watch.timer</span> checks LinBPQ (service running, telnet port listening), each radio modem LinBPQ uses (VARA HF, Data2G, Mercury, VHF packet), the radio (flrig readings fresh), forwarding partners paused by the Connect Watchdog, free disk space and the database; since p23 also a USB sound card or serial port that has gone (a Digirig unplugged) and a VHF packet port that has heard nobody for <span class="kw">vhf_silent_hours</span> (default 12). A problem that lasts <span class="kw">grace_minutes</span> (default 10; disk and paused partners at once) sends one message to the <b>ntfy</b> app on your phone, and another when it clears. Quickest: <span class="kw">sudo bash <var data-v="root">/var/www/bpq-dashboard</var>/tools/phone-alerts-setup.sh</span> makes a private topic, switches alerts on and sends a test; then subscribe to that topic in the ntfy app (p22). By hand: install the ntfy app, subscribe to a topic name nobody could guess (it works like a password), then in config.php: <span class="kw">'notify' =&gt; ['enabled' =&gt; true, 'ntfy_topic' =&gt; 'BPQ-Dashboard-YOURCALL-x7f3q9']</span> (Installation Manual §10.24). Messages carry names and times only.</p>
+  <div class="cmd note"><div class="cmd-inner">
+    <div class="note-head">Phone alerts</div>
+    <div class="kv" id="naInfo">Checking…</div>
+    <div class="mini-row">
+      <button class="editor-btn reload" type="button" onclick="naLoad()">⟳ Check again</button>
+      <button class="editor-btn" type="button" id="naTestBtn" onclick="naTest()">📱 Send a test message</button>
+      <span class="editor-status info" id="naLine" role="status"></span>
+    </div>
+  </div><div class="cmd-tag cyan">ntfy</div></div>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> -u www-data php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/station-watch.php <span class="flag">--dry-run</span></code>
+      <div class="cmd-label">What every check says right now, and what would be sent. Sends nothing, changes nothing. <span class="kw">--test</span> sends a test message.</div>
+    </div><div class="cmd-tag blue">check now</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> systemctl list-timers station-watch.timer; journalctl <span class="flag">-u</span> station-watch <span class="flag">-n</span> 20</code>
+      <div class="cmd-label">When it runs next, and any message that couldn't be sent (no internet, wrong topic, ntfy.sh's limit of messages per topic). Off: <span class="kw">sudo systemctl disable --now station-watch.timer</span>, or <span class="kw">'enabled' =&gt; false</span>.</div>
+    </div><div class="cmd-tag blue">schedule + log</div></div>
   </div>
 </div>
 
@@ -2309,6 +2483,34 @@ document.querySelectorAll('.cmd').forEach(function (cmd) {
       (wsPorts.length ? '' : ' <b>No BPQ ports found</b>: the web server can\'t read bpq32.cfg at <span class="kw">paths.linbpq</span>; "any port" still works.') +
       (j.db === false ? ' (Last heard needs the database.)' : '');
   }
+  // v1.6.1-p21: phone alerts (ntfy)
+  window.naLoad = async function () {
+    const info = document.getElementById('naInfo'), line = document.getElementById('naLine');
+    if (!info) return;
+    const j = await call('notify_status', 'GET');
+    if (!j.ok) { info.textContent = j.error || 'Not available'; setSt(line, 'err', 'Check failed'); return; }
+    const rows = [];
+    rows.push(j.enabled ? 'On, to <b>' + esc(j.server.replace(/^https?:\/\//, '')) + '/' + esc(j.topic) + '</b>' + (j.token ? ' (with access token)' : '')
+                        : '<b>Off</b>' + (j.topic ? '' : ': no ntfy_topic in config.php') + '. Set config.php <span class="kw">notify</span> (Installation Manual §10.24).');
+    rows.push('Timer: <b>' + esc(j.timer) + '</b>' + (j.updated_at ? ' · last check ' + esc(fmtDate(j.updated_at)) : ''));
+    const w = Object.entries(j.watch || {}).filter(([, v]) => v).map(([k]) => k);
+    rows.push('Watching: ' + esc(w.join(', ') || 'nothing') + ' · a problem must last ' + esc(j.grace) + ' min');
+    const bad = (j.checks || []).filter(c => c.bad);
+    if (bad.length) bad.forEach(c => rows.push('⚠ <b>' + esc(c.title) + '</b> since ' + esc(c.since ? fmtDate(c.since) : '?') + (c.notified ? ' (sent)' : ' (waiting)')));
+    else if ((j.checks || []).length) rows.push('All ' + j.checks.length + ' checks OK');
+    info.innerHTML = rows.join('<br>');
+    document.getElementById('naTestBtn').disabled = !j.topic;
+    setSt(line, !j.enabled ? 'info' : j.timer !== 'active' ? 'warn' : bad.length ? 'warn' : 'ok',
+      !j.enabled ? 'Off' : j.timer !== 'active' ? 'Timer not running: sudo systemctl enable --now station-watch.timer' : bad.length ? bad.length + ' problem' + (bad.length > 1 ? 's' : '') : 'Watching');
+  };
+  window.naTest = async function () {
+    const line = document.getElementById('naLine');
+    setSt(line, 'info', 'Sending…');
+    const j = await call('notify_test', 'POST', {});
+    setSt(line, j.ok ? 'ok' : 'err', j.ok ? j.message : (j.error || 'Not sent'));
+  };
+  naLoad();
+
   // v1.5.34: last backup (status file written by the station's backup script)
   window.bkLoad = async function () {
     const info = document.getElementById('bkInfo'), line = document.getElementById('bkLine');
@@ -2363,7 +2565,7 @@ document.querySelectorAll('.cmd').forEach(function (cmd) {
   wsLoad();
 })();
 </script>
-<script src="/shared/settings-modal.js?v=1.6.1"></script>   <!-- 2026-10-25: Dashboard Settings (⚙) on the admin pages only -->
+<script src="/shared/settings-modal.js?v=1.6.2"></script>   <!-- 2026-10-25: Dashboard Settings (⚙) on the admin pages only -->
 <script>
 // v1.5.77: Winlink mail the dashboard has seen
 (function () {

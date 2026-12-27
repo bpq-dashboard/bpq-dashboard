@@ -280,6 +280,18 @@
         .rf-chip:hover { border-color: var(--rf-text); color: var(--rf-text); }
         .rf-cols { display: flex; flex-wrap: wrap; gap: 22px; align-items: flex-start; }
         .rf-partners { flex: 999 1 640px; min-width: 0; }
+        /* p30: Winlink (CMS) by RF card */
+        .rf-cms { min-width: 0; }
+        .rf-cms-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 0 18px; } @media (max-width: 1000px) { .rf-cms-grid { grid-template-columns: 1fr; } }
+        .rf-cms-grid h3 { font-size: 12px; font-weight: 700; color: var(--rf-muted); text-transform: uppercase; letter-spacing: .04em; padding: 12px 20px 2px; margin: 0; }
+        .rf-cms-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 160px)); gap: 8px; padding: 14px 20px 4px; }
+        .rf-cms-kpis div { display: flex; flex-direction: column; } .rf-cms-kpis b { font-size: 20px; color: var(--rf-text); } .rf-cms-kpis span { font-size: 12px; color: var(--rf-muted); }
+        table.rf-cms-t { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .rf-cms-t th { text-align: left; color: var(--rf-muted); font-size: 12px; font-weight: 600; padding: 8px 6px; }
+        .rf-cms-t td { padding: 7px 6px; border-top: 1px solid var(--rf-line); white-space: nowrap; }
+        .rf-cms-t th:first-child, .rf-cms-t td:first-child { padding-left: 20px; } .rf-cms-t th:last-child, .rf-cms-t td:last-child { padding-right: 20px; }
+        .rf-cms-t .n { text-align: right; font-variant-numeric: tabular-nums; }
+        .rf-cms-foot { padding: 8px 20px 14px; } 
         .rf-side { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
         /* v1.5.50: VHF path history */
         .rf-paths-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px 16px; }
@@ -301,6 +313,9 @@
         .rf-pbad { color: #B91C1C; }
         [data-theme="dark"] .rf-pok { color: #A7F3D0; }
         [data-theme="dark"] .rf-pbad { color: #FCA5A5; }
+        .rf-pdrop { color: #B45309; }                      /* p38: connected, far end hung up at once */
+        [data-theme="dark"] .rf-pdrop { color: #FCD34D; }
+        .rf-pgrid td.rf-ph3 .rf-pdrop { color: #FEF3C7; }
         .rf-pgrid td.rf-ph3 .rf-pok { color: #fff; }
         .rf-pgrid td.rf-pbadcell { box-shadow: inset 0 0 0 2px #DC2626; }
         .rf-paths-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; border-top: 1px solid var(--rf-line); padding-top: 10px; }
@@ -380,6 +395,14 @@
         #messagesPanelArrow, #messagesCountOld { display: none !important; }
         #stationMap { height: 460px; border-radius: 10px; }
         #propagationReportContent { max-height: none !important; }
+        /* p41: the report keeps its printed look (light paper) in dark mode too */
+        #propagationReportContent { background: #fff; color: #1f2937; border-radius: 10px; padding: 16px; }
+        [data-theme="dark"] #propagationReportContent { box-shadow: 0 0 0 1px #374151; }
+        [data-theme="dark"] #propagationReportContent th { color: #374151 !important; }
+        [data-theme="dark"] #propagationReportContent thead { background-color: transparent !important; }
+        [data-theme="dark"] #propagationReportContent tr:hover { background-color: #f3f4f6 !important; }
+        .rf-rep-range { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+        .rf-rep-range input[type=date] { padding: 3px 6px; border: 1px solid var(--rf-line, #d1d5db); border-radius: 6px; font-size: 12px; }
         /* the 7-day history becomes a panel from the right */
         #stationInfoModal { background: rgba(8,12,18,0.45) !important; }
         #stationInfoModal > div { position: fixed !important; top: 0 !important; right: 0 !important; left: auto !important; margin: 0 !important; width: 100% !important; max-width: 640px !important; height: 100% !important; overflow-y: auto; border-radius: 0 !important; border: 0 !important; background: var(--rf-card) !important; color: var(--rf-text); box-shadow: -12px 0 40px rgba(0,0,0,0.3) !important; }
@@ -450,7 +473,7 @@
     <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
          Replaces the previously-duplicated <nav> block. The active link is
          driven by the data-nav-page attribute on <body>. -->
-    <script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
+    <script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
     <script src="rf-modem-report.js?v=1.5.83" defer></script>
 
     <!-- ═══ v1.5.44 RF Connections redesign ("layout A") ══════════════════════
@@ -472,7 +495,7 @@
             <div class="rf-title">
                 <div class="rf-title-line">
                     <h1>RF Connections</h1>
-                    <span class="rf-ver">v1.6.1</span>
+                    <span class="rf-ver">v1.6.2</span>
                 </div>
                 <div class="rf-sub">
                     <span id="dateRange">Loading...</span>
@@ -613,6 +636,7 @@
             <div class="rf-tabs" role="tablist" aria-label="Details">
                 <button type="button" role="tab" data-tab="recent" onclick="rfTab('recent')">Recent connections</button>
                 <button type="button" role="tab" data-tab="messages" onclick="rfTab('messages')">Forwarded messages <span id="messagesCount" class="rf-count">0</span></button>
+                <button type="button" role="tab" data-tab="cms" onclick="rfTab('cms')">Winlink by RF <span id="cmsCount" class="rf-count">0</span></button>
                 <button type="button" role="tab" data-tab="report" onclick="rfTab('report')">Propagation report</button>
                 <button type="button" role="tab" data-tab="map" onclick="rfTab('map')">Map</button>
                 <button type="button" role="tab" data-tab="bands" onclick="rfTab('bands')">Bands and channel quality</button>
@@ -678,6 +702,7 @@
                                 <option value="VARA">📡 VARA HF</option>
                                 <option value="MERCURY">📡 Mercury</option>
                                 <option value="DATA2G">📡 Data2G</option>
+                                <option value="VARAFM">📡 VARA FM</option>
                                 <option value="NETROM">🔗 NET/ROM</option>
                                 <option value="AXIP">🛰 AXIP</option>
                                 <option value="TELNET">🌐 Telnet</option>
@@ -719,11 +744,25 @@
                         <div id="messagesFooter" class="text-xs text-gray-500 mt-2 text-right"></div>
                     </div>
                 </div></div>
+            <!-- p32: Winlink (CMS) sessions that came in over the air, now a tab -->
+            <div class="rf-panel hidden rf-cms" id="rfTab-cms" role="tabpanel" aria-labelledby="rfCmsH">
+                <div class="rf-card-head rf-flat">
+                    <h2 id="rfCmsH">Winlink by RF</h2>
+                    <span class="rf-muted rf-small" id="rfCmsSub">Stations that reached Winlink (CMS) through this gateway over the air</span>
+                </div>
+                <div id="rfCmsBody"><div class="rf-empty">Loading…</div></div>
+            </div>
             <div class="rf-panel hidden" id="rfTab-report" role="tabpanel">
                 <div class="rf-card-head rf-flat">
                     <div style="flex:1 1 320px">
-                        <h3 class="rf-h3" style="margin:0">Hub propagation report</h3>
-                        <div class="rf-small rf-muted" id="reportDateRange">7-day connection analysis for forwarding partners</div>
+                        <h3 class="rf-h3" style="margin:0">Hub RF forwarding report</h3>
+                        <div class="rf-small rf-muted" id="reportDateRange">RF connections with forwarding partners</div>
+                    </div>
+                    <div class="rf-rep-range">
+                        <label class="rf-small rf-muted">From <input type="date" id="reportFrom" onchange="generatePropagationReport()"></label>
+                        <label class="rf-small rf-muted">To <input type="date" id="reportTo" onchange="generatePropagationReport()"></label>
+                        <button type="button" class="rf-btn rf-btn-sm" onclick="rfReportLast(7)">7 days</button>
+                        <button type="button" class="rf-btn rf-btn-sm" onclick="rfReportLast(30)">30 days</button>
                     </div>
                     <button type="button" class="rf-btn rf-btn-sm" onclick="generatePropagationReport()">Rebuild</button>
                     <button type="button" class="rf-btn rf-btn-sm" onclick="printPropagationReport()">Print / PDF</button>
@@ -835,6 +874,7 @@
                     <span><i class="rf-ph rf-ph3"></i>4 or more</span>
                     <span><i class="rf-ph rf-ph0"></i>not heard</span>
                     <span><b class="rf-pok">✓</b> test connect answered</span>
+                    <span><b class="rf-pdrop">✓!</b> connected, far end hung up at once</span>
                     <span><b class="rf-pbad">✗</b> no answer / busy</span>
                 </div>
             </div>
@@ -1157,9 +1197,9 @@
                         <option value="vara">VARA HF</option>
                         <option value="mercury">Mercury</option>
                         <option value="data2g">Data2G</option>
-                        <option value="vhf">VHF packet (AX.25)</option>
+                        <option value="vhf">VHF: packet (AX.25) and VARA FM</option>
                     </select>
-                    <p class="text-xs text-gray-500 mt-1">Mercury and VHF sessions have no S/N or speed figures; the report shows "–" for them and leaves them out of those averages.</p>
+                    <p class="text-xs text-gray-500 mt-1">VHF includes VARA FM calls (from the BBS log). Mercury and VHF sessions have no S/N or speed figures; the report shows "–" for them and leaves them out of those averages.</p>
                 </div>
                 <div id="reportError" class="hidden text-red-600 text-sm bg-red-50 border border-red-200 rounded-lg px-3 py-2"></div>
                 <div id="reportStatus" class="hidden text-indigo-700 text-sm bg-indigo-50 border border-indigo-200 rounded-lg px-3 py-2">
@@ -2319,13 +2359,13 @@
                             '<tr><td>S/N Range:</td><td style="text-align:right">' + snrRange + '</td></tr>' +
                             '<tr><td>Avg Bitrate:</td><td style="text-align:right"><b>' + (avgBitrate ? avgBitrate + ' bps' : '--') + '</b></td></tr>' +
                             '<tr><td>Peak Bitrate:</td><td style="text-align:right"><b style="color:#10b981">' + (varaStats.peakBps ? varaStats.peakBps + ' bps' : '--') + '</b></td></tr>' +
-                            '<tr><td>Primary Freq:</td><td style="text-align:right"><b>' + topFreq + '</b></td></tr>' +
+                            rfFreqRows(stationConnections) +
                             '<tr><td>Bands:</td><td style="text-align:right"><b>' + bands + '</b></td></tr>' +
                             '<tr><td>Avg Session:</td><td style="text-align:right">' + durStr + '</td></tr>' +
                             '<tr><td>Data TX/RX:</td><td style="text-align:right">' + fmtBytes(varaStats.totalTx) + ' / ' + fmtBytes(varaStats.totalRx) + '</td></tr>' +
                             '<tr><td>Messages:</td><td style="text-align:right"><span style="color:#f59e0b">↑' + varaStats.msgsSent + '</span> <span style="color:#10b981">↓' + varaStats.msgsRecv + '</span></td></tr>' +
                             '</table>' +
-                            (lastConn ? '<hr style="margin:6px 0;border-color:#eee"><div style="font-size:10px;color:#888">Last: ' + lastConn.startTime + (lastConn.maxBps > 0 ? ' @ ' + lastConn.maxBps + ' bps' : '') + '</div>' : '') +
+                            (lastConn ? '<hr style="margin:6px 0;border-color:#eee"><div style="font-size:10px;color:#888">Last: ' + lastConn.startTime + (rfFreqLabel(lastConn) ? ' on ' + rfFreqLabel(lastConn) : '') + (lastConn.maxBps > 0 ? ' @ ' + lastConn.maxBps + ' bps' : '') + '</div>' : '') +
                             '</div>'
                         );
                     
@@ -2357,7 +2397,7 @@
                         '<tr><td>S/N Range:</td><td style="text-align:right">' + snrRange + '</td></tr>' +
                         '<tr><td>Avg Bitrate:</td><td style="text-align:right"><b>' + (avgBitrate ? avgBitrate + ' bps' : '--') + '</b></td></tr>' +
                         '<tr><td>Peak Bitrate:</td><td style="text-align:right"><b style="color:#10b981">' + (varaStats.peakBps ? varaStats.peakBps + ' bps' : '--') + '</b></td></tr>' +
-                        '<tr><td>Primary Freq:</td><td style="text-align:right"><b>' + topFreq + '</b></td></tr>' +
+                        rfFreqRows(stationConnections) +
                         '<tr><td>Bands:</td><td style="text-align:right"><b>' + bands + '</b></td></tr>' +
                         '<tr><td>Data TX/RX:</td><td style="text-align:right">' + fmtBytes(varaStats.totalTx) + ' / ' + fmtBytes(varaStats.totalRx) + '</td></tr>' +
                         '<tr><td>Messages:</td><td style="text-align:right"><span style="color:#f59e0b">↑' + varaStats.msgsSent + '</span> <span style="color:#10b981">↓' + varaStats.msgsRecv + '</span></td></tr>' +
@@ -2384,7 +2424,7 @@
             // v1.5.56: Data2G (orange, dash-dot).
             const MODEM_LOOK = { mercury: { name: 'Mercury HF', color: '#0d9488', cls: 'dot-merc', dash: '10 7' },
                                  data2g:  { name: 'Data2G HF',  color: '#c2410c', cls: 'dot-d2g',  dash: '12 5 2 5' },
-                                 vhf:     { name: 'VHF packet', color: '#4f46e5', cls: 'dot-vhf',  dash: '3 6' } };
+                                 vhf:     { name: 'VHF packet / VARA FM', color: '#4f46e5', cls: 'dot-vhf',  dash: '3 6' } };
             const modemSummary = (base, modem, rows, distance) => {
                 const look = MODEM_LOOK[modem];
                 const good = rows.filter(c => c.status === 'success');
@@ -2398,7 +2438,8 @@
                     '<tr><td>Connected:</td><td style="text-align:right"><b>' + good.length + '</b> (' + Math.round(100 * good.length / rows.length) + '%)</td></tr>' +
                     (modem !== 'vhf' ? '<tr><td>Data TX/RX:</td><td style="text-align:right">' + tx + ' / ' + rx + ' bytes</td></tr>' : '') +
                     '<tr><td>Bands:</td><td style="text-align:right">' + bandsM + '</td></tr>' +
-                    (last ? '<tr><td>Last:</td><td style="text-align:right">' + last.startTime + ' ' + (last.status === 'success' ? '✓' : '✗') + '</td></tr>' : '') +
+                    rfFreqRows(rows) +
+                    (last ? '<tr><td>Last:</td><td style="text-align:right">' + last.startTime + (rfFreqLabel(last) ? ' on ' + rfFreqLabel(last) : '') + ' ' + (last.status === 'success' ? '✓' : '✗') + '</td></tr>' : '') +
                     '</table>';
             };
             for (const [base, byModem] of Object.entries(extraByBase)) {
@@ -2487,6 +2528,32 @@
         let bestPathsLegend = null;
         let bestPathsAnimFrame = null;
         
+        // p40: frequencies used with one station, for the map popups. Every
+        // call counts (connected and failed), most-used first, so the popup
+        // shows which channel actually works with that partner.
+        function rfFreqKey(c) { return (c && c.freqMHz) ? Number(c.freqMHz).toFixed(4) : null; }
+        function rfFreqLabel(c) { const k = rfFreqKey(c); return k ? k + ' MHz' : ''; }
+        function rfFreqRows(rows, max) {
+            const by = {}; let unknown = 0;
+            for (const c of rows) {
+                const k = rfFreqKey(c);
+                if (!k) { unknown++; continue; }
+                const e = by[k] || (by[k] = { ok: 0, bad: 0 });
+                if (c.status === 'success') e.ok++; else e.bad++;
+            }
+            const list = Object.entries(by).sort((a, b) => (b[1].ok + b[1].bad) - (a[1].ok + a[1].bad));
+            if (!list.length) return '<tr><td>Frequencies:</td><td style="text-align:right">--</td></tr>';
+            const shown = list.slice(0, max || 5);
+            let h = '';
+            shown.forEach(([k, e], i) => {
+                h += '<tr><td>' + (i === 0 ? 'Frequencies:' : '') + '</td><td style="text-align:right"><b>' + k + ' MHz</b> ' +
+                     '<span style="color:green">' + e.ok + '✓</span>' + (e.bad ? ' <span style="color:red">' + e.bad + '✗</span>' : '') + '</td></tr>';
+            });
+            if (list.length > shown.length) h += '<tr><td></td><td style="text-align:right;color:#888">+' + (list.length - shown.length) + ' more</td></tr>';
+            if (unknown) h += '<tr><td></td><td style="text-align:right;color:#888">' + unknown + ' with no frequency logged</td></tr>';
+            return h;
+        }
+
         function getPathQualityColor(snr) {
             if (snr === null || snr === undefined) return '#9ca3af';
             if (snr >= 5)  return '#16a34a';
@@ -3084,14 +3151,15 @@
         // the VHF port), 'test' (a scheduled test connect, link-probe.py)
         const VHF_FAIL = { no_answer: 'no answer', busy: 'busy' };
         function vhfTitle(c) {
-            const p = ['VHF packet'];
+            const fm = c.linkMode === 'VARA FM';          // v1.6.1-p5
+            const p = [fm ? 'VARA FM' : 'VHF packet'];
             p.push(c.linkMode === 'test' ? 'scheduled test connect' : c.linkMode === 'node' ? 'connect to the node (ConnectLog, heard on the VHF port)' : 'BBS connect (BBS log)');
             if (c.status !== 'success') p.push(VHF_FAIL[c.failureReason] || 'failed');
             if (c.durationStr && c.durationStr !== '0:00') p.push(c.durationStr);
             return p.join(' · ');
         }
         function modemChip(c) {
-            if (c.modem === 'vhf') return '<span class="rf-modem-chip rf-modem-vhf" title="' + vhfTitle(c) + '">VHF</span>';
+            if (c.modem === 'vhf') return '<span class="rf-modem-chip rf-modem-vhf" title="' + vhfTitle(c) + '">' + (c.linkMode === 'VARA FM' ? 'VARA FM' : 'VHF') + '</span>';
             if (c.modem === 'data2g') return '<span class="rf-modem-chip rf-modem-d2g" title="' + data2gTitle(c) + '">Data2G</span>';
             return c.modem === 'mercury'
                 ? '<span class="rf-modem-chip rf-modem-merc" title="' + mercuryTitle(c) + '">Mercury</span>'
@@ -3509,9 +3577,12 @@
                     }
                     const key = date + ':' + h + ':' + m;
                     // Freq may be Hz integer (7103200) or MHz float (7.103200)
-                    const freqMHz = parseFloat(freqHz) > 1000
+                    let freqMHz = parseFloat(freqHz) > 1000
                         ? parseInt(freqHz) / 1e6
                         : parseFloat(freqHz);
+                    // p42: BPQ's BBS log gives an incoming HF VARA connect as the signal's
+                    // centre (dial + 1.5 kHz); RADIO lines and the rest of the page use dial
+                    if (inMatchOld && freqMHz < 30) freqMHz = Math.round((freqMHz - 0.0015) * 1e6) / 1e6;
                     incomingFreqs[key] = { callsign: baseCall, freqMHz }; 
                     // Store in frequency events for WL2K inference (date-indexed)
                     const inFreqEvt = { date, _sec: parseInt(h) * 3600 + parseInt(m) * 60 + parseInt(s), freqMHz };
@@ -3671,7 +3742,7 @@
         // too much rather than hiding real RF traffic.
         // v1.5.82: Mercury and Data2G (HF modems LinBPQ drives with its VARA
         // driver) are radio too
-        const RF_MEDIUMS = new Set(['VARA', 'MERCURY', 'DATA2G']);
+        const RF_MEDIUMS = new Set(['VARA', 'MERCURY', 'DATA2G', 'VARAFM']);
         function isRfMedium(m) {
             return !m.medium || RF_MEDIUMS.has(m.medium);
         }
@@ -3854,9 +3925,10 @@
         // match; it's treated as RF everywhere else (see isRfMedium()), so
         // say so in the tooltip rather than implying it's non-RF.
         const MEDIUM_BADGES = {
-            'VARA':   { label: '📡 RF',     cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', title: 'VARA HF (RF)' },
+            'VARA':   { label: '📡 VARA HF',cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', title: 'VARA HF (RF)' },
             'MERCURY': { label: '📡 Mercury', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', title: 'Mercury HF modem (RF)' },
             'DATA2G': { label: '📡 Data2G', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', title: 'Data2G HF modem (RF)' },
+            'VARAFM': { label: '📡 VARA FM', cls: 'bg-emerald-100 text-emerald-800 border-emerald-200', title: 'VARA FM (RF, VHF/UHF)' },   // v1.6.1-p5
             'NETROM': { label: '🔗 NET/ROM', cls: 'bg-indigo-100 text-indigo-800 border-indigo-200',  title: 'NET/ROM — not counted as RF' },
             'TELNET': { label: '🌐 Telnet',  cls: 'bg-sky-100 text-sky-800 border-sky-200',           title: 'Telnet / Internet — not counted as RF' },
             'AX.25':  { label: '📻 AX.25',   cls: 'bg-teal-100 text-teal-800 border-teal-200',        title: 'AX.25 packet — not counted as RF' },
@@ -4880,6 +4952,7 @@
         async function setTimeRange(days) {
             selectedDays = days;
             loadModemBadges();   // v1.5.29: VHF card follows the reporting period
+            loadCms();           // p30: Winlink by RF follows the period too
             
             // Update button states
             document.getElementById('range1d').classList.remove('active');
@@ -6442,11 +6515,11 @@
                 const wd = _watchdog && _watchdog.partners ? (_watchdog.partners[callsign] || _watchdog.partners[base]) : null;
                 if (wd && wd.paused) {
                     statusClass = 'bg-red-50 border-red-300 text-red-800';
-                    const until = wd.resume_at ? wd.resume_at.slice(11, 16) + 'Z' : '';
+                    const until = wd.held ? 'it calls in' : (wd.resume_at ? wd.resume_at.slice(11, 16) + 'Z' : '');   // p64: held until heard from
                     wdHtml = wd.status === 'resume_waiting'
                         // v1.5.81: the pause is over; it ends with the next LinBPQ restart (shared with another change, at most 90 min)
                         ? `<div class="mt-1 text-[10px] font-bold text-amber-700" title="Connect Watchdog: the pause is over; forwarding is switched back on at the next LinBPQ restart, shared with another change to save a restart (at most about 90 minutes, and never during a radio session)">⏸ Resuming with the next restart</div>`
-                        : `<div class="mt-1 text-[10px] font-bold text-red-700" title="Connect Watchdog: ${escapeHtmlRf(wd.reason || 'paused')} — forwarding to this partner is off (Enabled = 0) until ${escapeHtmlRf(wd.resume_at || '')} UTC; its mail waits in the queue">⏸ Paused until ${escapeHtmlRf(until)}</div>`;
+                        : `<div class="mt-1 text-[10px] font-bold text-red-700" title="Connect Watchdog: ${escapeHtmlRf(wd.reason || 'paused')} — forwarding to this partner is off (Enabled = 0) until ${wd.held ? 'it contacts your BBS (at the latest ' + escapeHtmlRf(wd.resume_at || '') + ' UTC)' : escapeHtmlRf(wd.resume_at || '') + ' UTC'}; its mail waits in the queue">⏸ Paused until ${escapeHtmlRf(until)}</div>`;
                 } else if (wd && wd.fails_in_a_row > 0) {
                     wdHtml = `<div class="mt-1 text-[10px] font-bold text-amber-700" title="Connect Watchdog: failed forwarding attempts in a row; paused at ${(_watchdog.settings && _watchdog.settings.fail_count) || 2}">⚠ ${wd.fails_in_a_row} failed attempt${wd.fails_in_a_row === 1 ? '' : 's'}</div>`;
                 }
@@ -6902,11 +6975,51 @@
             setTimeout(() => { printWindow.print(); }, 250);
         }
         
+        // p41: each partner's RF plan from its connect script (TIMES + RADIO only),
+        // loaded once from ?action=radio_plan for the report's script check.
+        let rfRadioPlan;            // undefined = not asked yet, null = loading, {} = loaded
+        let rfRadioPlanInfo = null;
+        function rfLoadRadioPlan() {
+            if (rfRadioPlan !== undefined) return;
+            rfRadioPlan = null;
+            fetch(RF_API_URL + '?action=radio_plan&t=' + Date.now(), { cache: 'no-store' })
+                .then(r => r.ok ? r.json() : null)
+                .then(j => {
+                    rfRadioPlan = (j && j.ok && j.data && j.data.partners) ? j.data.partners : {};
+                    rfRadioPlanInfo = j && j.ok && j.data ? { available: !!j.data.available, generated_at: j.data.generated_at } : { available: false };
+                })
+                .catch(() => { rfRadioPlan = {}; rfRadioPlanInfo = { available: false }; })
+                .finally(() => { if (document.getElementById('propagationReportContent').dataset.built) generatePropagationReport(); });
+        }
+        function rfReportLast(days) {
+            const t = Date.now();
+            document.getElementById('reportTo').value = new Date(t).toISOString().slice(0, 10);
+            document.getElementById('reportFrom').value = new Date(t - days * 86400000).toISOString().slice(0, 10);
+            generatePropagationReport();
+        }
+
         function generatePropagationReport() {
+            rfLoadRadioPlan();
+            // p41: a chosen period (From/To, UTC dates) instead of a fixed 7 days.
+            // The page holds MAX_DAYS_RANGE days of connections, so earlier dates are cut.
+            const DAY = 24 * 60 * 60 * 1000;
             const now = new Date();
-            const nowUTC = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes());
-            const sevenDaysAgoUTC = nowUTC - 7 * 24 * 60 * 60 * 1000;
-            const fourteenDaysAgoUTC = nowUTC - 14 * 24 * 60 * 60 * 1000;
+            const realNowUTC = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), now.getUTCHours(), now.getUTCMinutes());
+            const fEl = document.getElementById('reportFrom'), tEl = document.getElementById('reportTo');
+            const fromDay = fEl && fEl.value ? Date.parse(fEl.value + 'T00:00:00Z') : NaN;
+            const toDay = tEl && tEl.value ? Date.parse(tEl.value + 'T00:00:00Z') : NaN;
+            const nowUTC = isNaN(toDay) ? realNowUTC : Math.min(realNowUTC, toDay + DAY - 60000);
+            let sevenDaysAgoUTC = isNaN(fromDay) ? nowUTC - 7 * DAY : fromDay;
+            if (sevenDaysAgoUTC >= nowUTC) sevenDaysAgoUTC = nowUTC - DAY;
+            const loadedFrom = realNowUTC - MAX_DAYS_RANGE * DAY;
+            const rangeClamped = sevenDaysAgoUTC < loadedFrom;
+            if (rangeClamped) sevenDaysAgoUTC = loadedFrom;
+            const rangeMs = nowUTC - sevenDaysAgoUTC;
+            const nDays = Math.max(1, Math.round(rangeMs / DAY));
+            const fourteenDaysAgoUTC = sevenDaysAgoUTC - rangeMs;     // the previous period of the same length
+            if (fEl && !fEl.value) fEl.value = new Date(sevenDaysAgoUTC).toISOString().slice(0, 10);
+            if (tEl && !tEl.value) tEl.value = new Date(nowUTC).toISOString().slice(0, 10);
+            document.getElementById('propagationReportContent').dataset.built = '1';
             
             // Get forwarding partners
             const partnersArr = getForwardingPartners().map(p => p.replace(/-\d+$/, '').toUpperCase());
@@ -6915,7 +7028,7 @@
             // Current week connections (7 days)
             const reportConnections = allConnections.filter(c => {
                 if (!partnersSet.has(c.baseCall.toUpperCase())) return false;
-                if (!c._ts || c._ts < sevenDaysAgoUTC) return false;
+                if (!c._ts || c._ts < sevenDaysAgoUTC || c._ts > nowUTC) return false;
                 c._parsedDateUTC = c._ts;
                 c._parsedDate = new Date(c._ts);
                 return true;
@@ -7122,7 +7235,8 @@
             // way it's tagged with a partner and date, so there's nothing
             // to correlate against without new server-side logic — that
             // column is marked "(est.)" in the rendered table instead.
-            const realMsgRange = getRealMessageCountsInRange(sevenDaysAgoUTC, nowUTC);
+            const msgCovered = sevenDaysAgoUTC >= realNowUTC - (msgDaysLoaded || 0) * DAY;
+            const realMsgRange = msgCovered ? getRealMessageCountsInRange(sevenDaysAgoUTC, nowUTC) : null;
             if (realMsgRange) {
                 totalMsgsSent = realMsgRange.total.sent;
                 totalMsgsRecv = realMsgRange.total.recv;
@@ -7174,14 +7288,14 @@
             // BUILD HTML REPORT
             let html = `
                 <h1 style="font-size: 1.5rem; font-weight: bold; color: #667eea; border-bottom: 2px solid #667eea; padding-bottom: 10px; margin-bottom: 20px;">
-                    📊 HUB Station HF Efficiency Report
+                    📊 Hub RF Forwarding Report
                 </h1>
                 <p style="color: #666; margin-bottom: 5px;">
-                    <strong>Data Period:</strong> ${dateRangeStr} (7 days) | 
+                    <strong>Data Period:</strong> ${dateRangeStr} (${nDays} day${nDays === 1 ? '' : 's'}, UTC)${rangeClamped ? ' <span style="color:#b45309">(starts at the oldest day this page holds)</span>' : ''} | 
                     <strong>Partners:</strong> ${partnersArr.join(', ')}
                 </p>
                 <p style="color: #888; margin-bottom: 15px; font-size: 0.8rem;">
-                    <strong>QTH:</strong> ${HOME_STATION.grid} (${HOME_STATION.lat.toFixed(2)}°N, ${Math.abs(HOME_STATION.lon).toFixed(2)}°W) | 
+                    <strong>QTH:</strong> ${HOME_STATION.grid} (${Math.abs(HOME_STATION.lat).toFixed(2)}°${HOME_STATION.lat < 0 ? 'S' : 'N'}, ${Math.abs(HOME_STATION.lon).toFixed(2)}°${HOME_STATION.lon < 0 ? 'W' : 'E'}) | 
                     <strong>Sunrise:</strong> ${sunriseStr} | <strong>Sunset:</strong> ${sunsetStr} | 
                     <strong>Daylight:</strong> ${st.dayLength.toFixed(1)}h
                     ${propData.sfi ? ' | <strong>SFI:</strong> ' + propData.sfi : ''}
@@ -7191,7 +7305,7 @@
                 
                 <!-- Executive Summary Cards -->
                 <p style="font-size: 0.8rem; color: #888; margin-bottom: 12px; line-height: 1.5;">
-                    Overview of all VARA HF connections with configured forwarding partners over the last 7 days. 
+                    Overview of the RF (HF modem) connections with configured forwarding partners in this period. Internet (AXIP, NET/ROM, telnet) forwarding is not counted, so with internet-first scripts these are mostly fallbacks and test or exercise connects. 
                     A connection is "Successful" if data was transferred or an S/N report was received. 
                     <strong>Prop. Avail.</strong> = propagation availability (successful ÷ RF attempts, excluding infrastructure failures like channel busy/port contention). 
                     <strong>Link Avail.</strong> = overall availability (successful ÷ all attempts). Timeouts indicate no propagation on that band/path.
@@ -7235,7 +7349,7 @@
                 const propTrend = trendArrow(propAvailability, priorPropRate);
                 html += `
                     <div style="background: linear-gradient(135deg, #f0f9ff, #e0f2fe); border: 1px solid #7dd3fc; border-radius: 10px; padding: 12px; margin-bottom: 20px;">
-                        <p style="font-weight: bold; color: #0369a1; margin: 0 0 8px 0; font-size: 0.9rem;">📈 Week-over-Week Trend (prior 7 days: ${priorSuccess}/${priorTotal})</p>
+                        <p style="font-weight: bold; color: #0369a1; margin: 0 0 8px 0; font-size: 0.9rem;">📈 Compared with the previous ${nDays} day${nDays === 1 ? '' : 's'} (${priorSuccess} of ${priorTotal} connected)</p>
                         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px;">
                             <div style="padding: 6px 10px; background: rgba(255,255,255,0.6); border-radius: 6px; font-size: 0.85rem;">
                                 Prop. Availability: <strong>${priorPropRate.toFixed(1)}%</strong> → <strong>${propAvailability.toFixed(1)}%</strong> ${propTrend}
@@ -7254,6 +7368,107 @@
                 `;
             }
             
+            // p41: THIN DATA + PARTNER RF CHECK
+            const totalTries = totalSuccess + totalFailed;
+            if (totalTries < 20) {
+                html += `<div style="background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:10px 12px;margin-bottom:16px;font-size:0.85rem;color:#92400e;">
+                    Only <strong>${totalTries}</strong> RF connection${totalTries === 1 ? '' : 's'} with partners in this period. Rates below rest on few tries: cells with fewer than 3 are greyed out, and nothing is called "best" on less than 5. Choose a longer period (30 days) for a steadier picture.</div>`;
+            }
+            const SEG97 = [[3.585,3.600],[7.100,7.105],[10.140,10.150],[14.0950,14.0995],[14.1005,14.112],[18.105,18.110],[21.090,21.100],[24.925,24.930],[28.120,28.189]];
+            // dial + 1.5 kHz centre, 500 Hz wide (TPRFN's 80/40 m channels); 50 MHz and up has no segment limit
+            const inSeg97 = (f) => { if (!f) return null; if (f >= 50) return true; const c = f + 0.0015; return SEG97.some(([a, b]) => c - 0.00025 >= a - 1e-9 && c + 0.00025 <= b + 1e-9); };
+            const fk = (f) => (f ? Number(f).toFixed(4) : '');
+            const cellHtml = (s2, t2) => {
+                if (!t2) return '<td style="padding:4px;border:1px solid #e5e7eb;text-align:center;color:#d1d5db;">·</td>';
+                const r = s2 / t2;
+                if (t2 < 3) return `<td style="padding:4px;border:1px solid #e5e7eb;text-align:center;color:#9ca3af;background:#f9fafb;" title="Too few tries to judge">${s2}/${t2}</td>`;
+                const bg = r >= 0.6 ? '#dcfce7' : r >= 0.34 ? '#fef9c3' : '#fee2e2';
+                const fg = r >= 0.6 ? '#166534' : r >= 0.34 ? '#854d0e' : '#991b1b';
+                return `<td style="padding:4px;border:1px solid #e5e7eb;text-align:center;background:${bg};color:${fg};font-weight:600;">${s2}/${t2}</td>`;
+            };
+            const partnerRf = {};
+            reportConnections.forEach(c => {
+                const call = c.baseCall.toUpperCase();
+                const band = c.band || '?';
+                if (band === 'WL2K') return;
+                // p42: one row per band, frequency and who called (only our own calls follow our script)
+                const dir = c.type === 'outgoing' ? 'out' : 'in';
+                const key = band + '|' + fk(c.freqMHz) + '|' + dir;
+                const P = partnerRf[call] || (partnerRf[call] = { rows: {}, conns: [] });
+                P.conns.push(c);
+                const R = P.rows[key] || (P.rows[key] = { band, dir, freq: c.freqMHz ? Number(c.freqMHz) : 0, s: 0, t: 0, slots: [0,1,2,3,4,5].map(() => ({ s: 0, t: 0 })), snr: [], lastOk: 0 });
+                const ok = c.status === 'success';
+                const sl = Math.min(5, Math.floor((parseInt(c.h) || 0) / 4));
+                R.t++; R.slots[sl].t++;
+                if (ok) { R.s++; R.slots[sl].s++; if (c.snr !== undefined && !isNaN(c.snr)) R.snr.push(c.snr); R.lastOk = Math.max(R.lastOk, c._ts || 0); }
+            });
+            const planOf = (call) => (rfRadioPlan && (rfRadioPlan[call] || rfRadioPlan[call.replace(/-\d+$/, '')])) || null;
+            const scriptNotes = (call) => {
+                const plan = planOf(call); const notes = [];
+                if (!plan) return notes;
+                const conns = (partnerRf[call] || { conns: [] }).conns.filter(c => c.type === 'outgoing');   // p42: our script, our calls
+                plan.forEach(w => {
+                    const h0 = w.times ? parseInt(w.times.slice(0, 2)) : 0, h1 = w.times ? parseInt(w.times.slice(5, 7)) : 23;
+                    const inWin = conns.filter(c => { const h = parseInt(c.h) || 0; return h >= h0 && h <= h1; });
+                    const st = (f) => { const k = fk(f); const xs = inWin.filter(c => fk(c.freqMHz) === k); return { s: xs.filter(c => c.status === 'success').length, t: xs.length }; };
+                    w.freqs.forEach(f => { if (inSeg97(f) === false) notes.push(`⚠️ ${w.times || 'all day'}: the script uses <strong>${f.toFixed(4)} MHz</strong>, outside the §97.221(b) automatic-control segments (unattended forwarding there is allowed only in reply to a manually controlled station, 500 Hz max).`); });
+                    if (w.freqs.length < 2) return;
+                    const a = st(w.freqs[0]);
+                    if (a.t >= 3 && a.s / a.t < 0.34) {
+                        for (const f of w.freqs.slice(1)) {
+                            const b = st(f);
+                            if (b.t >= 3 && b.s / b.t >= 0.6) {
+                                notes.push(`🔁 ${w.times || 'all day'}: the script tries <strong>${w.freqs[0].toFixed(4)}</strong> first (${a.s}/${a.t} connected), but <strong>${f.toFixed(4)}</strong> works better then (${b.s}/${b.t}). Consider trying it first in this window.`);
+                                break;
+                            }
+                        }
+                    }
+                });
+                return notes;
+            };
+            const partnerCalls = [...new Set([...Object.keys(partnerRf), ...partnersArr.filter(c => planOf(c))])].sort();
+            html += `
+                <h2 style="font-size: 1.25rem; font-weight: bold; color: #764ba2; margin-top: 10px; margin-bottom: 5px;">🤝 Partner RF check</h2>
+                <p style="font-size: 0.8rem; color: #888; margin-bottom: 10px; line-height: 1.5;">
+                    Will the RF fallback to each partner work? One row per partner, band, dial frequency and who called (<span style="color:#1d4ed8">you called →</span> follows your connect script; <span style="color:#6b7280">← they called</span> follows theirs): connected / tried in each 4-hour UTC block (green 60%+, yellow 34–59%, red below; grey = fewer than 3 tries).
+                    ${rfRadioPlan === null ? 'Checking the connect scripts…' : (rfRadioPlanInfo && rfRadioPlanInfo.available ? 'Notes compare the result with the partner\'s connect script (TIMES and RADIO lines, from the Forwarding Review of ' + (rfRadioPlanInfo.generated_at || '?') + ').' : 'The connect-script check needs the daily Forwarding Review (Admin → Forwarding Review) from patch 1.6.1-p41 on.')}
+                </p>
+                <div style="overflow-x:auto;"><table style="width:100%;border-collapse:collapse;margin-bottom:22px;font-size:0.8rem;">
+                    <thead><tr style="background:#f3f4f6;">
+                        <th style="padding:6px;border:1px solid #d1d5db;text-align:left;">Partner</th>
+                        <th style="padding:6px;border:1px solid #d1d5db;text-align:left;">Band · MHz</th>
+                        ${reportSlots.map(rs => `<th style="padding:6px;border:1px solid #d1d5db;text-align:center;white-space:nowrap;">${rs.label}</th>`).join('')}
+                        <th style="padding:6px;border:1px solid #d1d5db;text-align:center;">Total</th>
+                        <th style="padding:6px;border:1px solid #d1d5db;text-align:center;">S/N</th>
+                        <th style="padding:6px;border:1px solid #d1d5db;text-align:center;">Last connected</th>
+                    </tr></thead><tbody>`;
+            if (!partnerCalls.length) {
+                html += `<tr><td colspan="${reportSlots.length + 5}" style="padding:10px;border:1px solid #e5e7eb;color:#6b7280;">No RF connections with forwarding partners in this period.</td></tr>`;
+            }
+            partnerCalls.forEach(call => {
+                const rows = Object.values((partnerRf[call] || { rows: {} }).rows)
+                    .sort((a, b) => (a.freq - b.freq) || (a.dir === b.dir ? 0 : a.dir === 'out' ? -1 : 1));
+                const notes = scriptNotes(call);
+                const span = Math.max(1, rows.length) + (notes.length ? 1 : 0);
+                if (!rows.length) {
+                    html += `<tr><td rowspan="${span}" style="padding:6px;border:1px solid #e5e7eb;font-weight:bold;vertical-align:top;">${call}</td>
+                        <td colspan="${reportSlots.length + 4}" style="padding:6px;border:1px solid #e5e7eb;color:#6b7280;">No RF tries in this period (internet path worked, or no mail).</td></tr>`;
+                }
+                rows.forEach((R, i) => {
+                    const seg = inSeg97(R.freq);
+                    const fTxt = R.freq ? R.freq.toFixed(4) + (seg === false ? ' <span title="Outside the §97.221(b) automatic-control segments" style="color:#b91c1c;">⚠️</span>' : '') : '<span style="color:#9ca3af;">?</span>';
+                    const snr = R.snr.length ? (R.snr.reduce((x, y) => x + y, 0) / R.snr.length).toFixed(1) : '--';
+                    html += `<tr>${i === 0 ? `<td rowspan="${span}" style="padding:6px;border:1px solid #e5e7eb;font-weight:bold;vertical-align:top;">${call}</td>` : ''}
+                        <td style="padding:6px;border:1px solid #e5e7eb;white-space:nowrap;"><span style="color:${getBandColor(R.band)};font-weight:bold;">${R.band}</span> · ${fTxt} <span style="font-size:0.72rem;color:${R.dir === 'out' ? '#1d4ed8' : '#6b7280'};" title="${R.dir === 'out' ? 'This station called the partner (its connect script)' : 'The partner called this station (its own script or a scan)'}">${R.dir === 'out' ? 'you called →' : '← they called'}</span></td>
+                        ${R.slots.map(x => cellHtml(x.s, x.t)).join('')}
+                        ${cellHtml(R.s, R.t)}
+                        <td style="padding:6px;border:1px solid #e5e7eb;text-align:center;">${snr}</td>
+                        <td style="padding:6px;border:1px solid #e5e7eb;text-align:center;white-space:nowrap;">${R.lastOk ? new Date(R.lastOk).toISOString().slice(0, 16).replace('T', ' ') + 'Z' : '<span style="color:#9ca3af;">never</span>'}</td></tr>`;
+                });
+                if (notes.length) html += `<tr><td colspan="${reportSlots.length + 4}" style="padding:6px 8px;border:1px solid #e5e7eb;background:#fff7ed;color:#7c2d12;font-size:0.78rem;line-height:1.5;">${notes.join('<br>')}</td></tr>`;
+            });
+            html += `</tbody></table></div>`;
+
             // FAILURE ANALYSIS BREAKDOWN
             if (totalFailed > 0) {
                 const failLabels = { timeout: '⏱️ Timeout (no propagation)', channelBusy: '📻 Channel Busy', portInSession: '🔒 Port in Session', incomingFailed: '📥 Incoming Failed', nodata: '📭 No Data Transferred', other: '❓ Other/Unknown' };
@@ -7473,62 +7688,6 @@
             });
             html += `</tbody></table></div>`;
             
-            // STATION × BAND MATRIX
-            html += `
-                <h2 style="font-size: 1.25rem; font-weight: bold; color: #764ba2; margin-top: 25px; margin-bottom: 5px;">📡 Station × Band Performance Matrix</h2>
-                <p style="font-size: 0.8rem; color: #888; margin-bottom: 10px; line-height: 1.5;">
-                    Cross-reference showing success/fail counts for each partner on each band. Identifies which bands work best with which partners. 
-                    Avg S/N shown in tooltip on hover.
-                </p>
-                <div style="overflow-x: auto;">
-                <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 0.8rem;">
-                    <thead>
-                        <tr style="background: linear-gradient(135deg, #f3f4f6, #e5e7eb);">
-                            <th style="padding: 6px; text-align: left; border: 1px solid #d1d5db;">Station</th>
-            `;
-            sortedBandList.forEach(band => {
-                html += `<th style="padding: 6px; text-align: center; border: 1px solid #d1d5db; background: ${getBandColor(band)}; color: white;">${band}</th>`;
-            });
-            html += `<th style="padding: 6px; text-align: center; border: 1px solid #d1d5db; font-weight: bold;">Msgs</th>
-                    <th style="padding: 6px; text-align: center; border: 1px solid #d1d5db; font-weight: bold;">Rate</th>
-                </tr></thead><tbody>`;
-            
-            const sortedStations = Object.entries(stationStats).sort((a, b) => {
-                const rateA = a[1].success / (a[1].success + a[1].failed);
-                const rateB = b[1].success / (b[1].success + b[1].failed);
-                return rateB - rateA;
-            });
-            
-            sortedStations.forEach(([call, ss], idx) => {
-                const total = ss.success + ss.failed;
-                const rate = ((ss.success / total) * 100).toFixed(0);
-                html += `<tr style="background: ${idx % 2 === 0 ? '#fff' : '#f9fafb'};">
-                    <td style="padding: 5px; border: 1px solid #e5e7eb; font-weight: bold; color: #7c3aed; white-space: nowrap;">${call}</td>`;
-                
-                sortedBandList.forEach(band => {
-                    const bb = ss.byBand[band];
-                    if (bb && (bb.success + bb.failed) > 0) {
-                        const bTotal = bb.success + bb.failed;
-                        const bRate = (bb.success / bTotal) * 100;
-                        const avgSnr = bb.snrValues.length > 0 ? (bb.snrValues.reduce((a, b) => a + b, 0) / bb.snrValues.length).toFixed(0) : '--';
-                        const avgBps = bb.bitrateValues.length > 0 ? Math.round(bb.bitrateValues.reduce((a, b) => a + b, 0) / bb.bitrateValues.length) : '--';
-                        let bgColor, textColor;
-                        if (bRate >= 80) { bgColor = '#dcfce7'; textColor = '#166534'; }
-                        else if (bRate >= 50) { bgColor = '#fef9c3'; textColor = '#854d0e'; }
-                        else { bgColor = '#fecaca'; textColor = '#991b1b'; }
-                        html += `<td style="padding: 5px; text-align: center; border: 1px solid #e5e7eb; background: ${bgColor}; color: ${textColor};" title="${bb.success}/${bTotal} (${bRate.toFixed(0)}%) S/N: ${avgSnr}dB Avg: ${avgBps}bps">${bb.success}/${bb.failed}</td>`;
-                    } else {
-                        html += `<td style="padding: 5px; text-align: center; border: 1px solid #e5e7eb; color: #d1d5db;">-</td>`;
-                    }
-                });
-                
-                const msgs = ss.msgsSent + ss.msgsRecv;
-                html += `<td style="padding: 5px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold;">${msgs > 0 ? '<span style="color:#f59e0b;">' + ss.msgsSent + '</span>↑<span style="color:#10b981;">' + ss.msgsRecv + '</span>↓' : '-'}</td>`;
-                html += `<td style="padding: 5px; text-align: center; border: 1px solid #e5e7eb; font-weight: bold; color: ${parseInt(rate) >= 80 ? '#059669' : parseInt(rate) >= 50 ? '#d97706' : '#dc2626'};">${rate}%</td>`;
-                html += `</tr>`;
-            });
-            html += `</tbody></table></div>`;
-            
             // BAND EFFICIENCY ANALYSIS (with messages)
             html += `
                 <h2 style="font-size: 1.25rem; font-weight: bold; color: #764ba2; margin-top: 25px; margin-bottom: 5px;">📻 Band Efficiency Analysis</h2>
@@ -7589,102 +7748,54 @@
             });
             html += `</tbody></table></div>`;
             
-            // TIME OF DAY ANALYSIS (6 x 4-hour slots with seasonal context)
-            html += `
-                <h2 style="font-size: 1.25rem; font-weight: bold; color: #764ba2; margin-top: 25px; margin-bottom: 5px;">🕐 Time of Day Analysis (UTC)</h2>
-                <p style="font-size: 0.8rem; color: #888; margin-bottom: 10px; line-height: 1.5;">
-                    Six 4-hour UTC slots with seasonal daylight phases. Sunrise ${sunriseStr} / Sunset ${sunsetStr}.
-                </p>
-                <table style="width: 100%; border-collapse: collapse; margin-bottom: 25px; font-size: 0.85rem;">
-                    <thead>
-                        <tr style="background: linear-gradient(135deg, #f3f4f6, #e5e7eb);">
-                            <th style="padding: 8px; text-align: left; border: 1px solid #d1d5db;">Period</th>
-                            <th style="padding: 8px; text-align: center; border: 1px solid #d1d5db;">✅</th>
-                            <th style="padding: 8px; text-align: center; border: 1px solid #d1d5db;">❌</th>
-                            <th style="padding: 8px; text-align: center; border: 1px solid #d1d5db;">Avail.</th>
-                            <th style="padding: 8px; text-align: center; border: 1px solid #d1d5db;">S/N</th>
-                            <th style="padding: 8px; text-align: center; border: 1px solid #d1d5db;">bps</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-            `;
-            
-            reportSlots.forEach((rs, idx) => {
-                const ts = timeSlotStats[rs.key];
-                const total = ts.s + ts.f;
-                const rate = total > 0 ? ((ts.s / total) * 100).toFixed(0) : '0';
-                const avgSnr = ts.snrValues.length > 0 ? (ts.snrValues.reduce((a, b) => a + b, 0) / ts.snrValues.length).toFixed(1) : '--';
-                const avgBps = ts.bitrateValues.length > 0 ? Math.round(ts.bitrateValues.reduce((a, b) => a + b, 0) / ts.bitrateValues.length) : '--';
-                
-                html += `
-                    <tr style="background: ${idx % 2 === 0 ? '#fff' : '#f9fafb'};">
-                        <td style="padding: 6px; border: 1px solid #e5e7eb; font-weight: bold; white-space: nowrap;">${rs.label}</td>
-                        <td style="padding: 6px; border: 1px solid #e5e7eb; text-align: center; color: #059669; font-weight: bold;">${ts.s}</td>
-                        <td style="padding: 6px; border: 1px solid #e5e7eb; text-align: center; color: #dc2626; font-weight: bold;">${ts.f}</td>
-                        <td style="padding: 6px; border: 1px solid #e5e7eb; text-align: center; font-weight: bold; color: ${parseInt(rate) >= 80 ? '#059669' : parseInt(rate) >= 50 ? '#d97706' : '#dc2626'};">${rate}%</td>
-                        <td style="padding: 6px; border: 1px solid #e5e7eb; text-align: center;">${avgSnr !== '--' ? avgSnr + ' dB' : '--'}</td>
-                        <td style="padding: 6px; border: 1px solid #e5e7eb; text-align: center;">${avgBps}</td>
-                    </tr>
-                `;
-            });
-            html += `</tbody></table>`;
-            
-            // RECOMMENDATIONS
-            const bestBand = sortedBands.length > 0 ? sortedBands.sort((a, b) => {
-                const rateA = a[1].success / (a[1].success + a[1].failed);
-                const rateB = b[1].success / (b[1].success + b[1].failed);
-                return rateB - rateA;
-            })[0][0] : 'N/A';
-            const bestStation = sortedStations.length > 0 ? sortedStations[0][0] : 'N/A';
-            const bestTimeSlot = Object.entries(timeSlotStats).sort((a, b) => {
-                const totA = a[1].s + a[1].f; const totB = b[1].s + b[1].f;
-                const rateA = totA > 0 ? a[1].s / totA : 0;
-                const rateB = totB > 0 ? b[1].s / totB : 0;
-                return rateB - rateA;
-            })[0];
-            const bestTimeLabel = reportSlots.find(rs => rs.key === bestTimeSlot[0])?.label || bestTimeSlot[0];
-            
-            // Best band per time slot
+            // RECOMMENDATIONS (p41: only from enough tries, with the counts shown)
+            const MIN_N = 5;
+            // p42: rank by the Wilson lower bound (95%), so 3 of 3 can't beat 128 of 145
+            const rateOf = (a2, t2) => {
+                if (!t2) return 0;
+                const z = 1.96, ph = a2 / t2, z2 = z * z;
+                return (ph + z2 / (2 * t2) - z * Math.sqrt((ph * (1 - ph) + z2 / (4 * t2)) / t2)) / (1 + z2 / t2);
+            };
+            const pick = (list) => list.filter(x => x[2] >= MIN_N).sort((a2, b2) => rateOf(b2[1], b2[2]) - rateOf(a2[1], a2[2]) || b2[2] - a2[2])[0];
+            const fmtPick = (x, none) => x ? `${x[0]} <span style="color:#6b7280;font-weight:normal;">(${x[1]} of ${x[2]} connected)</span>` : `<span style="color:#6b7280;font-weight:normal;">${none}</span>`;
+            const bestBandP = pick(Object.entries(bandStats).map(([b2, v]) => [b2, v.success, v.success + v.failed]));
+            const bestStationP = pick(Object.entries(stationStats).map(([c2, v]) => [c2, v.success, v.success + v.failed]));
+            const bestSlotP = pick(reportSlots.map(rs => [rs.label, timeSlotStats[rs.key].s, timeSlotStats[rs.key].s + timeSlotStats[rs.key].f]));
             const bestBandBySlot = {};
             reportSlots.forEach(rs => {
                 const bandTotals = {};
                 rs.hours.forEach(h => {
                     Object.entries(hourlyBandStats[h]).forEach(([band, bs]) => {
                         if (!bandTotals[band]) bandTotals[band] = { s: 0, f: 0 };
-                        bandTotals[band].s += bs.s;
-                        bandTotals[band].f += bs.f;
+                        bandTotals[band].s += bs.s; bandTotals[band].f += bs.f;
                     });
                 });
-                const sorted = Object.entries(bandTotals).filter(([b, s]) => s.s + s.f > 0).sort((a, b) => {
-                    const rateA = a[1].s / (a[1].s + a[1].f);
-                    const rateB = b[1].s / (b[1].s + b[1].f);
-                    return rateB - rateA;
-                });
-                bestBandBySlot[rs.key] = sorted.length > 0 ? sorted[0][0] : 'N/A';
+                const best = Object.entries(bandTotals).map(([b2, v]) => [b2, v.s, v.s + v.f]).filter(x => x[2] >= 3)
+                    .sort((a2, b2) => rateOf(b2[1], b2[2]) - rateOf(a2[1], a2[2]) || b2[2] - a2[2])[0];
+                bestBandBySlot[rs.key] = best ? `${best[0]} <span style="color:#6b7280;font-weight:normal;">${best[1]}/${best[2]}</span>` : '<span style="color:#9ca3af;font-weight:normal;">too few tries</span>';
             });
-            
+
             html += `
                 <h2 style="font-size: 1.25rem; font-weight: bold; color: #764ba2; margin-top: 25px; margin-bottom: 5px;">💡 Recommendations & Insights</h2>
                 <p style="font-size: 0.8rem; color: #888; margin-bottom: 10px; line-height: 1.5;">
-                    Automated suggestions from the 7-day analysis. Band-by-slot uses the heatmap data to identify optimal operating windows.
+                    From this period's RF tries. "Best" needs at least ${MIN_N} tries (a band by time block at least 3) and weighs how many tries back it up, so 128 of 145 beats 3 of 3; the counts are shown so you can judge.
                 </p>
                 <div style="background: linear-gradient(135deg, #ecfdf5, #d1fae5); border-left: 4px solid #10b981; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
-                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>🏆 Best Overall Band:</strong> ${bestBand}</p>
-                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>🤝 Most Reliable Partner:</strong> ${bestStation}</p>
-                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>⏰ Best Time Period:</strong> ${bestTimeLabel}</p>
-                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>📬 Messages Forwarded:</strong> ${totalMsgsSent} sent, ${totalMsgsRecv} received (${totalMsgsSent + totalMsgsRecv} total)</p>
+                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>🏆 Best band:</strong> ${fmtPick(bestBandP, 'not enough tries on any band')}</p>
+                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>🤝 Most reliable partner on RF:</strong> ${fmtPick(bestStationP, 'not enough tries with any partner')}</p>
+                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>⏰ Best time block:</strong> ${fmtPick(bestSlotP, 'not enough tries in any block')}</p>
+                    <p style="margin: 8px 0; font-size: 0.95rem;"><strong>📬 Messages over RF:</strong> ${totalMsgsSent} sent, ${totalMsgsRecv} received${realMsgRange ? '' : ' <span style="color:#6b7280;font-weight:normal;">(estimated from bytes: ' + ((msgDaysLoaded || 0) ? 'the page holds message records for the last ' + msgDaysLoaded + ' days only' : 'no message records loaded') + ')</span>'}</p>
                 </div>
-                
+
                 <div style="background: linear-gradient(135deg, #eff6ff, #dbeafe); border-left: 4px solid #3b82f6; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
-                    <p style="margin: 5px 0; font-weight: bold; color: #1e40af;">📻 Best Band by Time Slot:</p>
-                    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px;">
+                    <p style="margin: 5px 0; font-weight: bold; color: #1e40af;">📻 Best band by time block (connected/tried):</p>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px; margin-top: 10px;">
             `;
             reportSlots.forEach(rs => {
-                const band = bestBandBySlot[rs.key];
-                html += `<div style="padding: 6px 10px; background: rgba(255,255,255,0.5); border-radius: 6px; font-size: 0.85rem;">${rs.label}: <strong>${band}</strong></div>`;
+                html += `<div style="padding: 6px 10px; background: rgba(255,255,255,0.5); border-radius: 6px; font-size: 0.85rem;">${rs.label}: <strong>${bestBandBySlot[rs.key]}</strong></div>`;
             });
             html += `</div></div>`;
-            
+
             // Failure insights
             if (totalFailed > 0) {
                 const topFailType = Object.entries(failureBreakdown).sort((a, b) => b[1] - a[1])[0];
@@ -7712,20 +7823,8 @@
             }
             
             html += `
-                <div style="background: linear-gradient(135deg, #fdf4ff, #fae8ff); border-left: 4px solid #a855f7; padding: 15px; border-radius: 8px; margin-bottom: 15px;">
-                    <p style="margin: 5px 0; font-weight: bold; color: #7e22ce;">📊 Summary Metrics:</p>
-                    <ul style="margin: 10px 0 5px 20px; color: #581c87; font-size: 0.85rem;">
-                        <li>Propagation Availability: <strong>${propAvailability.toFixed(1)}%</strong> (${totalSuccess} successful of ${propAttempts} RF attempts)${priorTotal > 0 ? ' — prior week: ' + priorPropRate.toFixed(1) + '%' : ''}</li>
-                        <li>Link Availability: <strong>${linkAvailability.toFixed(1)}%</strong> (includes ${infraFailures} infrastructure failures)${priorTotal > 0 ? ' — prior week: ' + priorRate.toFixed(1) + '%' : ''}</li>
-                        <li>Avg S/N: <strong>${globalSnrMean.toFixed(1)} dB</strong> (σ = ±${globalSnrStdDev.toFixed(1)} dB)</li>
-                        <li>Throughput: <strong>${(throughputEfficiency / 1024).toFixed(2)} KB/min</strong></li>
-                        <li>Data Transferred: <strong>${(totalBytesTransferred / 1024).toFixed(1)} KB</strong></li>
-                        <li>Session Time: <strong>${(totalConnectionTime / 60).toFixed(1)} minutes</strong></li>
-                    </ul>
-                </div>
-                
                 <p style="color: #666; font-size: 0.75rem; text-align: center; margin-top: 20px;">
-                    Generated: ${new Date().toISOString()} | BPQ Dashboard v1.6.1 | HF Efficiency Report
+                    Generated: ${new Date().toISOString().slice(0, 16).replace('T', ' ')}Z | BPQ Dashboard | Hub RF Forwarding Report
                 </p>
             `;
             
@@ -8357,6 +8456,7 @@
             loadWatchdog(); setInterval(loadWatchdog, 120000);   // Connect Watchdog pauses (v1.5.35)
             loadMercury(); setInterval(loadMercury, 60000);       // Mercury HF tile (v1.5.43)
             loadData2g(); setInterval(loadData2g, 60000);         // Data2G HF tile (v1.5.56)
+            loadCms(); setInterval(loadCms, 300000);              // Winlink by RF card (p30)
         });
 
         // Sound-modem ports (QtSoundModem / Direwolf, KISS over TCP): v1.5.23
@@ -8378,6 +8478,51 @@
             document.getElementById('vhfStatusCard').classList.toggle('hidden', !on);
             updateStatGridCols();
         }
+        // ── p30: Winlink (CMS) sessions that came in over the air ─────────
+        // rf-connections-api.php?action=cms: CMSAccess sessions matched to an RF
+        // session of the same station within 5 minutes; bytes from the CMS log.
+        async function loadCms() {
+            const box = document.getElementById('rfCmsBody');
+            if (!box) return;
+            const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const kb = n => n == null ? '—' : n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n >= 1024 ? (n / 1024).toFixed(1) + ' KB' : (n || 0) + ' B';
+            const band = k => { if (!k) return ''; const m = k / 1000;
+                const b = [[1.8,2,'160m'],[3.5,4,'80m'],[5.3,5.41,'60m'],[7,7.3,'40m'],[10.1,10.15,'30m'],[14,14.35,'20m'],[18.068,18.168,'17m'],[21,21.45,'15m'],[24.89,24.99,'12m'],[28,29.7,'10m'],[50,54,'6m'],[144,148,'2m'],[420,450,'70cm']]
+                    .find(([lo, hi]) => m >= lo && m <= hi); return b ? b[2] : m.toFixed(3) + ' MHz'; };
+            const days = typeof selectedDays === 'number' ? selectedDays : 7;
+            const label = days === 1 ? 'today' : `last ${days} days`;
+            let d;
+            try {
+                const r = await fetch(`rf-connections-api.php?action=cms&days=${days}`, { cache: 'no-store' });
+                const j = await r.json();
+                if (!j.ok) throw new Error(j.error || 'error');
+                d = j.data;
+            } catch (e) { box.innerHTML = `<div class="rf-empty">Winlink sessions unavailable (${esc(e.message)}).</div>`; return; }
+            document.getElementById('rfCmsSub').textContent = `Stations that reached Winlink (CMS) through this gateway over the air · ${label}`;
+            if (!d.available) { box.innerHTML = `<div class="rf-empty">${esc(d.why || 'No data yet.')}</div>`; return; }
+            const t = d.totals || {};
+            const cc = document.getElementById('cmsCount'); if (cc) cc.textContent = t.sessions || 0;   // p32: tab count
+            const st = d.stations || [];
+            const rows = st.slice(0, 12).map(s => {
+                const via = Object.entries(s.via || {}).map(([k, n]) => n > 1 && Object.keys(s.via).length > 1 ? `${k} ×${n}` : k).join(', ');
+                return `<tr><td><b>${esc(s.call)}</b></td><td class="n">${s.sessions}</td><td>${esc(via)}</td><td class="n">${s.open === s.sessions ? '—' : kb(s.to_cms)}</td><td class="n">${s.open === s.sessions ? '—' : kb(s.from_cms)}</td><td>${esc(String(s.last || '').slice(5, 16).replace('T', ' '))}</td></tr>`;
+            }).join('');
+            const rec = (d.recent || []).slice(0, 12).map(x => `<tr><td>${esc(String(x.at).slice(5, 16))}</td><td><b>${esc(x.call)}</b></td><td>${esc(x.via)}${x.freq_khz ? ' · ' + band(x.freq_khz) : ''}</td><td class="n">${kb(x.to_cms)}</td><td class="n">${kb(x.from_cms)}</td><td class="n">${x.secs != null ? Math.round(x.secs / 60) + ' min' : (x.open ? 'open' : '')}</td></tr>`).join('');
+            box.innerHTML = `
+                <div class="rf-cms-kpis">
+                    <div><b>${t.sessions || 0}</b><span>sessions</span></div>
+                    <div><b>${t.stations || 0}</b><span>stations</span></div>
+                    <div title="Mail the stations sent into Winlink"><b>${kb(t.to_cms)}</b><span>to Winlink</span></div>
+                    <div title="Mail Winlink delivered to the stations"><b>${kb(t.from_cms)}</b><span>from Winlink</span></div>
+                </div>
+                ${st.length ? `<div class="rf-cms-grid"><div><h3>By station</h3><div class="rf-scroll"><table class="rf-cms-t"><thead><tr><th>Station</th><th class="n">Sessions</th><th>Via</th><th class="n" title="Sent into Winlink">To WL</th><th class="n" title="Delivered from Winlink">From WL</th><th>Last (UTC)</th></tr></thead><tbody>${rows}</tbody></table></div>
+                ${st.length > 12 ? `<div class="rf-cms-foot rf-small rf-muted">… and ${st.length - 12} more stations</div>` : ''}
+                </div><div><h3>Latest sessions</h3><div class="rf-scroll"><table class="rf-cms-t"><thead><tr><th>UTC</th><th>Station</th><th>Via</th><th class="n">To WL</th><th class="n">From WL</th><th class="n">Time</th></tr></thead><tbody>${rec}</tbody></table></div></div></div>`
+                : `<div class="rf-empty">No Winlink sessions by RF ${esc(label)}.</div>`}
+                <div class="rf-cms-foot rf-small rf-muted">${t.open ? `${t.open} session${t.open === 1 ? ' is' : 's are'} not finished in the CMS log yet (—): the bytes appear after the station disconnects. ` : ''}${d.not_rf ? `${d.not_rf} other CMS session${d.not_rf === 1 ? '' : 's'} came by Telnet or were this station's own. ` : ''}From the gateway's CMS log, matched to the station's RF session within 5 minutes. Full details: <a class="rf-a" href="bpq-system-logs.html">System Logs</a>.</div>`;
+        }
+        window.loadCms = loadCms;
+
         async function loadModemBadges() {
             const box = document.getElementById('vhfStatusBody');
             let d;
@@ -8620,7 +8765,7 @@
         const safe = (fn, dflt) => { try { return fn(); } catch (e) { return dflt; } };
 
         // ── tabs ───────────────────────────────────────────────────────────
-        const TABS = ['recent', 'messages', 'report', 'map', 'bands', 'geo', 'modems', 'paths', 'netmap'];
+        const TABS = ['recent', 'messages', 'cms', 'report', 'map', 'bands', 'geo', 'modems', 'paths', 'netmap'];
         let reportBuilt = false;
         const NETMAP_URL = 'https://nodes.ukpacketradio.network/maps/packet';
         window.rfTab = function (name, opts) {
@@ -8687,6 +8832,7 @@
                 const probes = {};
                 for (const p of st.probes) { const k = p.probed_at.slice(0, 10) + ' ' + Number(p.probed_at.slice(11, 13)); (probes[k] = probes[k] || []).push(p); }
                 const good = st.probes.filter(p => p.result === 'connected');
+                const dropN = st.probes.filter(p => p.result === 'connected' && /dropped by the far end/i.test(p.detail || '')).length;   // p38
                 const avg = good.length ? Math.round(good.reduce((a, p) => a + (p.connect_secs || 0), 0) / good.length) : null;
                 const totalHours = (d.days - 1) * 24 + now.getUTCHours() + 1;
                 html += '<div class="rf-path"><div class="rf-path-title"><b>' + escH(st.call) + '</b>' +
@@ -8695,7 +8841,7 @@
                     '<span class="rf-small rf-muted">heard in ' + heardHours + ' of ' + totalHours + ' hours</span>' +
                     (st.probe_hours
                         ? '<span class="rf-small">Test connects: <b style="font-family:inherit;font-size:inherit">' + good.length + ' of ' + st.probes.length + '</b> answered' +
-                          (avg != null ? ', avg ' + avg + ' s' : '') + ' · every ' + st.probe_hours + ' h</span>'
+                          (avg != null ? ', avg ' + avg + ' s' : '') + (dropN ? ' (' + dropN + ' hung up at once by the far end)' : '') + ' · every ' + st.probe_hours + ' h</span>'
                         : '<span class="rf-small rf-muted">no test connects (listen only)</span>') +
                     '</div><div class="rf-scroll"><table class="rf-pgrid" aria-label="' + escH(st.call) + ' heard by UTC hour"><thead><tr><th class="rf-pday">UTC</th>';
                 for (let h = 0; h < 24; h++) html += '<th>' + (h % 3 === 0 ? String(h).padStart(2, '0') : '') + '</th>';
@@ -8707,11 +8853,14 @@
                         const n = heard[k + ' ' + h] || 0;
                         const pr = probes[k + ' ' + h] || [];
                         const cls = future ? 'rf-pfut' : 'rf-ph' + (n === 0 ? 0 : n === 1 ? 1 : n <= 3 ? 2 : 3);
-                        const ok = pr.some(p => p.result === 'connected'), bad = pr.length && !ok;
+                        // p38: a connect the far end hung up straight away (its gateway or BBS program down)
+                        const dropped = p => p.result === 'connected' && /dropped by the far end/i.test(p.detail || '');
+                        const ok = pr.some(p => p.result === 'connected' && !dropped(p));
+                        const drop = !ok && pr.some(dropped), bad = pr.length && !ok && !drop;
                         let tip = dayLabel(k) + ' ' + String(h).padStart(2, '0') + ':00Z · ' + (future ? 'to come' : n ? 'heard ' + n + '×' : 'not heard');
                         for (const p of pr) tip += ' · test ' + p.probed_at.slice(11, 16) + 'Z ' + p.result + (p.connect_secs != null ? ' in ' + Math.round(p.connect_secs) + ' s' : '') + (p.detail ? ' (' + p.detail + ')' : '');
                         html += '<td class="' + cls + (bad ? ' rf-pbadcell' : '') + '" title="' + escH(tip) + '">' +
-                                (ok ? '<span class="rf-pok">✓</span>' : bad ? '<span class="rf-pbad">✗</span>' : '') + '</td>';
+                                (ok ? '<span class="rf-pok">✓</span>' : drop ? '<span class="rf-pdrop">✓!</span>' : bad ? '<span class="rf-pbad">✗</span>' : '') + '</td>';
                     }
                     html += '</tr>';
                 }
@@ -8782,7 +8931,7 @@
                 const wd = (typeof _watchdog !== 'undefined' && _watchdog && _watchdog.partners) ? (_watchdog.partners[call] || _watchdog.partners[base]) : null;
                 const ageH = lastMs ? (now - lastMs) / 3600000 : Infinity;
                 let level = 'ok', notes = [];
-                if (wd && wd.paused) { level = 'bad'; notes.push(`Paused until ${(wd.resume_at || '').slice(11, 16)}Z (watchdog)`); }
+                if (wd && wd.paused) { level = 'bad'; notes.push(wd.held ? 'Paused until it calls in (watchdog)' : `Paused until ${(wd.resume_at || '').slice(11, 16)}Z (watchdog)`); }
                 else if (wd && wd.fails_in_a_row > 0) { level = 'warn'; notes.push(`${wd.fails_in_a_row} failed attempt${wd.fails_in_a_row === 1 ? '' : 's'}`); }
                 if (ageH >= 24 && level === 'ok') level = 'warn';
                 if (q > 0 && ageH >= 24) notes.push(`${q} waiting`);
@@ -8927,7 +9076,7 @@
             const wd = partner && typeof _watchdog !== 'undefined' && _watchdog && _watchdog.partners ? (_watchdog.partners[partner] || _watchdog.partners[base]) : null;
             const notes = [];
             if (q > 0) notes.push(`${q} message${q === 1 ? '' : 's'} waiting for ${partner}`);
-            if (wd && wd.paused) notes.push(`paused by the watchdog until ${(wd.resume_at || '').slice(11, 16)}Z`);
+            if (wd && wd.paused) notes.push(wd.held ? 'paused by the watchdog until it calls in' : `paused by the watchdog until ${(wd.resume_at || '').slice(11, 16)}Z`);
             else if (wd && wd.fails_in_a_row) notes.push(`${wd.fails_in_a_row} failed attempt${wd.fails_in_a_row === 1 ? '' : 's'} in a row`);
             extra.innerHTML = `<div class="rf-small" style="font-weight:600">Last 7 days</div>
                 <div class="rf-hist-days" role="img" aria-label="${esc(base)} last 7 days: ${days.map(d => DAYT[d.kind]).join(', ')}">${days.map(d => `<div><span title="${DAYT[d.kind]}${d.p ? ` (${d.p.ok} good, ${d.p.bad} failed)` : ''}" style="background:${DAYC[d.kind]}"></span>${d.day.getUTCDate()}</div>`).join('')}</div>

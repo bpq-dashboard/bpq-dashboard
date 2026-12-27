@@ -4,6 +4,1014 @@ All notable changes to BPQ Dashboard will be documented in this file.
 
 ## [Unreleased]
 
+## [1.6.2] - 2026-12-27
+
+Everything from patches 1.6.1-p1 to p75 (listed below, newest first).
+Stations on 1.6.1, with or without patches, update with `sudo bash update.sh`
+as usual; nothing extra to do. New features that transmit or post are off, or
+watch-only, until switched on (most from Admin > Settings).
+
+Highlights:
+- **Installing and updating:** the installer checks what is already on the
+  computer (an earlier dashboard, a database with a root password, LinBPQ's
+  folder and port, busy ports) and keeps a copy of config.php;
+  `tools/db-setup.sh` sets up or repairs the database (p59, p73, p75).
+- **Admin > Settings:** 113 settings from the browser, each with plain help;
+  config.php and its passwords are never written (p57, p74).
+- **Forwarding tools:** Forwarding Review, Stalled Mail, White Pages Check
+  (with Fix), Forwarding Check, Bulletin Rejects, HF Airtime, Partner Link
+  Health, HF path tests, the daily sysop report; the Connect Watchdog keeps a
+  partner paused until it calls in after two pauses in a row (p15–p64).
+- **Phone alerts** (ntfy) for the node, modems, radio, paused partners, disk,
+  database, unplugged USB devices, a silent VHF port and the HF APRS beacon
+  (p21–p23, p69).
+- **APRS over VARA HF** (KISS): HF stations on the map, HF iGate, transmit only
+  on the APRS frequency, HF reach (who you heard, which iGates heard you, and
+  when 30 m works), messages passed on to HF-only stations, APRS notices to BBS
+  users with mail waiting, an HF beacon comment (p24–p72).
+- **NWS weather posting:** regions by call district, digests by state, an
+  hourly changes bulletin, tornado bulletins withdrawn once over (p45–p49).
+- **For your web site:** live status (`public-status.php`), the network map
+  picture and today's summary, Visitors (no IP addresses kept) (p19–p65).
+- **Modems:** ARDOP and open-hf-2800 panels; the public view shows the HF
+  modems (p27, p29, p66).
+- **Docs:** User Guide and Manual brought up to date, a glossary, a settings
+  reference; both PDFs rebuilt.
+
+
+### Added (patch 1.6.1-p75, 2026-12-27, asked by K1AJD: painless installs)
+- install.sh safety checks:
+  - **An earlier install** is found before any question (as update.sh finds it) and the choice is offered:
+    1 = Update (runs update.sh, keeps everything), 2 = Fresh install, 3 = Stop.
+  - **config.php** is never written over without a copy (`/etc/bpq-dashboard/config.php.before-install-*`,
+    root only), including when the old folder was moved aside.
+  - **Database:** a stopped server is started, a missing server (client only) installed; when root has a
+    password (a server set up for something else) it is asked for once, used for that step only and never
+    saved; the dashboard's password can't contain `'` or `\`; table files load without the password on the
+    command line.
+  - **LinBPQ:** bpq32.cfg must be in the folder given (others found are offered), its TCPPORT is compared
+    with the port typed, and LinBPQ answering on it is checked (warnings, never a stop).
+  - **Helper ports** 8765, 8767 and 8769: a program already holding one is named.
+- `tools/db-setup.sh`: the database step on its own, to add a skipped database or repair one (missing user,
+  missing tables); keeps data, keeps a copy of config.php before saving a new password. User Manual §4.
+
+### Docs (patch 1.6.1-p74, 2026-12-27, asked by K1AJD)
+- Admin > Settings: every setting now has a line of plain help under it (57 had none). User Manual §10.41.1
+  lists all 113 settings with what they do, their default and what they accept (generated from the same list,
+  so the page and the manual agree); §10.41's group list now includes Network map picture, APRS mail-waiting
+  notices and Visitors.
+- User Guide: *HF APRS* and *Mail-waiting notices* in §8; VARA HF APRS frequency, gate and HF comment in §23;
+  Visitors and Network map picture pages; phone alerts, live status, Messages queue, daily report, file and
+  address tables brought up to p73; a *New to packet radio or Linux?* starting point and a glossary (§32).
+- User Manual: patches summary through p73; Visitors (p62 what counts, p65 colours); a newcomer's note in §3.
+- Maintenance page: *HF APRS* and *Visitors & map picture* sections with their commands. README: HF APRS.
+- Both PDFs rebuilt.
+
+### Fixed (patch 1.6.1-p73, 2026-12-26, reported by K1AJD and WA5GM)
+- Messages page: *Waiting to forward* and the Queue pill now refresh every minute on their own (they came
+  only with the 5-minute log reload, so a queue that had gone out kept showing). The BBS is still asked at
+  most once a minute, whoever is looking; a failed check keeps the last good answer and its time.
+- install.sh: when saving the admin-pages password fails, it now prints htpasswd's own reason and the free
+  disk space instead of only "check permissions"; a username with ':' is asked again, an over-long password
+  is refused up front.
+
+### Fixed (patch 1.6.1-p72, 2026-12-26, reported by K1AJD)
+- APRS map, HF filter: your station's popup and details panel titles (Station Info's name, K1AJD-1) now
+  show the HF call (K1AJD-6) too, and an open popup or panel changes when you switch filters. A name that
+  is not a callsign is kept, with the HF call after it.
+
+### Fixed (patch 1.6.1-p71, 2026-12-26, reported by K1AJD)
+- APRS map, HF filter: the station button and your station's popup (aprs.fi link) showed the APRS-IS / VHF
+  call (K1AJD-1); with the HF filter on they now show the HF call (K1AJD-6) and its details.
+
+### Fixed (patch 1.6.1-p70, 2026-12-26, reported by K1AJD)
+- HF reach: a station heard on HF within 30 seconds of the last save (for example WA8LMF-15 just after
+  your beacon) stayed in memory and was not written to `cache/aprs/hf-reach.json` until something else
+  happened, so *Heard here on HF* showed nobody. Now written at once, and on daemon stop.
+
+### Added (patch 1.6.1-p69, 2026-12-26, asked by K1AJD)
+- **HF APRS beacon alerts** (Station Watch, phone): *The HF APRS beacon is not going out* when no HF beacon
+  went out for 3 beacon periods (held: radio off the APRS frequency, flrig not answering ...), and *The HF
+  APRS beacon is not heard* when beacons went out for `notify.hf_unheard_hours` (12) and no iGate passed
+  one to APRS-IS. Switch `notify.watch.hf_aprs`; both in Admin > Settings > Phone alerts.
+- **Gate messages to HF-only stations** (Station > Modems > VARA HF APRS > transmit): an APRS-IS message or
+  ack for a station heard directly on VARA HF within the hour, and not on APRS-IS itself, is sent on to it
+  over HF in third-party form (`}FROM>APRS,TCPIP,K1AJD-6*:...`); never from a station already on HF, never
+  NOGATE / RFONLY / TCPXX, once per message in 30 minutes. Mail-waiting notices (p67) also go out on HF to
+  such a station (and still do with RF only on). Off by default.
+- **HF beacon comment** (Modems page): a comment used only by the HF beacon; APRS-IS and VHF keep Station
+  Info's.
+- HF reach panel: *When it works* chart (frames heard and iGate reports by UTC hour, beacon ticks), beacons
+  sent, share that reached an iGate, messages gated to HF, iGate states. `includes/hf-reach.php` shared
+  summary (`bpq-aprs.php?action=hf_reach` now uses it; positions also from the callsign cache).
+- Daily sysop report: an *HF APRS (24 h)* section (heard, heard by, farthest of each, beacons, gated).
+- Live status (`public-status.php`): `hf_aprs` (7 days: counts, farthest, iGates with miles and US state),
+  for a station web site.
+
+### Added (patch 1.6.1-p68, 2026-12-26, asked by K1AJD)
+- **HF reach** on the APRS map: with the 📡 HF filter on, a panel and lines from the station show
+  (green) the stations heard here on VARA HF APRS, including those that sent only a status or message
+  (placed by QRZ / callook.info), and (orange, dashed) the HF iGates that heard this station's HF call,
+  taken from its own packets coming back from APRS-IS with `qAR,<iGate>` in the path. Distance, count
+  and last heard; 24 h / 7 d / 30 d. Kept 30 days in `cache/aprs/hf-reach.json` (bpq-aprs-daemon.py);
+  `bpq-aprs.php?action=hf_reach&days=7`. Manual §10.45.
+
+### Added (patch 1.6.1-p67, 2026-12-26, asked by K1AJD)
+- **APRS mail-waiting notices**: stations on a list (`aprs_mail_notify.calls`) get an APRS message on
+  APRS-IS when personal mail waits for them on the BBS ("K1AJD BBS: 2 msgs waiting for N0CALL. C K1AJD-4
+  …"), once per new message and every `remind_hours` (24) while unread; SSID last heard on APRS when the
+  list has none; 3 tries until acked; shown on the APRS page with sent messages. New
+  `scripts/aprs-mail-waiting.php` (Stalled Mail's pickup list as JSON); thread in bpq-aprs-daemon.py;
+  Admin > Settings > APRS mail-waiting notices. Manual §10.44.
+
+### Added (patch 1.6.1-p66, 2026-12-26, asked by K1AJD)
+- Public Modems view (Station > Modems for visitors, `bpq-modems.html`): an **HF modems** panel for VARA
+  HF, Data2G and Mercury: state (ready / in a session with CALL / not linked), stations heard on each
+  modem's LinBPQ port today (green = connected), the radio's frequency, band and TRANSMITTING, and the scan
+  list in force. New switch *show the HF modems* on the admin Modems page's Public view bar (on by default
+  while the public view is on). Built at most every 15 s. Still no addresses, ports, settings, pictures or
+  waterfalls. `includes/station-status.php`: `ps_special_ports()` / `ps_hf_ports()`.
+
+### Fixed (patch 1.6.1-p65, 2026-12-26, reported by K1AJD)
+- Admin > Visitors: a site's colour depended on which sites had visits in the period (with no dashboard
+  views, "map" took dashboard's green). Now fixed: dashboard green, map blue, www orange.
+
+### Added (patch 1.6.1-p64, 2026-12-26, asked by K1AJD)
+- Connect Watchdog: **hold until heard from.** A partner paused again with no contact since its last pause
+  (`hold_after`, default 2 pauses in a row) stays paused until it contacts the BBS (any good session, RF or
+  internet), at most `hold_max_days` (default 7), instead of being tried again every `pause_hours`. Saves
+  airtime on a partner that is off the air. ⚙ Dashboard Settings → Watchdog has both settings; RF
+  Connections, System Audit and phone alerts show "until it calls in"; the BBS message says so.
+
+### Fixed (patch 1.6.1-p63, 2026-12-26, reported by K1AJD)
+- VARA HF APRS transmitted under the APRS callsign (e.g. K1AJD-1) instead of the HF callsign set on the
+  Modems page: the APRS service never read that field (since p24). It now does.
+- VARA HF APRS transmit needs either the APRS frequency (*Only when the radio is on*) or the new tick "this
+  radio stays on the APRS frequency"; with neither, nothing is sent and the panel says why. The box's grey
+  example text ("e.g. 10.1482") could be mistaken for a value, so a beacon went out with no frequency check.
+
+### Fixed (patch 1.6.1-p62, 2026-12-26, reported by K1AJD)
+- Admin > Visitors counted data endpoints (geomag-proxy.php, solar-proxy.php, station-storage.php…) and
+  scanners' probes answered by a catch-all (/mcp/, /webui/, /geoserver/web/, random .html) as page views.
+  Now a view counts only for a real page in the web root: an .html/.htm file, a .php file that outputs a
+  web page, or a folder with an index. `visitor-stats.py --rebuild` removes such views already kept (the
+  patch runs it once).
+
+### Added (patch 1.6.1-p61, 2026-12-26, asked by K1AJD)
+- **Admin > Visitors**: page views on the station's web sites per day and site, which pages, where visitors
+  are (city / region / country, on a map), where they came from (referring site) and phone vs computer;
+  Today / 7 / 30 / 90 days, latest 100 visits. `scripts/visitor-stats.py` (`visitor-stats.timer`, every
+  10 minutes, root) reads nginx's access logs (found with `nginx -T`; follows logrotate) and leaves out
+  robots, API calls, assets, errors and the LAN. **No IP addresses or browser strings are kept**: the place
+  comes from the free DB-IP City Lite database on the station (CC BY 4.0, downloaded monthly to
+  /var/lib/bpq-dashboard/geo/, read by the new `scripts/mmdb_lite.py`, no extra package), and visitors
+  get an id hashed with a salt thrown away each day. Page views kept `visitor_stats.keep_days` (90),
+  daily totals for good. Admin > Settings > Visitors (on/off, days, LAN, addresses never counted).
+- **`sv.php`**: counts a web site hosted elsewhere: its pages load `/sv.php?s=www&p=/page.html&r=…`
+  (answers 204, stores nothing; nginx's log records it).
+- **VARA HF APRS: transmit only on the APRS frequency.** Station > Modems > VARA HF APRS > "Only when the
+  radio is on (MHz)" + flrig address: frames wait until flrig reports that frequency and are sent in the
+  first 8 s after the radio is seen arriving there (a radio there 45 s or more is parked: any time), so a
+  radio LinBPQ scans never sends APRS on a forwarding channel.
+
+### Changed (patch 1.6.1-p61)
+- `network-snapshot.php`: where the default PHP has no GD (e.g. php8.3 default, php8.3-gd would replace
+  php8.3-fpm), it re-runs itself with another installed `/usr/bin/phpX.Y` that has GD, WebP and pdo_mysql.
+- Nav 2026-12-26-1 (Visitors in the Admin menu). System Audit: visitor-stats.timer, data/visitors.json closed.
+- install.sh asks about visitor counting (default yes); update.sh installs the timer.
+
+### Added (patch 1.6.1-p60, 2026-12-25, asked by K1AJD)
+- Network map picture for a home page: `scripts/network-snapshot.php` (`network-snapshot.timer`, every 30 min
+  at :07 and :37, as the web user) reads what the live TPRFN map reads (network-api overview and
+  all_stations, callsign-lookup positions) and draws it the same way (hubs blue, stations yellow, lines by
+  average S/N and thicker for more sessions) over an OpenStreetMap background fetched once and kept 30 days,
+  with the OSM credit and the time drawn on it. Output `img/network-snapshot.webp` (about 30-60 KB) and
+  `img/network-snapshot.json`. Off with `network_snapshot.enabled = false` (Admin > Settings > Network map
+  picture); does nothing where the network map's syslog isn't present. Log: network-snapshot.log.
+
+### Changed (patch 1.6.1-p59, 2026-12-24, asked by K1AJD): install.sh and update.sh brought up to date
+- install.sh: the opening overview lists the optional features it will ask about. New questions, each
+  explained before the answer and changeable later on Admin > Settings: **daily sysop report** (default
+  Yes), **live status for your own web site** (default No), **HF path test** (default No; Yes starts it
+  watch-only). The NWS question describes withdrawal and call-area posting and asks **when to post**
+  (urgent at once + digests at 06:00 and 18:00, recommended; or each alert as issued); config.php gets
+  `digest_times`, `daily_report`, `public_status` and `hf_path_test`. Installs and enables
+  `hf-path-test.timer`. The summary lists every optional feature as on/off/watch-only (NWS, phone alerts,
+  daily report, live status, HF path test, VarAC page, BBS Mail, backups, firewall), adds Settings and
+  Partner Link Health to the page list, and says most options are easier to change on Admin > Settings.
+- update.sh: installs `hf-path-test.timer` on stations that lack it; makes sure the web user can write
+  `data/` and `cache/` (Admin > Settings saves to data/); reads config.php with Admin > Settings changes
+  laid over it, as the dashboard does; ends with the optional features and their state, pointing to
+  Admin > Settings.
+- System Audit: warns when the HF path test is on but its timer is missing or stopped, and when Admin >
+  Settings can't save (data/ not writable). Install Check lists the Settings and Link Health files.
+- Admin > Settings: the NWS digest times and changes-bulletin defaults now show the real defaults
+  (none: every alert posts as issued), not 06:00/18:00 and 60 minutes.
+- User Manual: installer question table (phone alerts, daily report, live status, HF path test, NWS
+  timing) and what update.sh now reports.
+
+### Changed (patch 1.6.1-p58, 2026-12-24, asked by K1AJD): documentation brought up to date (p51-p57)
+- User Guide: §23 retitled "LinBPQ, forwarding, partner and settings pages" (HF path tests, Settings);
+  live status additions (p53, p54) and `network-api.php?action=today`; `hf-path-test.timer`; where
+  settings are kept (settings-overrides.json, hf-path-test.json); URL table. User Manual: contents list
+  completed to §10.41 (10.31/10.32 order fixed), "Patches since v1.6.1" in What's New, §10.4 Weather page
+  fetched by the server, §10.23 pointers, Quick Reference timers and data files. README feature list
+  (Forwarding Check, daily report, Bulletin Rejects, HF Airtime, Partner Link Health, HF path test,
+  Settings, NWS and live-status additions). SECURITY.md items 11, 13 (Settings), 14 (HF path test).
+  Maintenance page: Admin Settings, HF path test and Live status sections; NWS section brought up to
+  date. Log Viewer lists hf-path-test.log and settings.log. config.php.example header. Both PDFs rebuilt.
+- Admin > Settings: settings that already have their own editor whose saved file wins over config.php
+  (Connect Watchdog, sound modem, VARA HF KISS, live MHeard) are no longer on the page, so a change there
+  can't be silently overruled; a "Set on another page" card points to each editor. The search box also
+  matches current values ("tornado" finds the NWS lists) and now hides rows that don't match.
+
+### Added (patch 1.6.1-p57, 2026-12-24, asked by K1AJD)
+- Admin > Settings (`admin/settings.php`): change about 100 config.php options from the browser, in
+  groups (Station, Pages and features, Live status, Phone alerts, Daily report, NWS posting, HF path
+  test, link probe, Stalled Mail, APRS and packet ports, Modems, BBS mail), with a search box,
+  on/off switches, checked numbers and lists, where each value comes from (changed here / config.php /
+  default), when a change takes effect, and "Use config.php" to undo a change.
+- Changes are saved to `data/settings-overrides.json` and laid over config.php by every config reader
+  (`includes/station-config.php`, `includes/bootstrap.php`, `scripts/bpq_db_config.py`). config.php is
+  never written and the web server needs no write access to it. Only the settings listed in
+  `includes/settings-schema.php` are applied, and only values that pass their checks, so the file can
+  never set passwords, tokens, the ntfy topic, the database or BBS login, hosts, ports, paths or the
+  login/security/CORS settings (those are not on the page either). Each save is logged to
+  `/var/log/bpq-dashboard/settings.log` with the admin user name; the previous file is kept as `.prev`.
+- System Audit checks that `data/settings-overrides.json` is not reachable from the web.
+- Menu version 2026-12-24-2.
+
+### Fixed (patch 1.6.1-p56, 2026-12-24)
+- HF path test: after "Connected to" it now waits (up to 30 s) for the far end's greeting and prompt
+  before sending B, so the bye reaches the partner's BBS prompt instead of arriving mid-banner; the
+  partner's SID is kept in the result. First live test on ARSSYSTEM: K7EK on 30 m answered in 8 s.
+
+### Added (patch 1.6.1-p55, 2026-12-24, asked by K1AJD)
+- HF path test (`scripts/hf-path-test.py`, `hf-path-test.timer` every 15 min, runs as root): each forwarding
+  partner whose connect script has an HF line gets a short test connect when it has had no successful HF
+  session for 24-36 hours. Only the HF part of the partner's own script is run at the node (ATTACH, RADIO,
+  C, one line at a time), in the TIMES window in force and only on dial frequencies inside the 97.221(b)
+  segments; NET/ROM, AXIP and telnet lines are skipped. "Connected to" passes and it says B and hangs up
+  (no mail moves); "Channel is busy" is retried after a few minutes, not counted as a failure; a failed
+  connect is retried at least 3 h later on another band where the script has one. One test per run, at
+  most one an hour and 8 a day. Phone alert (config.php notify) after 2 failures in a row and when the
+  path comes back. Off until `hf_path_test.enabled`; watch-only until `hf_path_test.live`.
+- Admin > Partner Link Health: HF path tests table (status, last HF proof, last test and its answer, next
+  test due, the HF slots used; out-of-segment slots struck through).
+
+### Added (patch 1.6.1-p54, 2026-12-24, asked by K1AJD)
+- `public-status.php` adds, for the station's own web site: `on_air.since` (when LinBPQ last started,
+  from /proc), `activity.bands` (RF sessions and successes per band, 24 h), `activity.trend` (messages
+  moved per UTC day for 7 days: radio / internet and NET/ROM / not recorded), `activity.airtime` (HF hours
+  per week for 5 weeks, from includes/hf-airtime.php) and `weather` (NWS alerts in force in the states of
+  `nws.auto_post` call_areas / routes / area, counted by kind, plus when the last weather bulletin and
+  digest were posted). NWS is asked at most every 10 minutes (the Weather page's copy is used when fresh;
+  after a failure it waits 5 minutes). Counts and times only.
+
+### Added (patch 1.6.1-p53, 2026-12-24, asked by K1AJD)
+- `public-status.php` (live status for the station's own web site) adds `activity.messages`: messages sent
+  and received in the last 24 hours by medium (VARA HF, Data2G, Mercury, VARA FM, VHF packet, NET/ROM,
+  internet), counting only offers that were accepted. Counts only: no calls, subjects or sizes.
+
+### Added (patch 1.6.1-p52, 2026-12-24, asked by K1AJD)
+- `network-api.php?action=today` also gives `est_messages`, the map's estimated messages since 0000 UTC.
+
+### Added (patch 1.6.1-p51, 2026-12-24, asked by K1AJD)
+- TPRFN network map API: `network-api.php?action=today`, a short public summary since 0000 UTC (sessions
+  logged, hubs active of those configured, most recent completed hub-to-hub session) for a station web
+  site's TPRFN section. Callsigns, counts and times only; readable from another site listed in
+  config.php `cors` → `allowed_origins`.
+
+### Added (patch 1.6.1-p50, 2026-12-24, asked by K1AJD and N3MEL)
+- Admin → HF Airtime: weekly HF hours, idle time (sessions that moved nothing), own calls, data per second
+  on air, and who used the airtime, with flags (mostly idle, not a forwarding partner, called often).
+- Admin → Partner Link Health: per partner and day, RF / internet / outgoing sessions and how many got
+  through; flags one-way RF links (also when they have just started failing), failing calls, silent partners.
+- Forwarding Check: connect-script TIMES gaps and overlaps, with a 24-hour bar per partner
+  (`forwarding-review.py` saves the TIMES windows only).
+- Menu cache-bust: NAV_VERSION and every page's `bpq-nav-loader.js?v=` raised to 2026-12-24-1.
+
+### Fixed (patch 1.6.1-p50)
+- Weather page "Failed to fetch alerts" in some browsers (N3MEL): the alerts now come from this server
+  (`nws-alerts-proxy.php`, fetched at most once a minute, cached, last good copy shown with its age when
+  NWS does not answer, about 95 % smaller); the browser no longer contacts api.weather.gov.
+
+### Added (patch 1.6.1-p49, 2026-12-23, asked by K1AJD)
+- NWS auto-post `withdraw_when_over` (default `['Tornado']`): a posted tornado bulletin is killed on this BBS
+  once NWS says the alert is over (cancelled, expired, ended; extensions followed), so a copy still queued
+  for a slow or RF partner is never forwarded late. `sendMessage()` now returns BPQ's message number and BID.
+
+### Changed (patch 1.6.1-p48, 2026-12-23, asked by K1AJD)
+- NWS digests grouped by state with a heading each; zone-based watches now say which state each zone is in
+  (from the UGC codes), alerts spanning states listed under each with that state's areas, areas outside the
+  region left out; same event and end in a state on one line, identical alerts counted ("2 alerts").
+  Changes bulletins prefix areas with the state and count identical lines.
+
+### Added (patch 1.6.1-p47, 2026-12-23, asked by K1AJD)
+- Admin → Bulletin Rejects: per partner (or all) and period, how many offers this BBS made were rejected as
+  already held, the addresses rejected most, which routing box (TO, AT, Flood HR) sends each, and what to
+  remove; emergency/net traffic left out of the advice; the other direction too. Read-only, from the BBS logs
+  and the Forwarding Review's routing lists. Command-line twin `scripts/bulletin-rejects.py`.
+- Menu cache-bust: NAV_VERSION and every page's `bpq-nav-loader.js?v=` raised to 2026-12-23-1.
+
+### Fixed (patch 1.6.1-p47)
+- `forwarding-review.py` reads linmail.cfg only up to the end of the BBSForwarding section.
+
+### Added (patch 1.6.1-p46, 2026-12-22, asked by N3MEL)
+- NWS auto-post `changes_every_minutes` (with digests): between the full digests, a short bulletin
+  per region of what is NEW, has a CHANGED END TIME or ENDED/CANCELLED, at most that often and only
+  when something changed, instead of re-sending every active alert (each re-send would be a new
+  bulletin with a new BID, flooding every BBS).
+- Digests and changes follow NWS updates: the fetch now includes update messages; single bulletins
+  are still first issues only. An extended warning shows its new end; a cancelled one shows as ended.
+
+### Added (patch 1.6.1-p45, 2026-12-22, asked by N3MEL)
+- **Daily sysop report** (`scripts/daily-report.php`, `daily-report.timer` 06:40): one private BBS
+  message with what needs attention: System Audit warnings, LinBPQ starts and Node Debug items,
+  failing phone-alert checks, RF partners that never got through, forwarding and duplicates,
+  Stalled Mail, Forwarding Check, White Pages records going out tonight; fine areas get one OK line.
+  On by default (`daily_report`); Stalled Mail's own daily message is folded into it.
+- **NWS auto-post**: several regions (`call_areas` by FCC call district to `WX@RN{n}BBS`, and
+  `routes` of your own), extra copies of chosen events (`also`, e.g. Tornado Watch to `WX@USA`),
+  urgent kinds posted at once with a per-region digest for the rest (`immediate`, `digest_times`),
+  and long alerts shortened to `max_bytes` keeping WHAT/WHEN/IMPACTS with a link to the full text.
+  Each state is fetched once; a state that fails no longer stops the others. A single-state set-up
+  works as before.
+- White Pages Check: a region name longer than 6 characters (#CENTRAL) is a warning, not an error.
+
+### Added (patch 1.6.1-p44, 2026-12-21, asked by N3MEL)
+- White Pages Check: a **Fix** button beside each suggested fix. It saves the suggestion through
+  BPQ's own web White Pages editor on 127.0.0.1 (the requests BPQ's Mail Mgmt page makes), keeps
+  every other field as BPQ has it, refuses anything but the page's own suggestion or a record that
+  changed since, reads the record back to confirm, and logs each fix in wp-fix.log. WP.cfg itself
+  is still never written.
+
+### Added (patch 1.6.1-p43, 2026-12-21, asked by N3MEL)
+- White Pages Check: a **Suggested fix** for each record where the mistake is a plain slip
+  (whole mail address, spaces, small letters, empty parts, a hierarchy missing its continent
+  that other records complete), with **Copy** and **Copy call** buttons, a how-to box and a
+  link to BPQ's own web pages, where the fix is saved. The dashboard still never writes WP.cfg.
+
+### Added (patch 1.6.1-p42, 2026-12-21, asked by K1AJD and N3MEL)
+- **Admin → Forwarding Check** (`admin/forwarding-check.php`, `includes/forwarding-check.php`):
+  errors for stray spaces or empty parts in routing lists, `@` in TO/AT calls and connect-script
+  frequencies outside the §97.221(b) automatic-control segments; warnings for duplicate personal
+  routes, switched-off partners holding routes and partners that never call in with Request
+  Reverse off; notes for catch-all routes and fast Request Reverse polling. **Where would this
+  message go?** traces an address through aliases, TO calls, AT calls and routes. System Audit
+  finding *forwarding-config*; menu entry under Admin.
+- `scripts/forwarding-review.py` also saves the BBS name, HRoute and Aliases (`bbs`).
+- **Stalled Mail → Read the BBS now** (asked by N3MEL): shows the last full read and asks the
+  message-text job for a full read on its next run (flag file, at most every 15 minutes).
+
+### Fixed (patch 1.6.1-p42)
+- RF Connections: incoming HF VARA connects were stored at the centre frequency BPQ's BBS log
+  gives (dial + 1.5 kHz) while outgoing ones were dial, so one channel showed as two (7.1032 and
+  7.1047) and the report's segment check flagged the centre values. Stored and shown as dial now;
+  the patch fixes up to 400 days of rows once (`parse-vara-log.py --fix-centre-freq`).
+- Hub RF forwarding report: rows split into *you called* and *they called*, and the connect-script
+  notes judge only your own calls; "best" picks ranked by the Wilson lower bound, so 3 of 3 no
+  longer beats 128 of 145.
+- Shared menu: the loader's NAV_VERSION and every page's `?v=` are the same again (2026-12-21-1),
+  so browsers fetch the new menu and System Audit's check passes.
+
+### Changed (patch 1.6.1-p41, 2026-12-21, asked by K1AJD)
+- RF Connections → Propagation report, now the *Hub RF forwarding report*, reworked for
+  stations whose forwarding goes over the internet first:
+  - **From / To** dates (and 7 / 30 day shortcuts) instead of a fixed 7 days; the trend
+    compares with the period of the same length before. Message counts fall back to the
+    byte estimate (and say so) when the period is older than the message records the page holds.
+  - New **Partner RF check**: per partner, band and frequency, connected/tried in each
+    4-hour UTC block with S/N and last connected; cells under 3 tries greyed. Notes compare
+    with the partner's connect script (TIMES and RADIO only) and flag frequencies outside
+    the §97.221(b) automatic-control segments.
+  - Recommendations need 5 tries (3 per time block) and show the counts; a note when the
+    period has under 20 RF tries.
+  - Removed the Station × Band matrix, Time of Day table and Summary Metrics box (the new
+    check, the heatmap and the cards show the same).
+  - Fixed: the location line always said °N/°W; the footer had v1.6.1 fixed in; the report
+    turned unreadable pieces in dark mode (it now stays light, as printed).
+- `scripts/forwarding-review.py` also saves each partner's RF plan (`radio`: TIMES windows
+  and RADIO frequencies only, never logins or the rest of the script);
+  `rf-connections-api.php?action=radio_plan` serves it.
+- Install docs: VarAC Gateway POP3 *Allow Remote Access*, firewall examples, one gateway per
+  station; Stalled Mail note on killed messages; install.sh writes `pages.varac_gateway => false`.
+
+### Added (patch 1.6.1-p40, 2026-12-20, asked by K1AJD)
+- RF Connections map: each station's popup (dot and line) lists the
+  frequencies used with that station, most-used first, with connected ✓
+  and failed ✗ counts for each, in place of the single "Primary Freq".
+  Mercury, Data2G and VHF popups list them too, and "Last" says which
+  frequency the last connection was on.
+
+### Fixed (patch 1.6.1-p39, 2026-12-16, found by K1AJD)
+- White Pages Check: two-letter continent codes (NA, SA, EU, AS, AF, OC,
+  AN) are accepted; `ZL2BAU.#79.NZL.OC` was wrongly flagged.
+
+### Added (patch 1.6.1-p38, 2026-12-16)
+- **Admin → White Pages Check**: the records in LinBPQ's White Pages
+  (WP.cfg) that look wrong (a home BBS that is a whole mail address such as
+  `VA2CAT@VA2RIZ.#LAN.QC.CAN.NOAM`, spaces or empty parts, no BBS call at
+  the start or continent at the end, odd callsigns, future dates), with
+  those going out in the next nightly WP update listed first. Read-only;
+  the fix is in BPQ's Mail Mgmt → White Pages. System Audit warns when a
+  bad record is about to go out.
+
+### Changed (patch 1.6.1-p38)
+- Stalled Mail ignores White Pages updates (TO `WP`) by default; they are
+  BBS housekeeping, not mail anyone waits for (`'ignore_to' => []` lists
+  them again).
+
+### Fixed (patch 1.6.1-p38, 2026-12-16, found by K1AJD)
+- VHF path history: a test connect the far end hangs up straight away
+  (KP2L-10's gateway program down) was a red "error" (Connection reset by
+  peer). It is now recorded as connected and shown as an amber ✓! ("far end
+  hung up at once"), with a count beside the test-connect totals.
+- Telnet Client: when the web login is fine and the Telnet helper answers
+  but the live connection is blocked on the way (Firefox's built-in VPN, a
+  work or hotel proxy), the page now says so instead of "is the telnet
+  daemon running?".
+
+### Added (patch 1.6.1-p37, 2026-12-15, asked for by K1AJD)
+- **Stalled Mail: Why it's stuck.** For each message, from the BBS logs:
+  how many times it was offered to a partner and the last answer (took
+  it, refused, later, no answer) or *never offered*; the partner that
+  should take it (the @BBS, ATCalls, TOCalls or longest HRoutesP match in
+  linmail.cfg), whether it is switched off or paused, and its last
+  connect; *No partner takes …* when no route matches. For mail waiting
+  for pickup: the user's last connect. Counts of *never offered* and *no
+  route* above the list and in the daily summary (BBS and phone).
+- Forwarding Review saves the partners' routing lists (TOCalls, ATCalls,
+  HRoutes, HRoutesP, Enabled) in its JSON, so the route check works where
+  the web user can't read linmail.cfg.
+
+### Added (patch 1.6.1-p36, 2026-12-15, suggested by N3MEL)
+- **Admin → Stalled Mail**: personal and NTS messages still undelivered
+  after 15–30 days (BPQ status N, or H held), sorted into *waiting to
+  forward*, *waiting for pickup* and *held*, with message numbers, ages and
+  the @BBS; ages adjustable on the page. Settings: config.php
+  `'stalled_mail'`.
+- **Daily summary** (`stalled-mail.timer`, `scripts/stalled-mail-report.php`):
+  when anything is stalled, a BBS message to the sysop and, with phone
+  alerts set up, a short ntfy message.
+- **Forwarding Review** shows the stalled-mail counts with a link.
+- User Guide (Admin pages), User Manual §10.29, Maintenance → Station tools.
+
+### Changed (patch 1.6.1-p36)
+- The message-text job stamps `bbs_status_at` on every message it lists
+  (it said "last seen in a listing" but changed only with the status),
+  keeps the @BBS in the new `bpq_messages.bbs_at`, records when its full
+  LP/LT pass finished, and keeps up to 1,000 personal and NTS messages from
+  that pass (was 200).
+- Patches travel mail-safe: Windows batch files as `NAME.bat.txt` (renamed
+  back on install, like `NAME.js.txt`), and the VarAC Gateway Windows
+  package is built on the station instead of shipping a zip inside the
+  zip. p35 bounced off a partner's mail server for both.
+
+### Fixed (patch 1.6.1-p36, 2026-12-13, found by K1AJD)
+- Admin → VarAC Gateway: *VarAC → BBS* (and *Last seen working*) no longer
+  count replies that quote the gateway's footer (subjects starting "Re:").
+
+### Added (patch 1.6.1-p35, 2026-12-13)
+- **VarAC Gateway** (optional add-on): Glenn N3MEL's BPQ <-> VarAC VMail
+  Gateway 1.0.4 (MIT licence, used with his agreement) in
+  `tools/varac-gateway`, with:
+  - **Admin → VarAC Gateway**: BPQ POP3 check, the gateway's service and log
+    when it runs here, its traffic from the BBS messages (VARAC: mail, mail it
+    posted, VARNET bulletins), setup steps, and a Windows package download.
+    Off until config.php `'pages' => ['varac_gateway' => true]`; settings in
+    `'varac_gateway'` (config.php.example).
+  - `install-linux.sh` + `varac-gateway.service` for running it on the BBS
+    computer (/opt/varac-gateway, user varacgw).
+  - User Guide (Admin pages), User Manual §10.28, Maintenance → Station tools.
+
+### Fixed (patch 1.6.1-p34, 2026-12-13, found by K1AJD)
+- Winlink sessions read while still open got 0 bytes for good: the CMS log
+  parser saved the session at its *Connected* line and skipped it on later
+  runs (INSERT IGNORE), so the *Disconnected … Bytes Sent* line never reached
+  the database. It now fills in the bytes, end time and duration on the next
+  run. The patch re-reads the CMS logs once to repair earlier sessions.
+  Affects RF Connections → Winlink by RF and System Logs' Winlink figures.
+- Winlink by RF shows — (not 0 B) and *open* for a session whose end isn't in
+  the log yet, with a note under the tables.
+
+### Changed (patch 1.6.1-p33, 2026-12-13, documentation check asked by K1AJD)
+- Admin → Maintenance: the Modems section covers the VARA HF APRS, ARDOP and
+  open-hf-2800 panels (p24–p29) with a check for open-hf; Log parsers starts
+  with tools/ensure-log-parsers.sh; new section **Station tools** with
+  support-report.sh, modem-compare.py, rebuilding the Forwarding Review now,
+  and the bpq-apps node commands.
+- "Admin → Modems" corrected to **Station → Modems** wherever it is still
+  shown: install.sh and update.sh messages, System Audit's relay findings,
+  the firewall page's port label, the User Manual's current sections (the
+  release notes keep the old name), and comments.
+- User Guide §22: the *running but not enabled* warning (p29). User Manual
+  §10.26 *Node commands for visitors: bpq-apps* and §10.27 *modem-compare*.
+  README: Forwarding Review, Winlink by RF, the newer Modems panels and the
+  station tools.
+- tools/bpq-apps 1.2: now part of the dashboard's tools. install.sh takes
+  the callsign and the location (rounded to about 1 km) from config.php
+  instead of K1AJD's built-in values; WX says so when no location is set.
+  An installed bpq-apps keeps its settings until install.sh is run again.
+
+### Changed (patch 1.6.1-p32, 2026-12-13)
+- RF Connections: **Winlink by RF** is now a tab in the details box, next to
+  Forwarded messages, with its session count on the tab (asked by K1AJD).
+- Winlink by RF follows the page's periods exactly: *Today* starts at
+  00:00 UTC (it showed the last 24 hours), 7 days = today and the 6 UTC days
+  before, and so on. The API answer now includes `since`.
+
+### Added (patch 1.6.1-p31, 2026-12-12)
+- Admin menu: **TPRFN Plan Feedback**, the admin page of the
+  tools/tprfn-feedback add-on (sysops' answers to the TPRFN Forwarding Plan).
+  Shown only where the add-on is installed (station-info.php lists it in
+  pages_off when admin/tprfn-feedback.php is missing).
+- tools/tprfn-feedback 1.0.1 (separate download, not in the patch): the
+  admin page has the dashboard menu bar.
+
+### Added (patch 1.6.1-p30, 2026-12-12)
+- RF Connections: a **Winlink by RF** card below the forwarding partners.
+  Winlink (CMS) sessions that came in over the air in the chosen period:
+  sessions, stations, bytes to and from Winlink, a per-station table (how
+  it came in, bytes each way, last session) and the latest sessions with
+  their band. Other CMS sessions (Telnet clients, own polls) are counted
+  on a line below. New read-only API action `rf-connections-api.php?action=cms`:
+  the CMS log's sessions (`rms_connections`) matched to the same station's
+  RF session within 5 minutes. Asked for by K1AJD.
+
+### Added (patch 1.6.1-p29, 2026-12-12)
+- System Audit: a dashboard service that is running but not enabled gets a
+  warning ("won't start after a reboot", fix: systemctl enable). N3MEL's
+  bpq-aprs didn't come back after a reboot (2026-12-10).
+- Station → Modems: a status panel for open-hf-2800 (NT7S's beta HF modem,
+  which LinBPQ drives as a VARA port and which has no window). Read from the
+  modem's local API (STATUS and GET_HEARD only; cached 4 s): LinBPQ link,
+  session and peer, busy/clear, CAT frequency, speed level, last S/N, the
+  unattended band limits and their blocks, bursts, audio input drops,
+  transmitter check, stations it decoded (24 h) and LinBPQ's heard list for
+  the port. Its port no longer shows as a second "LinBPQ port attached" pill
+  on the VARA HF window panel. New includes/openhf-status.php; config.php
+  'openhf' (optional). Not yet: its sessions on RF Connections and in
+  bpq-apps HEARD/TODAY (VARA's log parser doesn't see them; a parser for the
+  modem's session log waits for a real session to test with).
+
+### Added (tools, 2026-12-11; not part of a patch yet)
+- tools/bpq-apps 1.1: LinBPQ node commands for Telnet/RF users, served on
+  127.0.0.1 through the Telnet port's CMDPORT: PROP (solar and band
+  conditions), HUBS (TPRFN hubs and links from hubs.txt), WX (NWS forecast
+  and alerts), HEARD (RF contacts, last 24 h) and TODAY (mail and RF
+  sessions, last 24 h; SELECT-only database login). Installed at K1AJD.
+  Parked for later: a FORMS command for N3MEL's PKTNET forms.
+
+### Added / Fixed (patch 1.6.1-p28, 2026-12-08, from KE4QCM's install)
+- tools/ensure-log-parsers.sh: adds /etc/cron.d/bpq-dashboard when it is
+  missing on a station with a database (KE4QCM had none, so RF Connections,
+  Traffic and System Logs never updated). Never changes an existing file;
+  runs as the web user (never root); warns when cron isn't running. Run by
+  update.sh (new *Log parsers* check) and by this patch.
+- tools/support-report.sh: a *File system errors (last 7 days)* section
+  (EXT4 errors, "Structure needs cleaning", I/O and SD card errors, a
+  read-only root) with a plain warning when any are found (KE4QCM's SD card).
+- p28 is cumulative (p1-p27 and this). Restarts bpq-aprs.
+
+### Changed (patch 1.6.1-p28)
+- Forwarding Review: a 7-day period beside 30 and 60 (forwarding-review.py
+  WINDOWS 7/30/60), so a linmail.cfg change shows sooner (K1AJD). The page
+  explains that each period counts back from today and is remade daily; when
+  linmail.cfg was last saved inside the chosen period it says how many days
+  from before that are still counted, and points to 7 days; 7 days carries a
+  note that its numbers are small. Tested: script with sample logs; page with
+  a mocked review (30/60 and 7-day notes).
+- Node Debug: LinBPQ writes NodeDebuglog_YYMMDD.log only from version
+  6.0.25.40 (2026-09-05, CommonCode.c Debugprintf); older LinBPQ sends the same
+  messages to syslog (ident LINBPQ) and never writes the file (found with
+  N3MEL). The page's empty message, install.sh / update.sh's *Node debug log*
+  check (now also looks for LINBPQ lines in the journal), USER-GUIDE and
+  USER-MANUAL say so.
+
+### Added (patch 1.6.1-p27, 2026-12-08, asked by N3MEL)
+- Station → Modems: a status panel for each ARDOP port (DRIVER=ARDOP;
+  N3MEL's port 12 had none): ADDR address, LinBPQ's link to it, ardopc when it
+  runs here, last heard and today's stations (MH). bpq_linbpq_ports() now
+  reads ARDOP ports' ADDR as tnc_host/tnc_port. Tested: parser with N3MEL-style
+  block; panel rendered in the browser from a mocked overview.
+- p27 is cumulative (p1-p26 and this). Restarts bpq-aprs.
+
+### Fixed (patch 1.6.1-p26, 2026-12-07)
+- APRS map: the 📻 RF filter showed no stations after p25 (N3MEL). The new
+  HF line broke the filter's if/else chain, so 'rf' fell through to the
+  station-type test and hid everything. Tested: RF, HF, WX and All filters.
+
+### Added (patch 1.6.1-p26)
+- tools/modem-compare.py: read-only VARA HF vs Data2G report (sessions,
+  success, failure reasons, band, waveform, SNR bands, per partner, both-modem
+  partners, hour, week, messages by medium) plus a sessions CSV, both in /tmp,
+  addresses masked. Speeds over link-up time (Data2G link_sec).
+- p26 is cumulative (p1-p25 and this). Restarts bpq-aprs.
+
+### Added (patch 1.6.1-p25, 2026-12-07, asked by N3MEL)
+- APRS page → Message: **Send via** Automatic (as before), APRS-IS only,
+  VHF radio only, VARA HF only, or All; only the ways that are ready are
+  offered (bpq-aprs.php stations 'send_via'). A radio chosen here sends
+  whether or not the station was heard on it ('manual' frames), up to 3
+  tries until acked (VHF 60 s, HF 180 s apart); sent.json keeps 'via'.
+- Station → Modems → VARA HF APRS: **📡 Beacon on HF now** (admin,
+  confirmation; at most every 2 min; held like any HF frame while LinBPQ
+  has a BBS session; the hourly HF beacon counts from it). modems-api
+  beacon_now&src=hf, cache/kiss-hf/beacon-now.json.
+- APRS Map: separate **📡 HF** filter beside **📻 RF** (VHF/UHF); stations
+  carry RF / HF chips (vhfTs / hfTs); the status line shows the HF link.
+  The RF button and the HF button each appear when that modem is set up.
+- Automatic sending counts VARA HF too (cache/aprs/hf-heard.json).
+
+### Fixed (patch 1.6.1-p25)
+- VARA HF APRS panel said "No news from the APRS service" after 90 s on a
+  quiet band: the KISS listener only rewrote its status when something
+  happened. It now writes it every 30 s regardless (N3MEL, first night).
+- Install Check read root's crontab with plain sudo, which asked for the
+  web user's password when the support report ran it (KE4QCM); now sudo -n.
+- bpq-vara on a station with no VARA HF port (VARA FM only) exited and was
+  restarted every 10 s for good (49,000 restarts on KE4QCM, journal full).
+  It now says so once and waits, checking bpq32.cfg every 10 minutes.
+- p25 is cumulative (p1-p24 and this). Restarts bpq-aprs.
+
+### Added (patch 1.6.1-p24, 2026-12-06, asked by N3MEL and K1AJD)
+- **APRS over VARA HF's KISS port** (scripts/kiss_listener.py, run by
+  bpq-aprs): listens to VARA HF's KISS interface (the one PinPoint /
+  APRSIS32 use) alongside LinBPQ. APRS heard on HF goes onto the map and
+  messages to the station or its HF callsign into the inbox (HF tag).
+  Optional receive-only iGate from HF (messages, or everything) to
+  APRS-IS; never messages to the station itself. Optional transmit (admin,
+  control-operator tick): acks, the station beacon every 30 min-4 h
+  (default 60), messages to stations heard on HF, auto-reply; held while
+  LinBPQ's BBS log shows a session open, acks older than 5 min dropped,
+  4 frames a minute, no path, never relays or sends EMAIL-2/SMSGTE
+  replies back over HF. Station → Modems: *VARA HF APRS* panel (settings,
+  status, held count, iGate count, packet monitor); modems-api src=hf;
+  data/kiss-hf-settings.json over config.php 'kiss_hf'. LAN only.
+- RF Connections → Messages: the Via badge for VARA HF sessions reads
+  **VARA HF** (was **RF**), beside Mercury, Data2G and VARA FM.
+- Docs: User Guide §23 Modems, §8 inbox tag, §25 bpq-aprs, §26 settings,
+  §28 limitation; User Manual §10.25; config.php.example 'kiss_hf'.
+- p24 is cumulative (p1-p23 and this). Restarts bpq-aprs.
+
+### Added (patch 1.6.1-p23, 2026-12-05, found on ARSSYSTEM)
+- Phone alerts: **USB devices gone.** station-watch learns the USB sound
+  cards (/proc/asound/cards, USB-Audio) and USB serial ports
+  (/dev/serial/by-id) the station has, and alerts when one seen in the last
+  7 days is missing for grace_minutes, and again when it is back. The first
+  run only learns; a device unseen for 7 days is forgotten. Found when
+  ARSSYSTEM's Digirig had been moved to another computer for six days:
+  QtSoundModem kept running and LinBPQ stayed connected to it, so nothing
+  showed a fault while the VHF port heard nobody.
+- Phone alerts: **VHF port silent.** A VHF/UHF packet port (KISS port in
+  bpq32.cfg) that has heard no station (net_heard_history) for
+  notify.vhf_silent_hours (default 12; 0 = off) sends a message at once.
+- watch keys 'devices' and 'vhf_heard'; recovery titles read "... is OK
+  again". User Manual §10.24 table, User Guide §23, Maintenance intro.
+- p23 is cumulative (p1-p22 and this).
+
+### Added (patch 1.6.1-p22, 2026-12-05, asked by K1AJD)
+- Phone alerts are now an install choice. install.sh asks "Send problem
+  alerts to your phone?" (default no); yes makes a private ntfy topic
+  (BPQ-Dashboard-<CALL>-<10 random>), writes it to config.php 'notify',
+  sends a test once the timer runs, and shows the topic and the
+  https://ntfy.sh/<topic> link in Next steps.
+- tools/phone-alerts-setup.sh for stations already installed: makes the
+  topic (or --topic NAME, --server URL), writes config.php 'notify' (backup
+  in /root, read back with PHP, put back on any doubt), installs/starts
+  station-watch.timer, sends a test and prints the phone steps. --show
+  prints the topic again, --off switches alerts off. User Manual §10.24,
+  User Guide §23, Maintenance → Phone alerts.
+- p22 is cumulative (p1-p21 and this).
+
+### Added (patch 1.6.1-p21, 2026-12-05, asked by K1AJD)
+- **Phone alerts (ntfy).** scripts/station-watch.php, run every 2 minutes
+  by station-watch.timer as the web user, checks: LinBPQ's service running
+  and telnet port listening; each radio modem LinBPQ uses connected (VARA
+  HF, Data2G, Mercury, VHF packet; skipped while LinBPQ is down); the radio
+  (rig-history readings under 10 minutes old); forwarding partners paused
+  by the Connect Watchdog; free disk space (dashboard and LinBPQ disks,
+  disk_min_gb or 5%); the database. A problem that lasts grace_minutes
+  (default 10; disk and paused partners at once) sends one message to the
+  ntfy topic, and one when it clears; nothing repeats while it lasts.
+  State in cache/station-watch.json. `--dry-run` shows the checks, `--test`
+  sends a test. Off by default: config.php `'notify' => ['enabled' => true,
+  'ntfy_topic' => '...']` (ntfy_server, ntfy_token, watch, grace_minutes,
+  disk_min_gb, bpq_service). Maintenance → Phone alerts: status, checks,
+  📱 Send a test message (maintenance-api notify_status / notify_test).
+  System Audit: timer installed and running when switched on, topic usable.
+  install.sh and update.sh install the timer. SECURITY.md item 12. User
+  Guide §23 (Phone alerts), §25, §26; User Manual §10.24.
+- public-status.php's checks moved to includes/station-status.php (shared
+  with station-watch); its answer is unchanged.
+- p21 is cumulative (p1-p20 and this).
+
+### Fixed (patch 1.6.1-p20, 2026-12-05, found on ARSSYSTEM)
+- public-status.php showed VARA HF "down" while LinBPQ was connected to it:
+  VARA under Wine takes one client and then stops listening on its port,
+  and a modem counted as ready only when it was both listening and
+  connected. A modem LinBPQ is connected to now counts as ready.
+- p20 is cumulative (p1-p19 and this).
+
+### Added (patch 1.6.1-p19, 2026-12-05, asked by K1AJD)
+- **public-status.php**: live station status for the sysop's own web site
+  (off by default; `config.php 'public_status' => ['enabled' => true]`).
+  JSON: station call / node / grid; node up or down (LinBPQ's telnet port
+  listening); each radio modem (VARA HF, Data2G, Mercury, VHF packet) ready
+  = its TNC or KISS port listening with LinBPQ connected; the radio's
+  frequency, band and transmit state from the rig-history poller (left out
+  when older than 10 minutes); the FLRIG radio's scan list from bpq32.cfg:
+  the time band in force, its frequencies and bands, when it ends and the
+  next band; the last N RF sessions (default 6, last 7 days: time, call,
+  in/out, modem, band, OK/failed), the last good session (30 days) and
+  24-hour counts. Built at most once a minute (cache/public-status.json).
+  Nothing else: no addresses, ports, passwords, paths, errors, message
+  contents, S/N or bytes (SECURITY.md item 11). CORS only for
+  `cors.allowed_origins`. User Guide §23 (*Live status for your own web
+  site*), §26, §30; User Manual §10.23; Install Check lists the file.
+- p19 is cumulative (p1-p18 and this).
+
+### Fixed (patch 1.6.1-p19, found on ARSSYSTEM 2026-12-04)
+- Forwarding Review's "Making a change safely" command started LinBPQ again
+  only if it ran to the end: interrupted during its pause (Ctrl+C, a
+  dropped SSH session, a paste into it), it left LinBPQ stopped (ARSSYSTEM
+  was down 7 minutes). It now restarts LinBPQ from a trap on EXIT / HUP /
+  INT / TERM and ends with 'systemctl is-active'.
+
+### Changed (patch 1.6.1-p18, 2026-12-03, asked by N3MEL)
+- Telnet Client on iPad / iPhone: the on-screen keyboard closes after each
+  command (Enter or Send) so the reply can be read; it stays open after a
+  user name, since the password comes next. A tap on the terminal output
+  closes it too (unless text is being selected). New ⌨ button in the input
+  bar, shown only on touch screens: ⌨↓ = close after each command
+  (default), ⌨ = keep it open; remembered per browser. Desktop unchanged.
+- p18 is cumulative (p1-p17 and this).
+
+### Added (patch 1.6.1-p17, 2026-12-03, asked by K1AJD)
+- Station > Modems > Transmit: **📶 Receive-only iGate**. bpq-aprs-daemon
+  igate(): APRS packets heard on the sound modem go to APRS-IS as
+  SRC>DST,PATH,qAR,<APRS login call>:info (raw info bytes, cut at CR/LF).
+  Only with Transmit on and 'igate' ticked, a verified login, not RF only.
+  Never own packets, third-party ('}'), paths with TCPIP / TCPXX / NOGATE /
+  RFONLY / a q construct, bad callsigns; 30 s duplicate check, at most
+  60 a minute. Nothing from APRS-IS goes on the air. Counters (passed,
+  last, skipped by reason) on the Modems Transmit line and in
+  aprs-daemon.json 'igate'. agw_listener: tx 'igate', the decoded frame in
+  the on_aprs meta, AGWManager.stat().
+- p17 is cumulative (p1-p16 and this).
+
+### Added (patch 1.6.1-p16, 2026-12-03, asked by K1AJD)
+- Station > Modems > Transmit: **Station beacon route**, *APRS-IS and RF*
+  (as before) or *RF first*. RF first: the beacon goes out on the radio
+  only, and digis / iGates carry it to APRS-IS with a real path; APRS-IS
+  is used only when no RF beacon went out within max(interval, 30 min)
+  + 5 min (modem down, send failed), and always with Transmit off.
+  agw_listener tx 'beacon_route'; modems-api cleans it; beacon status
+  says when it last went out on the radio; warning to use it only with
+  the radio on the APRS frequency.
+
+### Fixed (patch 1.6.1-p16)
+- APRS map tracks: fixed digis and home stations drew scribbled 'tracks'
+  from a few metres of position wobble (K1AJD's history: KC1FFA-4 289
+  points within 4 m, KD0M-1 500 within 63 m). The daemon keeps a new
+  track point only after 25 m of movement; the map draws a track only
+  when a station's points cover 500 m. Guide explains path lines vs
+  tracks (a TCPIP* station has no path lines).
+- p16 is cumulative (p1-p15 and this).
+
+### Added (patch 1.6.1-p15, 2026-12-02, asked by K1AJD)
+- Admin > Forwarding Review (admin/forwarding-review.html + -api.php): what
+  each BBS forwarding partner brings and costs over the last 30 or 60 days
+  (selectable, remembered): offers each way and how many were new / taken,
+  messages only that partner had, personal and NTS traffic, connects out
+  with success rate, failure reasons and connects a day, connects in, its
+  linmail.cfg settings. Verdicts with the linmail.cfg lines to change:
+  Disable until reachable, Drop (or keep as a slow outlet), Slow down
+  (FWDNewImmediately = 0, FwdInterval = 3600), Check the link / Keep;
+  check the link, No forwarding; warns when personal mail for an area is
+  routed through a partner (HRoutesP) before suggesting a drop. Safe-edit
+  steps with the station's LinBPQ service and the watchdog's lock; Print /
+  Save as PDF. Built from the ARSSYSTEM forwarding review (61 days of logs).
+- scripts/forwarding-review.py (root, read-only; daily at 04:20 from the new
+  forwarding-review.timer, or by hand with --print): reads log_*_BBS.txt
+  and only harmless linmail.cfg settings (never connect scripts or
+  passwords), writes data/forwarding-review.json (root:<web group> 640;
+  data/ is closed to the web). Thresholds: config.php 'forwarding_review'.
+- Admin menu and Maintenance tile; install.sh and update.sh install and
+  enable the timer and make the first review.
+- p15 is cumulative (p1-p14 and this).
+
+### Fixed (patch 1.6.1-p15, reported by KE4QCM)
+- apply-patch.sh and support-report.sh skip update.sh's backup copies of
+  the dashboard (/var/www/<name>.backup-YYYYMMDD-HHMMSS): with one present,
+  a patch stopped with "found 2 dashboards".
+
+### Fixed (patch 1.6.1-p14, 2026-12-01, reported by N3MEL)
+- Old bulletins came back as new every evening. Cause (from N3MEL's data:
+  daily batches of ~2-week-old numbers first seen at ~20:40, no
+  renumbering): the 03:30 bulletin purge deletes bulletins first seen more
+  than 14 days ago while the BBS still lists them (about a month), so the
+  next full LB archived them again as new and bbs-mail-sync delivered them
+  again. Now:
+  - the purge (timer and Settings button) leaves a tombstone per deleted
+    message in bpq_msg_tombstones (number, type, from, to, subject, BID;
+    created automatically, kept 180 days); msgdb_archive_messages() skips
+    a listed message matching one (fetch log: *purged here already*);
+  - a message whose text shows a tombstoned BID (an old bulletin the BBS
+    took in again once BPQ forgot its BID, N3MEL's 02-Oct EMGSVC as
+    #32234) is dropped, with a tombstone for its new number;
+  - bbs-mail-sync.py doesn't deliver a message whose BID it already
+    delivered for a row that is gone (purged before p14): marked read,
+    not copied;
+  - tools/fix-renumbered-mail.py `--store-dups`: removes second copies
+    (same BID-based Message-ID) from the mail store, keeping the copy
+    saved first, and marks their rows read.
+- p14 is cumulative (p1-p13 and this).
+
+### Fixed (patch 1.6.1-p13, 2026-12-01, asked by K1AJD; reported by N3MEL)
+- Mail renumbered by the BBS no longer comes back as new, whatever kind of
+  renumbering it was. The p7 check only caught a full renumbering (old
+  number above the whole listing); N3MEL's single 10/02 bulletin came back.
+  Now matched by BID (BPQ keeps it when renumbering, never gives two
+  messages the same one): message-db.php msgdb_merge_same_bid(), run by
+  fetch-message-bodies.php as each message's text is saved, folds a row
+  with the same BID, from, to, type and subject into the original (new
+  number moves onto it; read/filed/deleted state and mail-store copy stay;
+  a queued kill is queued again under the new number). bbs-mail-sync.py
+  never delivers a message whose BID-based Message-ID it already delivered
+  for such an original (merges it instead; `--status`/log: *not copied
+  again*). Renumberings are noted (cache/message-bodies-listing.json
+  last_renumber, bbs-mail-sync.json last_same_bid, Dashboard log warning)
+  and System Audit shows *BBS renumbered its messages* for 14 days.
+- tools/fix-renumbered-mail.py `--by-bid`: pairs existing duplicates by
+  BID (single messages, partial renumberings); used by itself when no
+  burst is found.
+- Manual §12: MaxMsgno in linmail.cfg sets when BPQ renumbers (K1AJD's was
+  9900: raised to 60000).
+- p13 is cumulative (p1-p12 and this).
+
+### Fixed (patch 1.6.1-p12, 2026-12-01, asked by K1AJD)
+- Telnet Client: a guest on a phone was turned away at the node login
+  with the right password: the phone keyboard capitalised or autocorrected
+  it (BPQ passwords are case-sensitive; some keyboards ignore
+  autocapitalize/autocorrect="off" on a text box). When BPQ asks for
+  `password:` the input now becomes a real password field (no
+  auto-capitals, autocorrect or word suggestions; dots while typing;
+  placeholder says case-sensitive), and turns back once it is sent, on
+  reconnect or on disconnect.
+- Telnet Client: the BPQ password was kept in the command history, so the
+  up-arrow could bring it back into the box. Passwords are no longer kept.
+- p12 is cumulative (p1-p11 and this).
+
+### Added (patch 1.6.1-p11, 2026-12-01, asked by K1AJD)
+- Telnet Client: **🔑 Log in** for guests. Browsers don't ask for a web
+  login on a WebSocket, so a guest whose /ws/telnet needs the Telnet login
+  (page public, `satisfy any` + .bpq-telnet-auth) was simply refused. The
+  page now checks /ws/telnet (401 = login needed) on load and when a
+  connection is refused, shows a bar with 🔑 Log in, which opens a small
+  window on /ws/telnet where the browser asks; once accepted, the window
+  closes and the page reconnects. Pop-up blocked: log in in the same tab.
+  Manual §11 "Telnet access for a guest".
+- p11 is cumulative (p1-p10 and this).
+
+### Added (patch 1.6.1-p10, 2026-12-01, asked by N3MEL)
+- BBS Mail address book: bulletin addresses and a per-contact message
+  type. bpq_contacts.msg_type (P / B / T / '' = as Write says;
+  sql/2026-12-01-contacts-msg-type.sql, also added by the patch and on
+  first use). A Bulletin contact is GROUP@AREA (PKTNET@USA, WX@ALLUS;
+  group 1-6 letters/digits). Writing to it, from its card or by picking it
+  in To, sets Type (SB / SP / ST) unless the type was chosen by hand;
+  suggestions tag bulletin / NTS contacts; the card shows Send as.
+- p10 is cumulative (p1-p9 and this).
+
+### Fixed (patch 1.6.1-p9, 2026-11-30, found on K1AJD's station)
+- The 🔔 bell counted unread mail that had been deleted in BBS Mail (in
+  Trash, or Trash emptied and waiting to be killed on the BBS) or
+  soft-deleted, so it stayed lit with nothing in the Inbox (two unread
+  Watchdog duplicates from the renumbering). alerts-api.php now skips
+  rows whose mail-store copy is in Trash / (killed) / (gone) and rows no
+  longer archived.
+- p9 is cumulative (p1-p8 and this).
+
+### Fixed (patch 1.6.1-p8, 2026-11-30, reported by N3MEL)
+- VARA FM calls the BBS makes were still missing from the station report:
+  forward scripts attach the port with "ATT 7" (then "C KB3PCY-10"), and
+  parse-vhf-connections.py only knew "ATTACH 7". It now takes ATT / ATTACH
+  and C / CONNECT. The patch re-reads 60 days.
+- Modems: a VARA port whose name says VARA FM (e.g. "VARA FM 145.670") is
+  labelled VARA FM, not VARA HF.
+- p8 is cumulative (p1-p7 and this).
+
+### Fixed (patch 1.6.1-p7, 2026-11-30, found on K1AJD's station)
+- Old and deleted mail came back, some twice: BPQ's BBS renumbered its
+  messages (9xxx -> 1..2057) and the dashboard, knowing messages by number,
+  archived 204 of them again as new; bbs-mail-sync.py copied them into the
+  mail store a second time, and kills queued under the old numbers found
+  nothing. msgdb_archive_messages() now moves a renumbered message to its
+  new number: a listed number not yet archived takes the highest-numbered
+  identical original (type, from, to, subject, date, size, first seen in
+  the last 200 days) whose number is above every number in the listing
+  (fetch-message-bodies.php passes the listing's highest across chunks,
+  newest first); a kill pending or lost under the old number is queued
+  again under the new one. The fetch log counts them.
+- tools/fix-renumbered-mail.py (dry run by default, --apply): undoes a
+  renumbering that already happened: pairs the burst of re-archived rows
+  with their originals, removes the second mail-store copies (exact
+  X-BBS-Number and From, delivered that day), keeps the originals under the
+  new numbers and re-queues kills of deleted ones. Manual §12.
+- p7 is cumulative (p1-p6 and this).
+
+### Added (patch 1.6.1-p6, 2026-11-30, asked by K1AJD)
+- APRS map: **🌤 WX report**: the weather stations within 10–100 miles
+  (default 25) of the station's position that reported in the last 1–12 h
+  (default 3): summary cards (stations, temperature avg / low / high with
+  the reporting station, humidity, wind avg / strongest / top gust,
+  pressure mb and inHg, rain since midnight / last hour, snow), notes for
+  freezing, heat, strong gusts, heavy rain and a large temperature spread,
+  and a sortable table of each station's latest readings (faded over an
+  hour old). Show on map (zoom + WX filter), Copy text (plain text for an
+  email or bulletin), CSV download, Print (the report only). Choices kept
+  in localStorage 'aprsWxReport'. From the data the page already has; no
+  server change.
+- p6 is cumulative (p1-p5 and this).
+
+### Fixed (patch 1.6.1-p5, 2026-11-30, reported by N3MEL)
+- Telnet Client on iPad / iPhone: the input box could sit below Safari's
+  toolbar (100vh counts the area behind it) or under the keyboard, so
+  nothing could be typed (user name, password). The page now uses the
+  visible height (100dvh, and visualViewport while the keyboard is up),
+  a 16 px input on touch screens (no zoom on focus), bigger buttons, and a
+  ☰ drawer for the target list on narrow screens (closes once connected).
+- Station report / RF Connections: VARA FM calls were left out. A
+  DRIVER=VARA port whose bpq32.cfg block says VARA FM (or config.php
+  vhf.varafm_ports) is now medium 'VARAFM' (parse-vara-log.py port map),
+  and parse-vhf-connections.py reads its BBS-log calls as VHF rows with
+  link_mode 'VARA FM' (ConnectLog and test connects stay AX.25 only). The
+  report's VHF choice is "VHF: packet (AX.25) and VARA FM" with a Modem
+  column (VARA FM / VHF packet); Recent connections show a VARA FM chip;
+  Forwarded Messages have 📡 VARA FM (counted as RF). The patch re-reads
+  60 days once.
+- p5 is cumulative (p1-p4 and this).
+
+### Fixed (patch 1.6.1-p4, 2026-11-29, reported by K1AJD)
+- Packet monitor: NET/ROM frames (PID CF) showed as garbage (binary
+  callsigns as replacement characters). They are now decoded: NODES
+  broadcasts as "NODES from ALIAS: MNEMONIC:CALL via NEIGHBOUR qNNN, …",
+  NET/ROM I frames with their L3/L4 header (origin > destination, TTL,
+  CONN REQ / ACK, DISC, INFO with sequence numbers and text, INFO ACK,
+  CHOKE / NAK / MORE), INP3 routing noted; the Type column says
+  "UI NODES" / "I NET/ROM". Other binary bytes show as dots, and mostly
+  binary frames are labelled "(binary, N bytes)". Text kept to 300
+  characters.
+- p4 is cumulative (p1-p3 and this).
+
+### Added (patch 1.6.1-p3, 2026-11-29, asked by K1AJD)
+- **🔁 Digipeater** through the sound modem (Station > Modems > AGW
+  Settings > Transmit; tx 'digi' off / fillin / wide; off by default;
+  switching it on needs a second confirmation). agw_listener.py repeats,
+  from raw frames only, APRS UI frames heard on the transmit port whose
+  next unused hop is WIDE1-1 as the first hop, WIDE2-1/2 (wide), or the
+  station's call; the call is inserted as used (traced: ID on every
+  repeat). Never: its own frames, frames already through this station,
+  third-party packets, TRACE / RELAY / TEMP / WIDE3+ / bogus WIDEn-N
+  paths, 8-digi paths, the same packet within 30 s; at most 20 a minute
+  (more dropped and counted). Sent with AGW 'K' (raw frame), which _send()
+  allows only for the digipeater. Status: digi_sent / digi_dropped /
+  digi_last / digi_state ("needs raw frames" with monitor-text modems);
+  the Transmit line counts repeats, the monitor shows "UI digi".
+- p3 is cumulative (p1, p2 and this).
+
+### Added (patch 1.6.1-p2, 2026-11-29, asked by K1AJD)
+- Station > Modems > AGW Settings > Transmit: **Messages, acks,
+  auto-replies on the radio**: only to stations heard on RF in the last
+  hour (as before) or **to every station** (tx msg_rf 'always'); and
+  **RF only**: nothing is sent on APRS-IS while transmit is on (tx
+  rf_only): bpq-aprs.php sendmsg skips APRS-IS (refuses a message that
+  can't go on RF), the daemon sends no APRS-IS beacon, ack, auto-reply or
+  object kill. The Transmit line tags RF only; the service log says so.
+- **📡 Beacon on RF now** (Transmit line; modems-api.php beacon_now, admin
+  login): the APRS service sends the station beacon on RF once within ~5 s
+  (cache/aprs/beacon-now.json, result written back and shown), at most
+  once a minute, also when the scheduled RF beacon isn't ticked; counts
+  toward the 30-minute RF beacon gap. RF beacons are filed as the
+  station's own packet (Station details).
+- p2 is cumulative (p1 and these).
+
+### Added (patch 1.6.1-p1, 2026-11-29, asked by K1AJD)
+- APRS map: **📇 Station details** for any station, like aprs.fi's station
+  page: comment, position in degrees and minutes with a 10-character
+  locator and distance / bearing from this station, last position, device
+  (from the destination "tocall"; Mic-E noted), last path, positions
+  stored, packet rate, objects and items originated, other SSIDs, the 20
+  nearest stations, and with AGW how this station's radio heard it (direct
+  / via which digipeater; for the station's own callsign, the digipeaters
+  repeating its beacon). Opened from map popups, the side panel, a
+  📇 <APRS callsign> button, or /bpq-aprs.html#details=CALL.
+- bpq-aprs-daemon.py keeps per station: dest, micE, pkts, firstTs and
+  rfLog (up to 10 ways heard on RF), and files its own beacon after
+  sending it (APRS-IS doesn't echo a station's own packets).
+
 ## [1.6.1] - 2026-11-29
 
 Everything from patches 1.6.0-p1 to p19 (listed below, newest first), plus
@@ -4131,7 +5139,7 @@ on 2026-09-16 together with everything since.
 
 - **system-audit-api.php — nginx-stale-configs check now compares directories dynamically** — Previously hardcoded `^(default|tprfn\.conf)$` as the "not stale" filter, with remediation hardcoding specific filenames. Replaced with `array_diff(sites-available, sites-enabled, ['default'])` — actually computes which configs are present-but-not-symlinked. Remediation lists the real stale filenames at runtime instead of guessing. Works on any installation.
 
-- **rig-status.html — error messages now config-aware** — Static "flrig offline" error no longer hardcodes `127.0.0.1` (stale after FLRIG migration). Catch block now displays the actual API error message dynamically rather than the placeholder text, so failures show useful info like "Cannot reach flrig at 10.0.0.131:12345".
+- **rig-status.html — error messages now config-aware** — Static "flrig offline" error no longer hardcodes `127.0.0.1` (stale after FLRIG migration). Catch block now displays the actual API error message dynamically rather than the placeholder text, so failures show useful info like "Cannot reach flrig at 192.168.1.50:12345".
 
 ---
 
@@ -4175,7 +5183,7 @@ on 2026-09-16 together with everything since.
 
 - **system-audit-api.php — nginx-stale-configs check now compares directories dynamically** — Previously hardcoded `^(default|tprfn\.conf)$` as the "not stale" filter, with remediation hardcoding specific filenames. Replaced with `array_diff(sites-available, sites-enabled, ['default'])` — actually computes which configs are present-but-not-symlinked. Remediation lists the real stale filenames at runtime instead of guessing. Works on any installation.
 
-- **rig-status.html — error messages now config-aware** — Static "flrig offline" error no longer hardcodes `127.0.0.1` (stale after FLRIG migration). Generic text references config.php instead. Catch block now displays the actual API error message dynamically rather than the placeholder text, so failures show useful info like "Cannot reach flrig at 10.0.0.131:12345".
+- **rig-status.html — error messages now config-aware** — Static "flrig offline" error no longer hardcodes `127.0.0.1` (stale after FLRIG migration). Generic text references config.php instead. Catch block now displays the actual API error message dynamically rather than the placeholder text, so failures show useful info like "Cannot reach flrig at 192.168.1.50:12345".
 
 - **nws-dashboard.html — Convective panel now nationwide** — Previously scoped to NWS Norman OK only (which excluded all other WFOs and SPC's nationwide watches). The filter now matches purely on convective event type (Tornado / Severe Thunderstorm / Flash Flood Watches and Warnings) across all NWS offices. The Storm Prediction Center's nationwide watches are now included. Panel renamed from "Norman OK Convective" to "Severe Weather"; modal renamed from "Norman OK Convective Alerts" to "Severe Weather — Watches & Warnings". Each row's badge shows the actual issuing office (e.g. "Norman OK", "Mount Holly NJ", "Storm Prediction Center") with full sender name in the tooltip. SPC badges are purple, WFO badges are red. Built-in severity ranking: Warnings before Watches; Tornado before Severe Tstm before Flash Flood; within tier, newest first. Also added "Severe Thunderstorm Watch Statement" and "Tornado Watch Statement" to the event-type allowlist (SPC issues these as ongoing status updates for active watches).
 

@@ -25,7 +25,9 @@ done
 [[ $EUID -eq 0 ]] || { echo "Run with sudo: sudo bash $0"; exit 1; }
 
 if [[ -z "$WEB_ROOT" ]]; then
-    for d in /var/www/*/; do d=${d%/}; [[ -f "$d/VERSION" && -f "$d/config.php" ]] && WEB_ROOT=$d && break; done
+    for d in /var/www/*/; do d=${d%/}
+        case "${d##*/}" in *.backup-*|*.bak|*.bak-*|*.old|*.orig) continue ;; esac
+        [[ -f "$d/VERSION" && -f "$d/config.php" ]] && WEB_ROOT=$d && break; done
 fi
 [[ -n "$WEB_ROOT" && -f "$WEB_ROOT/config.php" ]] || { echo "Dashboard folder not found; use --web-root DIR"; exit 1; }
 
@@ -75,6 +77,20 @@ fi
 sec "Disk and memory"
 df -h / "$WEB_ROOT" /var 2>/dev/null | awk '!seen[$0]++'
 free -m 2>/dev/null
+
+# v1.6.1-p28: a damaged file system (KE4QCM's SD card: "Structure needs
+# cleaning") shows first as odd errors in the services; say it plainly
+sec "File system errors (last 7 days)"
+FSE=$( { journalctl -k --since "7 days ago" --no-pager 2>/dev/null; journalctl --since "7 days ago" --no-pager 2>/dev/null | grep -i "Structure needs cleaning"; } \
+      | grep -iE "EXT4-fs (error|warning)|Structure needs cleaning|Buffer I/O error|blk_update_request: I/O error|mmcblk[0-9].*(error|timeout)|Remounting filesystem read-only" | tail -n 20)
+if [[ -n "$FSE" ]]; then
+    echo "!! File system errors found: the disk or SD card may be damaged or failing."
+    echo "!! Back up, then have the computer check and repair it on the next start (fsck), and consider replacing an SD card."
+    echo "$FSE"
+else
+    echo "(none found)"
+fi
+mount | awk '$3 == "/" && $6 ~ /(^|[(,])ro([,)]|$)/ {print "!! / is mounted READ-ONLY: the system found a file system error"}'
 
 for page in install-check.php health-check.php; do
     sec "$page — problems only"

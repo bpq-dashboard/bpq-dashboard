@@ -54,9 +54,32 @@ body {
     font-family: var(--font-ui);
     font-size: 13px;
     height: 100vh;
+    /* v1.6.1-p5: iPad / iPhone Safari counts the area behind its toolbar in
+       100vh, which pushed the input bar off the bottom of the screen; 100dvh
+       is the visible height. JS below also shrinks it above the keyboard. */
+    height: 100dvh;
+    height: var(--bpq-vvh, 100dvh);
     display: flex;
     flex-direction: column;
     overflow: hidden;
+}
+#main { min-height: 0; }
+/* touch screens: 16px stops iOS zooming in when the input gets focus, and
+   bigger buttons are easier to hit */
+#kbdBtn { display: none; }
+@media (pointer: coarse) {
+    #termInput { font-size: 16px; padding: 8px 10px; }
+    #kbdBtn { display: inline-block; background: transparent; color: var(--text-secondary, #8b949e);
+              border: 1px solid #30363d; border-radius: 4px; padding: 7px 9px; margin-right: 4px; font-size: 15px; }
+    #kbdBtn.on { color: #58a6ff; border-color: #58a6ff; }
+    #sendBtn, #yappBtn { padding: 9px 14px !important; font-size: 15px; }
+}
+/* narrow screens (iPad split view, phones): the sidebar becomes a drawer */
+@media (max-width: 760px) {
+    #sidebar { position: absolute; z-index: 40; height: 100%; left: 0; top: 0; box-shadow: 4px 0 16px rgba(0,0,0,.4); }
+    #sidebar.collapsed { display: none; }
+    #main { position: relative; }
+    #sidebarToggle { display: inline-block !important; }
 }
 
 /* ── Top bar ─────────────────────────────────────────── */
@@ -337,6 +360,7 @@ body {
     outline: none;
 }
 #termInput:focus { border-color: var(--accent); }
+#termInput.pw { border-color: var(--accent); letter-spacing: 2px; }
 #sendBtn {
     background: var(--accent);
     color: #fff;
@@ -355,11 +379,12 @@ body {
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Sits ABOVE the page's own #topbar, which preserves the per-page
      status (Disconnected/Connected, session info) and tool buttons. -->
-<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
 
 <!-- Top Bar -->
 <div id="topbar">
-    <h1>⚡ BPQ Telnet Client <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.1</span></h1>
+    <button class="tb-btn" id="sidebarToggle" onclick="toggleSidebar()" style="display:none" title="Show or hide the list of targets">☰</button>
+    <h1>⚡ BPQ Telnet Client <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.2</span></h1>
     <div id="statusDot"></div>
     <span id="statusLabel">Disconnected</span>
     <button class="tb-btn" id="clearBtn" onclick="clearTerminal()">🗑 Clear</button>
@@ -549,6 +574,8 @@ body {
                            padding:8px 12px; border-radius:4px;
                            font-weight:600; margin-right:4px;
                            cursor:pointer;">📁 Files</button>
+            <button id="kbdBtn" type="button" onclick="toggleKbdClose()"
+                    title="Touch screens: close the keyboard after each command (tap the input box to type again)">⌨</button>
             <button id="sendBtn" onclick="sendCommand()" disabled>Send ↵</button>
         </div>
     </div>
@@ -703,6 +730,27 @@ body {
 </style>
 
 <script>
+// v1.6.1-p5 (asked by N3MEL): iPad / iPhone. Keep the page the height of
+// what's visible, so the input bar sits above Safari's toolbar and, while
+// typing, above the on-screen keyboard.
+(function () {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const fit = () => {
+        document.documentElement.style.setProperty('--bpq-vvh', vv.height + 'px');
+        if (vv.offsetTop || window.scrollY) window.scrollTo(0, 0);
+    };
+    vv.addEventListener('resize', fit);
+    vv.addEventListener('scroll', fit);
+    window.addEventListener('orientationchange', () => setTimeout(fit, 300));
+    fit();
+})();
+function toggleSidebar(force) {
+    const sb = document.getElementById('sidebar');
+    if (sb) sb.classList.toggle('collapsed', force);
+}
+// narrow screens start with the target list shown and hide it once connected
+const NARROW = () => window.matchMedia('(max-width: 760px)').matches;
 // ── State ──────────────────────────────────────────────────────────
 let ws          = null;
 let connected   = false;
@@ -723,7 +771,61 @@ let sessionLog  = JSON.parse(localStorage.getItem('bpq_telnet_log') || '[]');
 const WS_PROTO = location.protocol === 'https:' ? 'wss' : 'ws';
 const WS_URL   = `${WS_PROTO}://${location.host}/ws/telnet`;
 
+// ── Web login for the live connection (v1.6.1-p11) ──────────────────
+// When the page is public but /ws/telnet needs the Telnet web login (a
+// guest outside the station's network), browsers don't ask for it on a
+// WebSocket: the connection is just refused. A plain request to /ws/telnet
+// tells which (401 = login needed), and 🔑 Log in opens a small window on
+// that address, where the browser does ask; once it's accepted the page
+// reconnects by itself.
+let lastConnect = null;
+async function wsCheckStatus() {   // p38: the HTTP status of a plain request to /ws/telnet (0 = no answer)
+    try {
+        const r = await fetch('/ws/telnet?check=' + Date.now(), { credentials: 'same-origin', cache: 'no-store' });
+        return r.status;
+    } catch (e) { return 0; }
+}
+async function wsLoginNeeded() { return (await wsCheckStatus()) === 401; }
+function showLoginBar(msg) {
+    let bar = document.getElementById('loginBar');
+    if (!bar) {
+        bar = document.createElement('div');
+        bar.id = 'loginBar';
+        bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 12px;margin:8px;border:1px solid #f59e0b;border-radius:6px;background:rgba(245,158,11,.12);font-size:13px';
+        const ta = document.getElementById('termArea');
+        ta.parentNode.insertBefore(bar, ta);
+    }
+    bar.innerHTML = `<span>🔒 ${msg}</span>
+        <button class="tb-btn" style="padding:6px 14px;font-size:14px;border-color:#f59e0b" onclick="webLogin()">🔑 Log in</button>
+        <span style="color:var(--muted,#888);font-size:12px">Use the web login the sysop gave you (not your node login).</span>`;
+    bar.style.display = 'flex';
+}
+function hideLoginBar() { const b = document.getElementById('loginBar'); if (b) b.style.display = 'none'; }
+function webLogin() {
+    const w = window.open('/ws/telnet?login=' + Date.now(), 'bpqTelnetLogin', 'width=420,height=260');
+    if (!w) {   // pop-up blocked: log in in this tab, then come back
+        if (confirm('Your browser blocked the login window. Log in in this tab instead? Afterwards press Back to return here.')) location.href = '/ws/telnet?login=' + Date.now();
+        return;
+    }
+    showLoginBar('Log in in the small window that opened…');
+    const t = setInterval(async () => {
+        let loaded = false;
+        try { loaded = w.closed || (w.document.readyState === 'complete' && /\/ws\/telnet/.test(w.location.href)); } catch (e) { loaded = true; }
+        if (!loaded) return;
+        clearInterval(t);
+        const need = await wsLoginNeeded();
+        try { if (!w.closed) w.close(); } catch (e) {}
+        if (need) { showLoginBar('That login wasn\'t accepted (or the window was closed). Try again.'); return; }
+        hideLoginBar();
+        appendSys('Logged in. Connecting…');
+        if (lastConnect) connect(...lastConnect);
+    }, 500);
+}
+// on load: tell a guest straight away
+wsLoginNeeded().then(need => { if (need) showLoginBar('This page needs your Telnet web login before it can connect.'); });
+
 function connect(host, port, label, autoCmd, opts) {
+    lastConnect = [host, port, label, autoCmd, opts];
     if (ws) { ws.close(); ws = null; }
     opts = opts || {};
     const fbb = !!opts.fbb;
@@ -742,8 +844,11 @@ function connect(host, port, label, autoCmd, opts) {
     // 2026-10-24: events from a connection we've already replaced (e.g. the
     // switch to file-transfer mode) must not touch the new one's state.
     const thisWs = ws;
+    let opened = false;
 
     ws.onopen = () => {
+        opened = true;
+        hideLoginBar();
         const connectMsg = { action: 'connect', host, port };
         if (fbb) {
             connectMsg.fbb = true;
@@ -773,8 +878,23 @@ function connect(host, port, label, autoCmd, opts) {
         }
     };
 
-    ws.onerror = () => {
+    ws.onerror = async () => {
+        if (ws !== thisWs) return;
         setStatus('disconnected', 'Connection error');
+        const st = opened ? -1 : await wsCheckStatus();
+        if (st === 401) {
+            appendSys('This connection needs your Telnet web login: press 🔑 Log in above.');
+            showLoginBar('Log in to connect.');
+            return;
+        }
+        // p38 (K1AJD, Firefox's VPN): the helper answered a plain request (426 =
+        // "use a WebSocket"), so the login and the helper are fine and the live
+        // connection was stopped somewhere between the browser and this station.
+        if (st === 426 || st === 400 || st === 200) {
+            appendSys('Your web login is fine and the Telnet helper is running, but the live connection was blocked on the way here.');
+            appendSys('A browser VPN or proxy is the usual cause (for example Firefox\'s built-in VPN, or a work or hotel network): turn it off for this site, or try another browser.');
+            return;
+        }
         appendSys('WebSocket error — is the telnet daemon running?');
         appendSys('Check: sudo systemctl status bpq-telnet');
     };
@@ -808,7 +928,7 @@ function handleMessage(msg, host, port, label) {
                 }, currentFbbMode ? 800 : 1500);
             }
             // File-transfer panel: carry on a one-click switch, refresh status
-            recentRx = ''; lastPrompt = null;
+            recentRx = ''; lastPrompt = null; setPwField(false);
             try { yappOnConnected(); } catch(e) {}
             break;
 
@@ -908,16 +1028,53 @@ function sendCommand() {
     const input = document.getElementById('termInput');
     const text  = input.value;
     if (!connected || !ws) return;
+    const atUser = lastPrompt === 'user';   // p18: the password prompt comes next, keep the keyboard
     // Echo command locally (a password typed at BPQ's prompt is masked)
-    appendText(`> ${yappNoteTyped(text)}\n`);
+    const shown = yappNoteTyped(text);
+    appendText(`> ${shown}\n`);
     sendRaw(text);
-    // History
-    if (text.trim()) {
+    // History (never a password, so the up-arrow can't bring it back)
+    if (text.trim() && shown === text) {
         cmdHistory.push(text);
         if (cmdHistory.length > 100) cmdHistory.shift();
     }
     histIdx = -1;
     input.value = '';
+    // v1.6.1-p18 (N3MEL): on an iPad / iPhone the keyboard covers half the screen; close it after
+    // each command so the reply can be read (not after a user name: the password comes next)
+    if (kbdCloseOn() && !atUser) input.blur();
+}
+
+// ── Touch screens: close the keyboard after a command (⌨ button) ──
+const isTouch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+function kbdCloseOn() {
+    if (!isTouch) return false;
+    try { return localStorage.getItem('telnetKbdClose') !== '0'; } catch (e) { return true; }
+}
+function showKbdBtn() {
+    const b = document.getElementById('kbdBtn');
+    if (!b) return;
+    const on = kbdCloseOn();
+    b.classList.toggle('on', on);
+    b.textContent = on ? '⌨↓' : '⌨';
+    b.title = on ? 'Keyboard closes after each command (tap to keep it open)'
+                 : 'Keyboard stays open (tap to close it after each command)';
+}
+function toggleKbdClose() {
+    try { localStorage.setItem('telnetKbdClose', kbdCloseOn() ? '0' : '1'); } catch (e) {}
+    showKbdBtn();
+}
+if (isTouch) {
+    document.addEventListener('DOMContentLoaded', showKbdBtn);
+    showKbdBtn();
+    // a tap on the terminal output closes the keyboard too (unless text is being selected)
+    document.addEventListener('DOMContentLoaded', () => {
+        const t = document.getElementById('terminal');
+        if (t) t.addEventListener('touchend', () => {
+            const sel = window.getSelection && String(window.getSelection());
+            if (!sel) document.getElementById('termInput').blur();
+        }, { passive: true });
+    });
 }
 
 function sendRaw(text) {
@@ -981,12 +1138,32 @@ function setStatus(state, label) {
     document.getElementById('statusLabel').textContent = label;
 }
 
+// When BPQ asks for a password the input becomes a real password field:
+// phone keyboards then never auto-capitalise, autocorrect or suggest words,
+// and the characters show as dots. It turns back after the password is sent.
+function setPwField(on) {
+    const ti = document.getElementById('termInput');
+    if (!ti) return;
+    const want = on ? 'password' : 'text';   // input type, not a secret: prepublish-ok
+    if (ti.type === want) return;
+    ti.type = want;
+    ti.classList.toggle('pw', on);
+    ti.placeholder = on ? 'Password (case-sensitive) - press Enter...'
+                        : 'Type command and press Enter...';
+}
+
 function setInputEnabled(enabled) {
+    if (!enabled) setPwField(false);
     document.getElementById('termInput').disabled = !enabled;
     document.getElementById('sendBtn').disabled   = !enabled;
     document.getElementById('yappBtn').disabled   = !enabled;
     if (enabled) {
-        setTimeout(() => document.getElementById('termInput').focus(), 50);
+        if (NARROW()) toggleSidebar(true);
+        setTimeout(() => {
+            const ti = document.getElementById('termInput');
+            ti.focus();
+            ti.scrollIntoView({ block: 'nearest' });
+        }, 50);
     }
 }
 
@@ -1162,6 +1339,7 @@ function yappWatchText(text) {
         if (/(user|callsign|login):$/.test(tail)) lastPrompt = 'user';
         else if (/password:$/.test(tail)) lastPrompt = 'pass';
         else if (tail) lastPrompt = null;
+        setPwField(lastPrompt === 'pass');
     }
     if (yappFlow && yappFlow.stage === 'bbs' && /[^\s>]>$/.test(tail)) {
         // BBS prompt ("de CALL>") is up — list the files
@@ -1183,6 +1361,7 @@ function yappNoteTyped(text) {
     } else if (lastPrompt === 'pass') {
         sessionLogin.pass = text;
         lastPrompt = null;
+        setPwField(false);
         autoCmdLoggedIn = true;   // the next text from BPQ is the welcome
         return '********';
     }

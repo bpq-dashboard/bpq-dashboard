@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-#  BPQ Dashboard v1.6.1 — Guided Installer for Amateur Radio Operators
+#  BPQ Dashboard v1.6.2 — Guided Installer for Amateur Radio Operators
 #  ────────────────────────────────────────────────────────────────────────
 #  For Debian / Ubuntu / Raspberry Pi OS (apt-based systems only)
 #
@@ -92,7 +92,7 @@ clear
 cat << 'BANNER'
 ╔══════════════════════════════════════════════════════════════════════╗
 ║                                                                      ║
-║             BPQ Dashboard v1.6.1 — Guided Installer                  ║
+║             BPQ Dashboard v1.6.2 — Guided Installer                  ║
 ║              for Amateur Radio Packet Node Operators                 ║
 ║                                                                      ║
 ╚══════════════════════════════════════════════════════════════════════╝
@@ -105,7 +105,15 @@ server. It will:
   ${BOLD}0.${NC} Check this computer first: the OS release, the program versions it
        would install, memory and disk, and any updates waiting
 
-  ${BOLD}1.${NC} Ask you a few questions about your station and node
+  ${BOLD}1.${NC} Ask you a few questions about your station and node, and which
+       optional features you want. Each is explained before you answer, all
+       start OFF except the daily report, and any can be changed later from
+       the browser (Admin > Settings):
+         - automatic NWS weather bulletins to your BBS
+         - phone alerts (free ntfy app) when something goes wrong
+         - a daily sysop report (one private BBS message each morning)
+         - a live status summary for your own web site
+         - HF path tests to forwarding partners (starts watch-only)
   ${BOLD}2.${NC} Ask which web server to use (nginx or Apache) and its port.
        If this machine already serves other sites, they are left alone.
   ${BOLD}3.${NC} Install PHP and Python 3 if they aren't already present
@@ -120,9 +128,11 @@ server. It will:
  ${BOLD}10.${NC} Link your LinBPQ logs folder (and fix access to it if needed)
        and set up the helper services for your pages
  ${BOLD}11.${NC} Schedule the log parsers and the daily bulletin clean-up
- ${BOLD}12.${NC} Offer a basic firewall (optional) and show your dashboard's address
+ ${BOLD}12.${NC} Offer, each optional and explained: a basic firewall, BBS Mail (your
+       BBS mail in a mail app) and nightly backups; then list what is on and
+       show your dashboard's address
 
-${BOLD}Time required:${NC} 5 to 15 minutes depending on your internet speed.
+${BOLD}Time required:${NC} 15 to 30 minutes depending on your internet speed.
 
 ${BOLD}Before you start, have these handy:${NC}
 
@@ -162,6 +172,51 @@ if [[ -f "$SCRIPT_DIR/tools/system-check.sh" ]]; then
     fi
 else
     warn "tools/system-check.sh is missing from this folder: skipping the system check"
+fi
+
+# ── 2026-12-27 (K1AJD): an earlier BPQ Dashboard? Updating keeps everything ──
+# Found the same way update.sh finds it: /var/www/bpq-dashboard, or a folder a
+# web server site points at, with config.php and bpq-nav-loader.js in it.
+is_dash_dir() { [[ -f "$1/bpq-nav-loader.js" && -f "$1/config.php" ]]; }
+PREV_DASH=()
+is_dash_dir /var/www/bpq-dashboard && PREV_DASH+=(/var/www/bpq-dashboard)
+for _d in $(grep -rhoE '^[[:space:]]*(root|DocumentRoot)[[:space:]]+[^;[:space:]]+' \
+             /etc/nginx/sites-enabled /etc/nginx/conf.d /etc/apache2/sites-enabled 2>/dev/null \
+           | awk '{print $2}' | tr -d '"' | sed 's|/$||' | sort -u); do
+    is_dash_dir "$_d" && [[ " ${PREV_DASH[*]:-} " != *" $_d "* ]] && PREV_DASH+=("$_d")
+done
+if (( ${#PREV_DASH[@]} > 0 )); then
+    hdr "BPQ Dashboard is already installed here"
+    for _d in "${PREV_DASH[@]}"; do
+        _v=$(tr -d '[:space:]' < "$_d/VERSION" 2>/dev/null)
+        _p=$(awk '{print $1}' /etc/bpq-dashboard/patches.log 2>/dev/null | grep -E '^[0-9.]+-p[0-9]+$' | sort -V | tail -1)
+        say "  $_d  (version ${_v:-unknown}${_p:+, patched to $_p})"
+    done
+    echo
+    explain "To bring it up to this release, UPDATE it: your settings, passwords,"
+    explain "database, mail, logs and history all stay, and nothing is asked again."
+    explain "A fresh install asks every question again and starts with a new config.php"
+    explain "(the old folder is moved aside and config.php kept in /etc/bpq-dashboard)."
+    echo
+    explain "  1 = Update the installed dashboard (recommended)"
+    explain "  2 = Fresh install anyway"
+    explain "  3 = Stop (nothing is changed)"
+    ask "Choose 1, 2 or 3 [1]:"
+    read -r _prev_choice
+    case "${_prev_choice:-1}" in
+        2) warn "Fresh install over an existing dashboard: your old config.php will be kept as a copy."
+           if [[ "${PREV_DASH[0]}" != "/var/www/bpq-dashboard" ]]; then
+               warn "The installed one is in ${PREV_DASH[0]}; this installs to /var/www/bpq-dashboard and points the"
+               warn "web server's bpq-dashboard site there. The old folder is left where it is."
+           fi ;;
+        3) die "Stopped at your request. Nothing has been changed." ;;
+        *) if [[ -f "$SCRIPT_DIR/update.sh" ]]; then
+               (( ${#PREV_DASH[@]} > 1 )) && warn "Several dashboards found; updating ${PREV_DASH[0]} (run update.sh --web-root DIR for another)."
+               say "Starting the updater (update.sh) for ${PREV_DASH[0]}..."
+               exec bash "$SCRIPT_DIR/update.sh" --web-root "${PREV_DASH[0]}"
+           fi
+           die "update.sh is missing from this folder. Unzip the full release again, then run: sudo bash update.sh" ;;
+    esac
 fi
 
 # ============================================================================
@@ -222,7 +277,7 @@ else
 fi
 
 # 2026-10-26: optional automatic NWS Warning/Watch bulletins (scripts/nws-auto-post.php)
-NWS_AUTO="n"; NWS_STATE=""; NWS_DEST=""; NWS_EVENTS="'Warning', 'Watch'"; NWS_TZ="America/New_York"
+NWS_AUTO="n"; NWS_STATE=""; NWS_DEST=""; NWS_EVENTS="'Warning', 'Watch'"; NWS_TZ="America/New_York"; NWS_DIGESTS=""
 # Time zone for the times printed in the bulletins: the state's main zone
 # (servers usually run on UTC). Edit 'timezone' in config.php if yours differs.
 nws_state_tz() {
@@ -242,9 +297,11 @@ nws_state_tz() {
 NWS_STATES="AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY PR VI GU AS MP"
 ask "Post NWS weather Warnings and Watches to your BBS automatically? (optional)"
 explain "Every 5 minutes the server checks api.weather.gov for your state and posts"
-explain "the FIRST issue of each new Warning or Watch as a bulletin (e.g. WX@GA)."
-explain "No updates or cancellations, nothing already expired, never the same alert"
-explain "twice. You can switch it on or off later in config.php ('nws' => 'auto_post')."
+explain "each new Warning or Watch as a bulletin (e.g. WX@GA): never the same alert"
+explain "twice, nothing already expired. Tornado bulletins are withdrawn from your BBS"
+explain "once NWS says they are over, so a late copy is never forwarded."
+explain "Posting by call area (WX@RN4BBS), extra copies and digest times can be set"
+explain "later in the dashboard: Admin > Settings > NWS weather posting."
 if yesno "Turn on automatic NWS bulletins?" N; then
     while true; do
         ask "Your 2-letter state code (e.g. GA, TX, NY):"
@@ -273,11 +330,77 @@ if yesno "Turn on automatic NWS bulletins?" N; then
         explain "Watches add Tornado / Severe Thunderstorm / Hurricane Watches etc."
         read -r _nws_ev
         [[ "$_nws_ev" == "2" ]] && NWS_EVENTS="'Warning'"
-        ok "Automatic NWS bulletins: $NWS_STATE -> $NWS_DEST ($( [[ "$_nws_ev" == "2" ]] && echo "Warnings only" || echo "Warnings and Watches" ))"
+        ask "When to post?  1 = urgent alerts at once, the rest in two digests a day   2 = every alert as it is issued   [1]:"
+        explain "1 (recommended) keeps the network quiet: Tornado, Severe Thunderstorm, Flash"
+        explain "Flood, Hurricane and similar go out at once; other alerts are gathered into"
+        explain "one bulletin at 06:00 and 18:00. 2 sends one bulletin per alert, which on a"
+        explain "stormy day can be dozens."
+        read -r _nws_when
+        if [[ "$_nws_when" == "2" ]]; then NWS_DIGESTS=""; else NWS_DIGESTS="'06:00', '18:00'"; fi
+        ok "Automatic NWS bulletins: $NWS_STATE -> $NWS_DEST ($( [[ "$_nws_ev" == "2" ]] && echo "Warnings only" || echo "Warnings and Watches" ), $( [[ -n "$NWS_DIGESTS" ]] && echo "urgent at once, digests 06:00 and 18:00" || echo "each as issued" ))"
     fi
 else
-    ok "Automatic NWS bulletins: off (can be turned on later in config.php)"
+    ok "Automatic NWS bulletins: off (turn on later: Admin > Settings > NWS weather posting)"
 fi
+
+# v1.6.1-p22: problem alerts to the sysop's phone through the free ntfy app
+NOTIFY="n"; NOTIFY_TOPIC=""
+ask "Send problem alerts to your phone? (optional)"
+explain "Every 2 minutes the server checks LinBPQ, its modems, the radio, forwarding"
+explain "partners, disk space and the database. A problem that lasts 10 minutes sends"
+explain "one message to the free ntfy app on your phone, and another when it clears."
+explain "You'll get a private topic name to subscribe to in the app. Later: Maintenance >"
+explain "Phone alerts, or sudo bash tools/phone-alerts-setup.sh (User Manual §10.24)."
+if yesno "Turn on phone alerts with ntfy?" N; then
+    NOTIFY="y"
+    _nc=$(echo "$INPUT_CALL" | tr -dc 'A-Za-z0-9' | tr '[:lower:]' '[:upper:]')
+    NOTIFY_TOPIC="BPQ-Dashboard-${_nc:-STATION}-$(tr -dc 'a-z0-9' </dev/urandom | head -c 10)"
+    ok "Phone alerts: on, topic $NOTIFY_TOPIC (shown again at the end)"
+else
+    ok "Phone alerts: off (sudo bash tools/phone-alerts-setup.sh turns them on later)"
+fi
+
+# p58: the other optional features, each explained, all changeable later on
+# Admin > Settings (User Manual §10.23, §10.32, §10.40).
+DAILY_REPORT="y"
+ask "Send yourself a daily sysop report? (recommended)"
+explain "Every morning at 06:40 one private BBS message to your callsign lists only"
+explain "what needs attention: System Audit warnings, LinBPQ restarts, forwarding"
+explain "partners that never got through, stalled mail. Fine areas get one OK line."
+yesno "Send the daily report?" Y || DAILY_REPORT="n"
+ok "Daily sysop report: $( [[ "$DAILY_REPORT" == "y" ]] && echo "on (06:40, private BBS message)" || echo "off (Admin > Settings > Daily sysop report)" )"
+
+PUBLIC_STATUS="n"
+ask "Share a live status summary for your own web site? (optional)"
+explain "public-status.php gives a station home page a short public summary: node on"
+explain "the air, modems ready, what the radio scans, recent RF sessions, bands worked,"
+explain "messages by medium and weather alerts. Counts and times only: never addresses,"
+explain "ports, passwords or message contents. Answer N unless you have a web site"
+explain "that will show it (User Manual §10.23)."
+yesno "Turn on the live status?" N && PUBLIC_STATUS="y"
+ok "Live status for your web site: $( [[ "$PUBLIC_STATUS" == "y" ]] && echo on || echo "off (Admin > Settings > Live status)" )"
+
+HF_PATH_TEST="n"
+ask "Test the HF path to your forwarding partners automatically? (optional, transmits)"
+explain "Partners whose connect scripts try NET/ROM or the internet first may go days"
+explain "without using the radio. This gives each partner with an HF line in its script"
+explain "a short HF test connect (about a minute, no mail moved) when it has had no"
+explain "successful HF session for 24-36 hours, inside its own schedule and only on"
+explain "automatic-control frequencies. Y starts it in WATCH-ONLY mode: it only lists"
+explain "what it would test. Turn on transmitting later in Admin > Settings > HF path"
+explain "test once you have checked the plan (User Manual §10.40)."
+yesno "Set up the HF path test (watch only for now)?" N && HF_PATH_TEST="y"
+ok "HF path test: $( [[ "$HF_PATH_TEST" == "y" ]] && echo "on, watch only (nothing is transmitted until you switch it to live)" || echo "off (Admin > Settings > HF path test)" )"
+
+VISITORS="y"
+ask "Count visits to your web sites? (optional, Admin > Visitors)"
+explain "Reads nginx's logs every 10 minutes: page views per day, which pages, the town"
+explain "and country visitors are in, and where they came from. IP addresses are not"
+explain "kept: the place comes from a free location database (DB-IP, about 125 MB,"
+explain "downloaded once a month) and visitors get an id that changes every day."
+explain "Robots, API calls and your own LAN are left out (User Manual §10.43)."
+yesno "Count web site visits?" Y || VISITORS="n"
+ok "Visitor counting: $( [[ "$VISITORS" == "y" ]] && echo "on (Admin > Visitors)" || echo "off (Admin > Settings > Visitors)" )"
 
 # 2026-10-27: VARA HF's session log for RF Connections arrives as syslog
 # (UDP 514). Debian 12 doesn't install rsyslog, and nothing received UDP
@@ -379,6 +502,39 @@ else
     warn "The log-viewer pages won't have anything to read until LinBPQ is set up."
 fi
 
+# ── 2026-12-27 (K1AJD): check the answers against the real LinBPQ ─────────────
+# Nothing here stops the install; it says what looks wrong while it's easy to fix.
+if [[ -d "$INPUT_LINBPQ_DIR" && ! -f "$INPUT_LINBPQ_DIR/bpq32.cfg" ]]; then
+    _found=$(find /opt /home /usr/local /root /srv -maxdepth 4 -name bpq32.cfg -type f 2>/dev/null | head -3 | xargs -r -n1 dirname)
+    warn "There is no bpq32.cfg in $INPUT_LINBPQ_DIR."
+    if [[ -n "$_found" ]]; then
+        explain "bpq32.cfg was found in: $(echo $_found)"
+        _first=$(echo "$_found" | head -1)
+        if yesno "Use $_first instead?" Y; then INPUT_LINBPQ_DIR="$_first"; ok "LinBPQ directory: $INPUT_LINBPQ_DIR"; fi
+    fi
+fi
+if [[ -f "$INPUT_LINBPQ_DIR/bpq32.cfg" ]]; then
+    # TCPPORT in the telnet port's CONFIG block (the first one in the file)
+    _cfgport=$(tr -d '\r' < "$INPUT_LINBPQ_DIR/bpq32.cfg" | grep -iE '^[[:space:]]*TCPPORT[[:space:]]*=' | head -1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+    if [[ -n "$_cfgport" && "$_cfgport" != "$INPUT_BPQ_PORT" ]]; then
+        warn "bpq32.cfg says TCPPORT=$_cfgport, but you entered $INPUT_BPQ_PORT."
+        if yesno "Use $_cfgport (from bpq32.cfg)?" Y; then INPUT_BPQ_PORT="$_cfgport"; ok "BPQ telnet port: $INPUT_BPQ_PORT"; fi
+    fi
+fi
+if ss -Hltn "sport = :$INPUT_BPQ_PORT" 2>/dev/null | grep -q .; then
+    _who=$(ss -Hltnp "sport = :$INPUT_BPQ_PORT" 2>/dev/null | grep -o 'users:(("[^"]*' | head -1 | cut -d'"' -f2)
+    if [[ -z "$_who" || "${_who,,}" == *bpq* ]]; then
+        ok "LinBPQ is answering on port $INPUT_BPQ_PORT"
+    else
+        warn "Port $INPUT_BPQ_PORT is used by '$_who', not LinBPQ. Check TCPPORT in bpq32.cfg."
+    fi
+else
+    warn "Nothing is listening on port $INPUT_BPQ_PORT right now."
+    explain "Either LinBPQ isn't running (start it: sudo systemctl start linbpq, or however you run it)"
+    explain "or the port is different (TCPPORT in bpq32.cfg). The install carries on; until"
+    explain "the dashboard can reach that port, the BBS, Chat and Telnet pages will say so."
+fi
+
 # ============================================================================
 hdr "STEP 3 — System update"
 # ============================================================================
@@ -397,14 +553,14 @@ if declare -F sc_updates >/dev/null; then
     sc_offer_auto
 fi
 
-# v1.5.97: Admin > Modems reads modem windows with xwininfo (x11-utils) and
+# v1.5.97: Station > Modems reads modem windows with xwininfo (x11-utils) and
 # xwd (x11-apps). Installed only where an X desktop runs (VARA under Wine).
 x_desktop_tools() {
     pgrep -x 'Xtigervnc|Xvnc|Xorg' >/dev/null 2>&1 || return 0
     command -v xwininfo >/dev/null 2>&1 && command -v xwd >/dev/null 2>&1 && return 0
     apt-get install -y -q x11-utils x11-apps >/dev/null 2>&1 \
-        && ok "x11-utils and x11-apps installed (Admin → Modems takes pictures of the modem windows)" \
-        || warn "Couldn't install x11-utils x11-apps: Admin → Modems can't show modem windows until they are (sudo apt install x11-utils x11-apps)"
+        && ok "x11-utils and x11-apps installed (Station → Modems takes pictures of the modem windows)" \
+        || warn "Couldn't install x11-utils x11-apps: Station → Modems can't show modem windows until they are (sudo apt install x11-utils x11-apps)"
 }
 
 # ============================================================================
@@ -666,6 +822,27 @@ if command -v mysql >/dev/null 2>&1 || command -v mariadb >/dev/null 2>&1; then
     ok "MariaDB / MySQL is already installed"
     if yesno "Use it for the dashboard?" Y; then
         INSTALL_DB="y"
+        # 2026-12-27: the client alone may be here, or the server stopped
+        _dbsvc=""
+        for _s in mariadb mysql mysqld; do
+            systemctl list-unit-files "$_s.service" 2>/dev/null | grep -q "^$_s.service" && { _dbsvc="$_s"; break; }
+        done
+        if [[ -z "$_dbsvc" ]]; then
+            warn "The database program is here but not its server (only the client was installed)."
+            if yesno "Install the MariaDB server now?" Y && apt-get install -y -qq mariadb-server; then
+                systemctl enable --now mariadb >/dev/null 2>&1; ok "MariaDB server installed and running"
+            else
+                err "No database server: continuing without the database."; INSTALL_DB="n"
+            fi
+        elif ! systemctl is-active --quiet "$_dbsvc"; then
+            say "The database server ($_dbsvc) is stopped; starting it..."
+            if systemctl enable --now "$_dbsvc" >/dev/null 2>&1 && systemctl is-active --quiet "$_dbsvc"; then
+                ok "$_dbsvc started"
+            else
+                err "$_dbsvc would not start (see: sudo systemctl status $_dbsvc). Continuing without the database."
+                INSTALL_DB="n"
+            fi
+        fi
     fi
 else
     if yesno "Install MariaDB now?" Y; then
@@ -686,6 +863,12 @@ if [[ "$INSTALL_DB" == "y" ]]; then
     explain "This is a brand-new password for a new MariaDB user that only"
     explain "the dashboard PHP code will use. It's NOT your BPQ sysop password."
     read -rs DB_PASS; echo
+    # 2026-12-27: a ' or \ would break the SQL below and config.php
+    while [[ "$DB_PASS" == *"'"* || "$DB_PASS" == *\\* ]]; do
+        err "Please don't use ' (apostrophe) or \\ (backslash) in this password."
+        ask "Database password (Enter for a random one):"
+        read -rs DB_PASS; echo
+    done
     if [[ -z "$DB_PASS" ]]; then
         # Generate a random password since user didn't pick one
         DB_PASS=$(head -c 16 /dev/urandom | base64 | tr -d '+/=' | head -c 20)
@@ -693,14 +876,37 @@ if [[ "$INSTALL_DB" == "y" ]]; then
     fi
 
     say "Creating database '$DB_NAME' and user '$DB_USER'..."
-    if mysql --protocol=socket -u root <<-SQL 2>/dev/null
+    db_setup_sql() {   # "$@" = how to log in as the database's root
+        mysql "$@" <<-SQL 2>/dev/null
         CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4;
         CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
         ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
         GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'localhost';
         FLUSH PRIVILEGES;
 SQL
-    then
+    }
+    DB_OK=n
+    if db_setup_sql --protocol=socket -u root; then
+        DB_OK=y
+    else
+        # 2026-12-27: a database first installed for something else often has a
+        # root password instead of the usual Debian socket login. Ask for it once;
+        # it is used for this step only and never saved or shown.
+        warn "The database didn't let this installer in as its administrator (root)."
+        explain "That usually means MariaDB / MySQL was set up earlier with a root password."
+        explain "Type that password to let the installer create the dashboard's own database"
+        explain "and user. It is used for this step only and is not saved anywhere."
+        explain "(Press Enter to skip: the dashboard installs without the Email Client's database.)"
+        for _try in 1 2 3; do
+            ask "Database root password (attempt $_try of 3):"
+            read -rs _DBROOT; echo
+            [[ -z "$_DBROOT" ]] && break
+            if MYSQL_PWD="$_DBROOT" db_setup_sql -u root; then DB_OK=y; break; fi
+            err "That password didn't work."
+        done
+        unset _DBROOT
+    fi
+    if [[ "$DB_OK" == y ]]; then
         ok "Database and user created"
 
         # Load every base schema (2026-09-26: was only 3 of the 6, which
@@ -716,7 +922,7 @@ SQL
         do
             [[ -f "$SCHEMA_FILE" ]] || continue
             SCHEMA_TOTAL=$((SCHEMA_TOTAL + 1))
-            if mysql -u "$DB_USER" -p"$DB_PASS" "$DB_NAME" < "$SCHEMA_FILE" 2>/dev/null; then
+            if MYSQL_PWD="$DB_PASS" mysql -u "$DB_USER" "$DB_NAME" < "$SCHEMA_FILE" >/dev/null 2>&1; then
                 ok "Loaded $(basename "$SCHEMA_FILE")"
                 SCHEMA_OK=$((SCHEMA_OK + 1))
             else
@@ -727,8 +933,9 @@ SQL
             warn "$((SCHEMA_TOTAL - SCHEMA_OK)) of $SCHEMA_TOTAL schema file(s) failed to load — run install-check.php after setup to confirm which tables are missing"
         fi
     else
-        err "Could not create database. You may need to run mysql_secure_installation"
-        err "first and then re-run this script."
+        err "Could not create the dashboard's database, so it installs without it."
+        err "To add it later, with the database's root password to hand:"
+        err "   sudo bash /var/www/bpq-dashboard/tools/db-setup.sh"
         INSTALL_DB="n"
     fi
 fi
@@ -767,6 +974,13 @@ explain "This is separate from your BPQ sysop login — it's HTTP Basic Auth"
 explain "for the dashboard's own admin pages."
 read -r ADMIN_USER
 ADMIN_USER="${ADMIN_USER:-admin}"
+# 2026-12-26 (WA5GM): htpasswd refuses a ':' in the name; ask again rather than stop later
+while [[ "$ADMIN_USER" == *:* || ${#ADMIN_USER} -gt 64 ]]; do
+    err "The username can't contain ':' and must be 64 characters or fewer."
+    ask "Admin username for these pages [admin]:"
+    read -r ADMIN_USER
+    ADMIN_USER="${ADMIN_USER:-admin}"
+done
 
 ask "Admin password for these pages:"
 explain "Leave blank to generate a random one (shown once, and saved to"
@@ -782,13 +996,19 @@ fi
 # install, so always safe to use -c here); -B uses bcrypt, the stronger
 # hash bpq-maintenance.html's own docs recommend over MD5-APR1 for new
 # entries.
+if (( ${#ADMIN_PASS} > 255 )); then
+    die "That password is longer than 255 characters; htpasswd won't take it. Re-run with a shorter one."
+fi
 mkdir -p "$(dirname "$ADMIN_HTPASSWD")"   # /etc/nginx doesn't exist on an Apache-only server
-if htpasswd -cbB "$ADMIN_HTPASSWD" "$ADMIN_USER" "$ADMIN_PASS" 2>/dev/null; then
+# 2026-12-26 (WA5GM): show htpasswd's own reason instead of hiding it
+if HTP_ERR=$(htpasswd -cbB "$ADMIN_HTPASSWD" "$ADMIN_USER" "$ADMIN_PASS" 2>&1); then
     ok "Admin credentials saved to $ADMIN_HTPASSWD"
 else
-    err "Failed to write $ADMIN_HTPASSWD"
-    die "Cannot continue without admin auth configured. Check permissions on" \
-        "$(dirname "$ADMIN_HTPASSWD") and re-run this script."
+    err "Failed to write $ADMIN_HTPASSWD: ${HTP_ERR:-no reason given}"
+    DF_LINE=$(df -h "$(dirname "$ADMIN_HTPASSWD")" 2>/dev/null | awk 'NR==2 {print $4 " free of " $2 " (" $5 " used)"}')
+    [[ -n "$DF_LINE" ]] && err "Disk where it goes: $DF_LINE"
+    die "Cannot continue without admin auth configured. Fix the reason above" \
+        "(a full disk, or a read-only $(dirname "$ADMIN_HTPASSWD")) and re-run this script."
 fi
 # The web server's worker processes read this file on every login, and they
 # don't run as root. 2026-10-30 (KG9NI): htpasswd -c creates it root:root, and
@@ -1063,6 +1283,16 @@ A = "ABCDEFGHIJKLMNOPQRSTUVWX"
 print(A[int(lon // 20)] + A[int(lat // 10)] + str(int(lon % 20 // 2)) + str(int(lat % 10))
       + A[int(lon % 2 * 12)] + A[int(lat % 1 * 24)])' "$INPUT_LAT" "$INPUT_LON" 2>/dev/null)
 INPUT_CALL_LC=$(echo "$INPUT_CALL" | tr '[:upper:]' '[:lower:]')
+# 2026-12-27 (K1AJD): never write over an existing config.php without a copy;
+# it holds the station's passwords. Kept outside the web folder, root only.
+for _old in "$CFG" ${BACKUP:+"$BACKUP/config.php"}; do
+    if [[ -f "$_old" ]]; then
+        install -d -m 700 /etc/bpq-dashboard
+        _keep="/etc/bpq-dashboard/config.php.before-install-$(date +%Y%m%d-%H%M%S)"
+        install -m 600 -o root -g root "$_old" "$_keep" && ok "Kept a copy of the earlier config.php: $_keep"
+        break
+    fi
+done
 say "Writing $CFG with your settings..."
 cat > "$CFG" <<EOF
 <?php
@@ -1116,10 +1346,19 @@ return [
             'watch_hold_minutes' => 10,             // wait for other NWS offices' pieces of a watch
             'max_per_run'        => 10,
             'timezone'           => '$NWS_TZ',   // times shown in the bulletins
+            'digest_times'       => [$NWS_DIGESTS],   // [] = each alert as issued; else urgent ones at once, the rest in a digest at these times
         ],
     ],
     'rate_limit'    => ['enabled' => false],
     'cors'          => ['allow_all' => false, 'allowed_origins' => []],   // same-origin only
+    // phone alerts through ntfy (v1.6.1-p22 install question; User Manual §10.24).
+    // The topic works like a password: keep it private.
+    'notify'        => ['enabled' => $( [[ "$NOTIFY" == "y" ]] && echo "true" || echo "false" ), 'ntfy_topic' => '$NOTIFY_TOPIC'],
+    // p58 install questions; all of these can also be changed on Admin > Settings
+    'daily_report'  => ['enabled' => $( [[ "$DAILY_REPORT" == "y" ]] && echo true || echo false )],   // 06:40 private BBS message (§10.32)
+    'public_status' => ['enabled' => $( [[ "$PUBLIC_STATUS" == "y" ]] && echo true || echo false ), 'sessions' => 6],   // public-status.php (§10.23)
+    'hf_path_test'  => ['enabled' => $( [[ "$HF_PATH_TEST" == "y" ]] && echo true || echo false ), 'live' => false],   // live => true transmits (§10.40)
+    'visitor_stats' => ['enabled' => $( [[ "$VISITORS" == "y" ]] && echo true || echo false ), 'keep_days' => 90],   // Admin > Visitors, no IPs kept (§10.43)
     'logging'       => ['enabled' => false],
     'paths'         => [
         'logs'    => '$WEB_ROOT/logs/',
@@ -1139,6 +1378,7 @@ return [
         'aprs'           => $( [[ "$PAGE_APRS" == "y" ]] && echo true || echo false ),
         'vara'           => $( [[ "$PAGE_VARA" == "y" ]] && echo true || echo false ),
         'vara_validator' => $( [[ "$PAGE_VALIDATOR" == "y" ]] && echo true || echo false ),
+        'varac_gateway'  => false,  // Admin > VarAC Gateway (N3MEL's BPQ <-> VarAC add-on, tools/varac-gateway): true to show it
     ],
     // VARA HF log downloaded from the TPRFN server (vara-remote.timer, every
     // 5 minutes) into logs.vara_file above, instead of vara-logger.
@@ -1710,6 +1950,12 @@ fi
 NDL_NEW=$(ls -1t "$BPQ_LOGS_DIR"/NodeDebuglog_[0-9][0-9][0-9][0-9][0-9][0-9].log 2>/dev/null | head -1)
 if [[ -z "$NDL_NEW" ]]; then
     say "No NodeDebuglog_YYMMDD.log in $BPQ_LOGS_DIR yet: Admin → Node Debug stays empty until LinBPQ writes one (nothing else depends on it)."
+    # v1.6.1-p28: LinBPQ writes this file only from 6.0.25.40 (Sept 2026); older
+    # versions send the same messages to the system log (ident LINBPQ) (N3MEL)
+    if command -v journalctl >/dev/null 2>&1 && journalctl -q -t LINBPQ -n 1 --no-pager 2>/dev/null | grep -q .; then
+        say "LinBPQ is writing to the system log (journalctl -t LINBPQ). LinBPQ before 6.0.25.40 puts its debug messages there"
+        say "instead of NodeDebuglog_YYMMDD.log; from 6.0.25.40 on it writes the file that Admin → Node Debug reads."
+    fi
 elif sudo -u "$WEB_USER" test -r "$NDL_NEW" 2>/dev/null; then
     ok "Node debug log found ($(basename "$NDL_NEW")): see Admin → Node Debug"
 else
@@ -1718,6 +1964,24 @@ fi
 
 # ============================================================================
 hdr "STEP 13 — Helper services for the pages you chose"
+# ============================================================================
+# 2026-12-27 (K1AJD): the helpers listen on fixed local ports. If another program
+# already holds one, say so now (a page would otherwise just fail to connect).
+helper_port_free() {   # $1 port, $2 what needs it
+    local line pid who
+    line=$(ss -Hltnp "sport = :$1" 2>/dev/null | head -1)
+    [[ -z "$line" ]] && return 0
+    pid=$(grep -o 'pid=[0-9]*' <<<"$line" | head -1 | cut -d= -f2)
+    who=$(grep -o 'users:(("[^"]*' <<<"$line" | head -1 | cut -d'"' -f2)
+    # the dashboard's own service from an earlier install is fine
+    [[ -n "$pid" ]] && grep -qE 'bpq-(telnet|vara|modem-relay)' "/proc/$pid/cgroup" 2>/dev/null && return 0
+    warn "Port $1 (needed by $2) is already used by '${who:-another program}'${pid:+ (process $pid)}."
+    explain "Until that program moves or stops, $2 won't work. See: sudo ss -ltnp 'sport = :$1'"
+}
+[[ "${PAGE_TELNET:-n}" == "y" ]] && helper_port_free 8765 "the Telnet page"
+[[ "${PAGE_VARA:-n}" == "y" ]] && helper_port_free 8767 "the VARA HF Terminal"
+helper_port_free 8769 "Station → Modems (modem relay)"
+# ============================================================================
 # ============================================================================
 
 echo
@@ -1767,7 +2031,7 @@ for svc in bpq-telnet bpq-chat bpq-aprs bpq-vara vara-validator; do
     fi
 done
 
-# v1.5.97/98: Admin > Modems' watch-only relay for the Mercury and Data2G
+# v1.5.97/98: Station > Modems' watch-only relay for the Mercury and Data2G
 # monitors. systemd listens on 127.0.0.1:8769 and starts it only when the
 # page asks; it exits after 10 idle minutes.
 if [[ -f "$WEB_ROOT/bpq-modem-relay.service" && -f "$WEB_ROOT/bpq-modem-relay.socket" ]]; then
@@ -1776,7 +2040,7 @@ if [[ -f "$WEB_ROOT/bpq-modem-relay.service" && -f "$WEB_ROOT/bpq-modem-relay.so
     cp "$WEB_ROOT/bpq-modem-relay.socket" /etc/systemd/system/bpq-modem-relay.socket
     systemctl daemon-reload
     systemctl enable --now bpq-modem-relay.socket >/dev/null 2>&1 \
-        && ok "bpq-modem-relay.socket listening (Admin → Modems: Mercury and Data2G monitors, watch-only, started on request)" \
+        && ok "bpq-modem-relay.socket listening (Station → Modems: Mercury and Data2G monitors, watch-only, started on request)" \
         || warn "bpq-modem-relay.socket didn't start — check: sudo journalctl -u bpq-modem-relay.socket -n 20"
 fi
 
@@ -1832,9 +2096,9 @@ CRON
     else
         warn "No Traffic reports loaded yet — BPQ writes one a week (Traffic_*.txt). The Traffic page explains where it looked."
     fi
-    for unit in bulletin-retention.service bulletin-retention.timer message-bodies.service message-bodies.timer; do
+    for unit in bulletin-retention.service bulletin-retention.timer message-bodies.service message-bodies.timer forwarding-review.service forwarding-review.timer station-watch.service station-watch.timer stalled-mail.service stalled-mail.timer daily-report.service daily-report.timer hf-path-test.service hf-path-test.timer network-snapshot.service network-snapshot.timer visitor-stats.service visitor-stats.timer; do
         if [[ -f "$WEB_ROOT/$unit" ]]; then
-            sed "s|/var/www/bpq-dashboard|$WEB_ROOT|g" "$WEB_ROOT/$unit" > "/etc/systemd/system/$unit"
+            sed "s|/var/www/bpq-dashboard|$WEB_ROOT|g; s|^User=www-data$|User=$WEB_USER|; s|^Group=www-data$|Group=$WEB_USER|" "$WEB_ROOT/$unit" > "/etc/systemd/system/$unit"
         fi
     done
     systemctl daemon-reload >/dev/null 2>&1
@@ -1842,6 +2106,42 @@ CRON
         ok "Daily bulletin clean-up enabled (bulletin-retention.timer)"
     else
         warn "Could not enable bulletin-retention.timer — run: sudo systemctl enable --now bulletin-retention.timer"
+    fi
+    if systemctl enable --now forwarding-review.timer >/dev/null 2>&1; then   # v1.6.1-p15
+        ok "Forwarding Review made daily (forwarding-review.timer, Admin > Forwarding Review)"
+        systemctl start --no-block forwarding-review.service >/dev/null 2>&1
+    else
+        warn "Could not enable forwarding-review.timer — run: sudo systemctl enable --now forwarding-review.timer"
+    fi
+    if systemctl enable --now stalled-mail.timer >/dev/null 2>&1; then   # v1.6.1-p36
+        ok "Stalled Mail summary made daily (stalled-mail.timer, Admin > Stalled Mail)"
+    else
+        warn "Could not enable stalled-mail.timer — run: sudo systemctl enable --now stalled-mail.timer"
+    fi
+    if systemctl enable --now daily-report.timer >/dev/null 2>&1; then   # v1.6.1-p45
+        ok "Daily sysop report made daily (daily-report.timer: a private BBS message at 06:40)"
+    else
+        warn "Could not enable daily-report.timer — run: sudo systemctl enable --now daily-report.timer"
+    fi
+    systemctl enable --now visitor-stats.timer >/dev/null 2>&1 && ok "Visitor counting timer ready (visitor-stats.timer, every 10 minutes; $( [[ "$VISITORS" == "y" ]] && echo "results on Admin > Visitors" || echo "does nothing until switched on in Admin > Settings" ))"   # p61
+    mkdir -p "$WEB_ROOT/img" && chown "$WEB_USER" "$WEB_ROOT/img"   # p60: network-snapshot.webp is written there
+    systemctl enable --now network-snapshot.timer >/dev/null 2>&1 && ok "Network map picture timer ready (network-snapshot.timer; only draws where the TPRFN network map runs)"
+    if systemctl enable --now hf-path-test.timer >/dev/null 2>&1; then   # p55 (runs as root: reads linmail.cfg)
+        ok "HF path test timer ready (hf-path-test.timer; $( [[ "$HF_PATH_TEST" == "y" ]] && echo "watch only until you switch it to live" || echo "does nothing until switched on in Admin > Settings" ))"
+    else
+        warn "Could not enable hf-path-test.timer — run: sudo systemctl enable --now hf-path-test.timer"
+    fi
+    if systemctl enable --now station-watch.timer >/dev/null 2>&1; then   # v1.6.1-p21
+        ok "Phone alerts ready (station-watch.timer; off until config.php 'notify' has an ntfy topic, Manual §10.24)"
+    else
+        warn "Could not enable station-watch.timer — run: sudo systemctl enable --now station-watch.timer"
+    fi
+    if [[ "$NOTIFY" == "y" ]]; then   # v1.6.1-p22
+        if sudo -u "$WEB_USER" php "$WEB_ROOT/scripts/station-watch.php" --test >/dev/null 2>&1; then
+            ok "Phone alerts: test message sent to $NOTIFY_TOPIC"
+        else
+            warn "Phone alerts: test not sent (no internet yet?). Later: Maintenance > Phone alerts > Send a test message"
+        fi
     fi
     if systemctl enable --now message-bodies.timer >/dev/null 2>&1; then
         ok "Message text saved every 5 minutes (message-bodies.timer)"
@@ -1944,7 +2244,7 @@ if [[ -f "$WEB_ROOT/www-data-tools.sudoers" ]]; then
     explain "login's password, through a small root-owned helper in /usr/local/sbin,"
     explain "and one (v1.5.57) lets Admin > Audio Map see which programs use the sound cards,"
     explain "and one (v1.5.94) lets Admin > LinBPQ Status read LinBPQ's crashes, restarts and console,"
-    explain "and two (v1.5.97) let Admin > Modems take pictures of the modem windows (VARA HF, flrig)"
+    explain "and two (v1.5.97) let Station > Modems take pictures of the modem windows (VARA HF, flrig)"
     explain "on the station's desktop. They only look: no clicks, no keys."
     if yesno "Install those sudo rules (/etc/sudoers.d/www-data-tools)?" Y; then
         # The helper must be root-owned and outside the web folder (the web
@@ -1961,7 +2261,7 @@ if [[ -f "$WEB_ROOT/www-data-tools.sudoers" ]]; then
             install -o root -g root -m 755 "$WEB_ROOT/tools/linbpq-status-helper" /usr/local/sbin/bpq-dashboard-linbpq-status \
                 && ok "LinBPQ Status helper: /usr/local/sbin/bpq-dashboard-linbpq-status"
         fi
-        if [[ -f "$WEB_ROOT/tools/modem-view-helper" ]]; then     # v1.5.97: Admin > Modems (window pictures, watch-only)
+        if [[ -f "$WEB_ROOT/tools/modem-view-helper" ]]; then     # v1.5.97: Station > Modems (window pictures, watch-only)
             install -o root -g root -m 755 "$WEB_ROOT/tools/modem-view-helper" /usr/local/sbin/bpq-dashboard-modem-view \
                 && ok "Modems helper: /usr/local/sbin/bpq-dashboard-modem-view"
             x_desktop_tools
@@ -2111,6 +2411,18 @@ if [[ "$WEB_SHARED" == "y" ]]; then
     echo "   ${DIM}Reverse-proxy example for your nginx: /root/bpq-dashboard-reverse-proxy.txt${NC}"
     echo
 fi
+# p58: every optional feature and where to change it
+_onoff() { [[ "$1" == "y" ]] && echo "${GRN}on${NC}" || echo "${DIM}off${NC}"; }
+echo "${BOLD}Optional features${NC} ${DIM}(change any of them later in Admin > Settings, no SSH needed):${NC}"
+echo "   NWS weather bulletins ...... $(_onoff "$NWS_AUTO")$( [[ "$NWS_AUTO" == "y" ]] && echo " ($NWS_STATE -> $NWS_DEST)" )"
+echo "   Phone alerts (ntfy) ........ $(_onoff "$NOTIFY")"
+echo "   Daily sysop report ......... $(_onoff "$DAILY_REPORT")"
+echo "   Live status for a web site . $(_onoff "$PUBLIC_STATUS")"
+echo "   HF path test ............... $( [[ "$HF_PATH_TEST" == "y" ]] && echo "${YLW}watch only${NC} (switch to live after: sudo python3 $WEB_ROOT/scripts/hf-path-test.py --list)" || echo "${DIM}off${NC}" )"
+echo "   Visitor counting ........... $(_onoff "$VISITORS")$( [[ "$VISITORS" == "y" ]] && echo " (Admin > Visitors)" )"
+echo "   VarAC Gateway page ......... ${DIM}off${NC} (for N3MEL's BPQ-VarAC gateway: Admin > Settings > Pages)"
+echo "   BBS Mail ................... $(_onoff "$MAIL_DONE")    Nightly backups ... $(_onoff "$BK_DONE")    Firewall ... $(_onoff "$FW_DONE")"
+echo
 [[ "$FW_DONE" == "y" ]] || { echo "${BOLD}Firewall:${NC} not set up. When you're ready: sudo bash $WEB_ROOT/tools/setup-firewall.sh"; echo; }
 [[ "$MAIL_DONE" == "y" ]] || { echo "${BOLD}BBS Mail (optional):${NC} not set up; Email is the older Email Client. For the Thunderbird-style page:"; echo "   sudo bash $WEB_ROOT/tools/bbs-mail-setup.sh   ${DIM}(Installation Manual §10.19)${NC}"; echo; }
 [[ "$BK_DONE" == "y" ]] || { echo "${BOLD}Backups (optional, recommended):${NC} not set up. When you have a backup drive mounted:"; echo "   sudo bash $WEB_ROOT/scripts/bpq-backup-setup.sh   ${DIM}(Installation Manual §10.16)${NC}"; echo; }
@@ -2129,14 +2441,17 @@ ${BOLD}Open your dashboard:${NC}
    ${CYN}/admin/bpq-maintenance.html${NC} ← Maintenance: every admin tool (Audit, LinBPQ Status,
                                   Node Debug, Modems, Logs, Firewall, Audio Map, backups) (admin login)
    ${CYN}/admin/modems.html${NC}          ← Modems: VARA HF, Mercury, Data2G, sound modems, watch-only (admin login)
+   ${CYN}/admin/settings.php${NC}         ← Settings: change options without editing config.php (admin login)
+   ${CYN}/admin/link-health.php${NC}      ← Partner Link Health: forwarding links day by day, HF path tests (admin login)
    ${CYN}/admin/system-audit.html${NC}    ← server health check (admin login)
    ${CYN}/install-check.php${NC}          ← installation self-test (admin login)
 
 ${BOLD}Configuration file:${NC}
    $CFG
-   ${DIM}Edit this if you need to change your callsign, BPQ password,
-   or any other setting later. After editing, no restart is needed —
-   PHP picks up changes on the next request.${NC}
+   ${DIM}Holds the passwords and addresses. Most other options are easier to
+   change on Admin > Settings (saved in data/settings-overrides.json, which
+   takes priority over this file; config.php itself is never written).
+   After editing either, no restart is needed.${NC}
 
 ${BOLD}Web root:${NC}
    $WEB_ROOT
@@ -2148,6 +2463,7 @@ ${BOLD}Install log:${NC}
    the installer did. Send it if you ask for help.${NC}
 
 ${BOLD}Next steps:${NC}
+$( [[ "$NOTIFY" == "y" ]] && printf '%s\n' "  ${BOLD}Phone alerts:${NC} install the free ntfy app, tap + and subscribe to" "     ${BOLD}$NOTIFY_TOPIC${NC}   (exactly as written; keep it private)" "     or open https://ntfy.sh/$NOTIFY_TOPIC on the phone. A test message is waiting there." )
    1. Open the home URL above in your browser
    2. If pages load but charts are empty, give it 5 minutes for the
       helper daemons to gather data

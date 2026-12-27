@@ -206,6 +206,8 @@ function actionSave($input) {
             'pause_hours' => max(1, min(168, (int)($w['pause_hours'] ?? 6))),
             'batch_mins'  => max(0, min(360, (int)($w['batch_mins'] ?? 90))),
             'notify'      => (bool)($w['notify'] ?? true),
+            'hold_after'  => max(0, min(10, (int)($w['hold_after'] ?? 2))),     // p64
+            'hold_max_days' => max(1, min(30, (int)($w['hold_max_days'] ?? 7))),
             'exclude'     => array_values(array_unique(array_filter(array_map(
                 fn($c) => strtoupper(preg_replace('/[^A-Za-z0-9-]/', '', (string)$c)), (array)($w['exclude'] ?? []))))),
         ];

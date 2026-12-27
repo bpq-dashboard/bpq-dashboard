@@ -1,0 +1,11 @@
+[Unit]
+Description=BPQ Dashboard: daily sysop report
+
+[Timer]
+# Early morning (this computer's time), ready with the first coffee.
+OnCalendar=*-*-* 06:40:00
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

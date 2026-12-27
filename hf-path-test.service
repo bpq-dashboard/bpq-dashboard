@@ -1,0 +1,13 @@
+[Unit]
+Description=BPQ Dashboard: HF path test to forwarding partners (every 24-36 h each)
+After=network.target bpq.service
+
+[Service]
+Type=oneshot
+# root: linmail.cfg may be readable only by root. It reads only the
+# BBSForwarding section. Transmits only when config.php hf_path_test.live is true.
+ExecStart=/usr/bin/python3 /var/www/bpq-dashboard/scripts/hf-path-test.py --due --quiet
+TimeoutStartSec=900
+Nice=5
+StandardOutput=journal
+StandardError=journal

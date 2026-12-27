@@ -1,0 +1,13 @@
+[Unit]
+Description=BPQ Dashboard: daily Stalled Mail summary (BBS message / phone)
+Documentation=file:///var/www/bpq-dashboard/USER-MANUAL.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+# v1.6.1-p36. Settings: config.php 'stalled_mail'. State: cache/stalled-mail.json.
+# Sends only when personal or NTS mail is stalled (Admin > Stalled Mail).
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php /var/www/bpq-dashboard/scripts/stalled-mail-report.php
+Nice=10

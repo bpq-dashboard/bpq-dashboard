@@ -34,6 +34,10 @@ _ENV = {'host': 'BPQ_DB_HOST', 'port': 'BPQ_DB_PORT', 'user': 'BPQ_DB_USER',
         'pass': 'BPQ_DB_PASS', 'name': 'BPQ_DB_NAME'}
 
 _PHP_DUMP = ('$c = require $argv[1];'
+             # p57: Admin > Settings changes (data/settings-overrides.json) over config.php
+             '$o = dirname($argv[1]) . "/includes/settings-overrides.php";'
+             'if (basename($argv[1]) === "config.php" && is_array($c) && is_file($o)) {'
+             ' require_once $o; $c = bpq_overrides_apply($c, dirname($argv[1]) . "/data/settings-overrides.json"); }'
              'if ($argv[2] !== "" && is_array($c)) { $c = $c[$argv[2]] ?? null; }'
              'echo json_encode(is_array($c) ? $c : null);')
 

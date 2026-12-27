@@ -1,0 +1,10 @@
+[Unit]
+Description=BPQ Dashboard: redraw the network map picture every 30 minutes
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* *:07,37:00
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

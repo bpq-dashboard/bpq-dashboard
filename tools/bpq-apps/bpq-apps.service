@@ -1,0 +1,23 @@
+[Unit]
+Description=BPQ node applications (PROP HUBS WX HEARD TODAY) on 127.0.0.1:63001-63005
+After=network-online.target mariadb.service
+Wants=network-online.target
+
+[Service]
+# install.sh fills in the station's callsign and location from config.php
+ExecStart=/usr/bin/python3 /usr/local/lib/bpq-apps/bpq-apps.py
+Environment=BPQAPPS_STATION=YOURCALL
+Environment=BPQAPPS_LATLON=
+LoadCredential=db:/etc/bpq-apps/db.conf
+DynamicUser=yes
+CacheDirectory=bpq-apps
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

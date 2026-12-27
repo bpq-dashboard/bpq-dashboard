@@ -674,12 +674,21 @@ def run_rms(conn, logs_dir, dates, verbose, dry_run):
             with conn.cursor() as cur:
                 for c in connections:
                     cur.execute(
-                        "INSERT IGNORE INTO rms_connections "
+                        # v1.6.1-p34: a session still open when the parser
+                        # runs is saved without bytes; when its Disconnected
+                        # line is read on a later run, fill them in (was
+                        # INSERT IGNORE, which left such sessions at 0 bytes).
+                        "INSERT INTO rms_connections "
                         "(callsign, connect_time, disconnect_time, bytes_sent, "
                         " bytes_received, duration_sec, source_file, log_line_no) "
                         "VALUES (%(callsign)s, %(connect_time)s, %(disconnect_time)s, "
                         "%(bytes_sent)s, %(bytes_received)s, %(duration_sec)s, "
-                        "%(source_file)s, %(log_line_no)s)",
+                        "%(source_file)s, %(log_line_no)s) "
+                        "ON DUPLICATE KEY UPDATE "
+                        "disconnect_time = COALESCE(VALUES(disconnect_time), disconnect_time), "
+                        "bytes_sent = COALESCE(VALUES(bytes_sent), bytes_sent), "
+                        "bytes_received = COALESCE(VALUES(bytes_received), bytes_received), "
+                        "duration_sec = COALESCE(VALUES(duration_sec), duration_sec)",
                         {**c, 'source_file': filename}
                     )
                 for lf in login_failures:

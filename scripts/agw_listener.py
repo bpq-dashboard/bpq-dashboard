@@ -9,10 +9,10 @@ can all use one modem without taking it from each other.
 
 The APRS service (bpq-aprs-daemon.py) runs AGWManager, which runs the
 listener while the settings say so. Settings: config.php 'agw', with the
-choices made on Admin > Modems (data/agw-settings.json, v1.6.1) on top;
+choices made on Station > Modems (data/agw-settings.json, v1.6.1) on top;
 a change there is picked up within a few seconds, no restart needed. It:
   - feeds APRS packets heard on RF to the APRS map (marked as heard on RF);
-  - keeps the modem's status for Admin > Modems: version, ports, frames
+  - keeps the modem's status for Station > Modems: version, ports, frames
     heard and sent, each port's transmit queue;
   - keeps the last frames heard, for the Modems page's packet monitor.
 
@@ -23,8 +23,19 @@ v1.6.1: with 'tx' => ['enabled' => true, ...] (Modems page, admin login),
 the APRS service may also send APRS UI frames with V (unproto via), built
 by the dashboard itself (messages, acks, the station beacon, auto-replies;
 never anything heard), on one modem port, under the station's APRS
-callsign, through TxGate's rate limit. Never C, D, X or K: nothing here
-can connect, digipeat or send a raw frame. _send() refuses any other kind.
+callsign, through TxGate's rate limit. Never C, D or X: nothing here can
+connect. _send() refuses any other kind.
+
+v1.6.1-p3 DIGIPEATER (off unless tx 'digi' is 'fillin' or 'wide', with
+transmit on and the sysop's second confirmation). Only from raw frames (the
+exact AX.25 path is needed), only APRS UI frames heard on the transmit port,
+and only when the next unused hop is the station's own call, WIDE1-1 as the
+first hop (fill-in), or (wide) WIDE2-N with N <= 2. The station's call is
+inserted as used (traced), so every repeat carries its ID. Never: a frame
+already through this station, its own frames, third-party packets, paths
+with TRACE / RELAY / WIDE3+ / bogus WIDEn-N / 8 digipeaters, the same packet
+twice in 30 s, more than DIGI_PER_MIN a minute. Sent with K (raw frame),
+which _send() allows only for these.
 
 The modem must be on the station's own network (loopback, private or
 link-local address) unless config sets 'allow_public' => true.
@@ -52,6 +63,10 @@ HDR = struct.Struct('<B3xB1xB1x10s10sII')      # AGWPE header, 36 bytes
 assert HDR.size == 36
 READ_ONLY_KINDS = {b'R', b'G', b'k', b'm', b'y', b'P'}
 TX_KIND = b'V'                # unproto via: only from _tx_pump, only with transmit on
+DIGI_KIND = b'K'              # raw frame: only from _digi_pump, only with the digipeater on
+DIGI_MODES = ('off', 'fillin', 'wide')
+DIGI_PER_MIN = 20             # repeats a minute at most; more are dropped (and counted)
+DIGI_QUEUE = 10
 TX_PER_MIN = 8                # at most this many frames a minute
 TX_GAP = 3                    # seconds between frames
 TX_QUEUE = 20                 # frames waiting; more are dropped (and counted)
@@ -146,6 +161,81 @@ def decode_monitor_text(text):
             'pid': int(pm.group(1), 16) if pm else None, 'info': info.encode('utf-8', 'replace')}
 
 
+def _addr_bytes(call, ssid_byte):
+    c, _, s = call.partition('-')
+    return bytes((ord(ch) << 1) for ch in c.ljust(6)[:6]) + bytes([ssid_byte | ((int(s or 0) & 0x0F) << 1)])
+
+
+def encode_ax25(f):
+    """decoded UI frame (src, dst, digis [(call, repeated)], info) -> AX.25 bytes
+    (no flags / FCS), as a command frame (v1.6.1-p3, for the digipeater)."""
+    out = _addr_bytes(f['dst'], 0xE0) + _addr_bytes(f['src'], 0x60 | (0 if f['digis'] else 0x01))
+    for n, (c, h) in enumerate(f['digis']):
+        out += _addr_bytes(c, 0x60 | (0x80 if h else 0) | (0x01 if n == len(f['digis']) - 1 else 0))
+    return out + b'\x03\xf0' + f['info']
+
+
+def _call7(b):
+    """7-byte AX.25 address field -> CALL-SSID ('' if not a callsign)."""
+    if len(b) < 7:
+        return ''
+    c = ''.join(chr(x >> 1) for x in b[:6]).strip()
+    ssid = (b[6] >> 1) & 0x0F
+    if not re.match(r'^[A-Z0-9]{1,6}$', c):
+        return ''
+    return c + ('-%d' % ssid if ssid else '')
+
+
+def _text(b):
+    """bytes -> monitor text: printable kept, line ends as spaces, other bytes as a dot."""
+    t = b.decode('utf-8', 'replace')
+    return ''.join(ch if ch.isprintable() else (' ' if ch in '\r\n\t' else '·') for ch in t).strip()
+
+
+NETROM_OPS = {0: 'PROT-EXT', 1: 'CONN REQ', 2: 'CONN ACK', 3: 'DISC REQ', 4: 'DISC ACK', 5: 'INFO', 6: 'INFO ACK'}
+
+
+def describe_info(f):
+    """v1.6.1-p4: (type, text) for the packet monitor. NET/ROM (PID CF: NODES
+    broadcasts, L3/L4 headers, INP3) and other binary is decoded or shown as
+    dots instead of replacement characters."""
+    info, pid, name = f['info'], f.get('pid'), f['name']
+    if pid == 0xCF and info:
+        if info[0] == 0xFF and f['kind'] == 'UI':
+            # NODES broadcast: FF, sending node's alias (6), then 21-byte entries
+            alias = _text(info[1:7])
+            nodes = []
+            for k in range(7, len(info) - 20, 21):
+                e = info[k:k + 21]
+                call, mn, via, q = _call7(e[0:7]), _text(e[7:13]), _call7(e[13:20]), e[20]
+                if call:
+                    nodes.append('%s%s%s q%d' % (mn + ':' if mn else '', call, ' via ' + via if via and via != f['src'] else '', q))
+            return 'UI NODES', ('NODES from %s%s' % (alias or f['src'], ': ' + ', '.join(nodes) if nodes else ' (no routes)'))
+        if info[0] == 0xFF:
+            return name + ' INP3', 'INP3 routing information (%d bytes)' % len(info)
+        if len(info) >= 20:
+            org, dst, ttl = _call7(info[0:7]), _call7(info[7:14]), info[14]
+            ci, cid, txs, rxs, op = info[15:20]
+            opn = NETROM_OPS.get(op & 0x0F, 'op %d' % (op & 0x0F))
+            flags = ''.join(t for b, t in ((0x80, ' CHOKE'), (0x40, ' NAK'), (0x20, ' MORE')) if op & b)
+            body = info[20:]
+            head = 'NET/ROM %s>%s ttl %d %s%s' % (org or '?', dst or '?', ttl, opn, flags)
+            if op & 0x0F == 1 and len(body) >= 15:
+                head += ' window %d, user %s at %s' % (body[0], _call7(body[1:8]) or '?', _call7(body[8:15]) or '?')
+            elif op & 0x0F == 2 and body:
+                head += ' window %d' % body[0]
+            elif op & 0x0F in (5, 0) and body:
+                head += ' s%d r%d: %s' % (txs, rxs, _text(body))
+            elif op & 0x0F == 6:
+                head += ' r%d' % rxs
+            return name + ' NET/ROM', head
+        return name + ' NET/ROM', _text(info)
+    t = _text(info)
+    if info and sum(1 for ch in t if ch == '·') > len(t) * 0.3:
+        return name, '(binary, %d bytes) %s' % (len(info), t)
+    return name, t
+
+
 def to_tnc2(f):
     """decoded frame -> 'SRC>DST,DIGI*,DIGI:info' (APRS-IS text form)."""
     path = ''.join(',' + c + ('*' if r else '') for c, r in f['digis'])
@@ -207,7 +297,18 @@ class AGWListener(threading.Thread):
         path = str(tx.get('path') if tx.get('path') is not None else 'WIDE1-1,WIDE2-1').upper().replace(' ', '')
         self.tx_path = [p for p in path.split(',') if p] if (path == '' or PATH_RE.match(path)) else ['WIDE1-1', 'WIDE2-1']
         self.tx = {'enabled': bool(tx.get('enabled')) and bool(self.tx_call),
-                   **{w: bool(tx.get(w)) for w in TX_WHY}}
+                   **{w: bool(tx.get(w)) for w in TX_WHY},
+                   # v1.6.1-p2: messages on RF to anyone ('always') or only to stations heard on RF,
+                   # and RF only: the station sends nothing on APRS-IS while transmit is on
+                   'msg_rf': 'always' if tx.get('msg_rf') == 'always' else 'heard',
+                   'rf_only': bool(tx.get('rf_only')),
+                   # v1.6.1-p16: the station beacon on RF first; APRS-IS only when no RF beacon went out
+                   'beacon_route': 'rf' if tx.get('beacon_route') == 'rf' else 'both',
+                   # v1.6.1-p17: receive-only iGate: packets heard on RF passed to APRS-IS (qAR)
+                   'igate': bool(tx.get('igate')),
+                   'digi': tx.get('digi') if tx.get('digi') in DIGI_MODES else 'off'}
+        self.digiq = collections.deque()
+        self.digi_times = collections.deque()
         self.txq = collections.deque()
         self.tx_times = collections.deque()
         self.on_aprs = on_aprs
@@ -227,11 +328,13 @@ class AGWListener(threading.Thread):
                    'frames': 0, 'aprs': 0, 'tx_frames': 0, 'mode': '', 'since': None, 'last_ts': None,
                    'last_call': '', 'error': '', 'ts': int(time.time()), 'login': bool(self.user),
                    'tx': dict(self.tx, port=self.tx_port, path=','.join(self.tx_path), call=self.tx_call),
-                   'tx_sent': 0, 'tx_dropped': 0, 'tx_last': None, 'tx_last_why': ''}
+                   'tx_sent': 0, 'tx_dropped': 0, 'tx_last': None, 'tx_last_why': '',
+                   'digi_sent': 0, 'digi_dropped': 0, 'digi_last': None, 'digi_state': ''}
 
     # ── sending: read-only requests only ──
     def _send(self, kind, port=0, data=b'', cfrom=b'', cto=b'', pid=0):
-        if kind not in READ_ONLY_KINDS and not (kind == TX_KIND and self._tx_ok()):
+        if kind not in READ_ONLY_KINDS and not (kind == TX_KIND and self._tx_ok()) \
+                and not (kind == DIGI_KIND and self._digi_ok()):
             raise ValueError('agw_listener never sends %r frames' % kind)
         self.sock.sendall(HDR.pack(port, kind[0], pid, cfrom, cto, len(data), 0) + data)
 
@@ -239,9 +342,83 @@ class AGWListener(threading.Thread):
     def _tx_ok(self):
         return bool(self.tx.get('enabled')) and bool(self.tx_call) and self.st.get('state') == 'connected'
 
+    # ── digipeater (v1.6.1-p3, off unless tx 'digi' set) ──
+    def _digi_ok(self):
+        return self._tx_ok() and self.tx.get('digi') in ('fillin', 'wide')
+
+    def digi_path(self, f, port):
+        """The new digipeater list if this station should repeat frame f, else None."""
+        me = self.tx_call
+        if not self._digi_ok() or port != self.tx_port:
+            return None
+        if f['kind'] != 'UI' or f['pid'] != 0xF0 or not f['info'] or f['info'][:1] == b'}':
+            return None                       # APRS only; no third-party packets
+        if f['src'] == me or len(f['digis']) >= 8:
+            return None
+        calls = [c for c, _ in f['digis']]
+        if not all(CALL_RE.match(c) for c in calls + [f['src'], f['dst']]):
+            return None
+        for c in calls:                       # nothing exotic anywhere in the path
+            m = re.match(r'^WIDE(\d)(?:-(\d+))?$', c)
+            if re.match(r'^(TRACE|RELAY|TEMP|WIDE\d+-\d{2,})', c) or (m and (int(m.group(1)) > 2 or
+                    (m.group(2) is not None and not 0 < int(m.group(2)) <= int(m.group(1))))):
+                return None
+        idx = next((i for i, (_, h) in enumerate(f['digis']) if not h), None)
+        if idx is None:
+            return None
+        nxt = calls[idx]
+        if nxt == me:                         # addressed to this station by call
+            if calls.count(me) > 1:
+                return None
+            return f['digis'][:idx] + [(me, True)] + f['digis'][idx + 1:]
+        if me in calls:
+            return None                       # already through this station: no loops
+        m = re.match(r'^WIDE([12])-([12])$', nxt)
+        if not m:
+            return None
+        n, left = int(m.group(1)), int(m.group(2)) - 1
+        if n == 1 and idx != 0:
+            return None                       # WIDE1-1 only as the first hop (fill-in rule)
+        if n == 2 and self.tx.get('digi') != 'wide':
+            return None
+        used = ('WIDE%d-%d' % (n, left), False) if left else ('WIDE%d' % n, True)
+        return f['digis'][:idx] + [(me, True), used] + f['digis'][idx + 1:]
+
+    def _digi_offer(self, f, port):
+        digis = self.digi_path(f, port)
+        if digis is None:
+            return
+        if len(self.digiq) >= DIGI_QUEUE:
+            self.st['digi_dropped'] += 1
+            self.dirty = True
+            return
+        self.digiq.append(dict(f, digis=digis))
+
+    def _digi_pump(self):
+        now = time.time()
+        while self.digi_times and now - self.digi_times[0] > 60:
+            self.digi_times.popleft()
+        while self.digiq:
+            f = self.digiq.popleft()
+            if not self._digi_ok():
+                self.digiq.clear()
+                return
+            if len(self.digi_times) >= DIGI_PER_MIN:
+                self.st['digi_dropped'] += 1
+                self.dirty = True
+                continue
+            self._send(DIGI_KIND, self.tx_port - 1, b'\x00' + encode_ax25(f))
+            self.digi_times.append(now)
+            self.st['digi_sent'] += 1
+            self._set(digi_last=int(now))
+            self._monitor(self.tx_port, dict(f, name='UI digi'), 'tx')
+            if self.log:
+                self.log.info('AGW: digipeated: %s' % to_tnc2(f))
+
     def send_aprs(self, info, why, dest='APRS'):
         """Queue one APRS UI frame built by the dashboard. Returns True if queued."""
-        if why not in TX_WHY or not self.tx.get('enabled') or not self.tx.get(why):
+        # 'manual' (v1.6.1-p2): the sysop's "Beacon on RF now" button; needs transmit on
+        if why not in TX_WHY + ('manual',) or not self.tx.get('enabled') or (why != 'manual' and not self.tx.get(why)):
             return False
         info = str(info).replace('\r', ' ').replace('\n', ' ')
         if not info or len(info) > 256 or not all(32 <= ord(c) < 127 for c in info):
@@ -376,6 +553,7 @@ class AGWListener(threading.Thread):
                 if not self.st['ports']:
                     self._send(b'R')
                 last_q = now
+            self._digi_pump()
             self._tx_pump()
             if now - last_g >= PORTS_EVERY:
                 self._send(b'G')
@@ -416,7 +594,7 @@ class AGWListener(threading.Thread):
             self._set(mode='raw frames')
             f = decode_ax25(data[1:])
             if f:
-                self._heard(port + 1, f, 'rx')
+                self._heard(port + 1, f, 'rx', raw=True)
         elif kind in ('U', 'I', 'S', 'T'):
             if kind != 'T' and time.time() - self.raw_ts < 600:
                 return          # raw frames already give us this one
@@ -432,14 +610,14 @@ class AGWListener(threading.Thread):
             self._heard(port + 1, f, 'rx')
 
     def _monitor(self, port, f, direction):
-        info = f['info'].decode('utf-8', 'replace').replace('\r', ' ').replace('\n', ' ')
+        typ, info = describe_info(f)
         self.mon.append({'ts': int(time.time()), 'port': port, 'dir': direction, 'src': f['src'], 'dst': f['dst'],
                          'path': ','.join(c + ('*' if r else '') for c, r in f['digis']),
-                         'type': f['name'], 'aprs': f['kind'] == 'UI' and f['pid'] == 0xF0,
-                         'info': info[:160]})
+                         'type': typ, 'aprs': f['kind'] == 'UI' and f['pid'] == 0xF0,
+                         'info': info[:300]})
         self.dirty = True
 
-    def _heard(self, port, f, direction):
+    def _heard(self, port, f, direction, raw=False):
         if self.listen and port not in self.listen:
             return
         now = time.time()
@@ -447,6 +625,12 @@ class AGWListener(threading.Thread):
         if now - self.seen.get(key, 0) < DEDUPE_SECS:
             return
         self.seen[key] = now
+        if self.tx.get('digi') in ('fillin', 'wide'):
+            # v1.6.1-p3: only the first copy heard, and only with the exact path (raw frames)
+            if raw:
+                self._digi_offer(f, port)
+            elif self.st.get('digi_state') != 'needs raw frames':
+                self._set(digi_state='needs raw frames')
         if len(self.seen) > 2000:
             self.seen = {k: t for k, t in self.seen.items() if now - t < DEDUPE_SECS}
         self.st['frames'] += 1
@@ -457,7 +641,7 @@ class AGWListener(threading.Thread):
                 return          # third-party: an internet packet gated to RF, not a station heard here
             self.st['aprs'] += 1
             via = next((c for c, r in reversed(f['digis']) if r and not re.match(r'^(WIDE|TRACE|RELAY)', c)), '')
-            meta = {'port': port, 'direct': not any(r for _, r in f['digis']), 'via': via}
+            meta = {'port': port, 'direct': not any(r for _, r in f['digis']), 'via': via, 'frame': f}
             if self.on_aprs:
                 try:
                     self.on_aprs(to_tnc2(f), meta)
@@ -507,6 +691,10 @@ class AGWManager(threading.Thread):
                     if self.log:
                         tx = want.get('tx') if isinstance(want.get('tx'), dict) else {}
                         mode = ('transmit ON for ' + ', '.join(w for w in TX_WHY if tx.get(w))) if tx.get('enabled') and self.tx_call else 'listen only'
+                        if tx.get('enabled') and self.tx_call and tx.get('digi') in ('fillin', 'wide'):
+                            mode += '; DIGIPEATER ' + ('fill-in (WIDE1-1)' if tx.get('digi') == 'fillin' else 'WIDE1-1 + WIDE2-N')
+                        if tx.get('enabled') and self.tx_call and (tx.get('msg_rf') == 'always' or tx.get('rf_only')):
+                            mode += (', to every station' if tx.get('msg_rf') == 'always' else '') + ('; RF ONLY, nothing on APRS-IS' if tx.get('rf_only') else '')
                         self.log.info('%s listener on %s:%s (%s)' % (self.tag, want.get('host') or '127.0.0.1', want.get('port') or 8000, mode))
                     self.listener = AGWListener(want, self.cache_dir, on_aprs=self.on_aprs, log=self.log, tag=self.tag)
                     self.listener.start()
@@ -530,3 +718,14 @@ class AGWManager(threading.Thread):
     def send_aprs(self, info, why, dest='APRS'):
         l = self.listener
         return bool(l and l.send_aprs(info, why, dest))
+
+    def stat(self, **kw):
+        """v1.6.1-p17: counters kept by the daemon (the iGate) shown with the modem's status."""
+        l = self.listener
+        if l:
+            l._set(**kw)
+
+    def tx_opt(self, key):
+        """v1.6.1-p2: msg_rf / rf_only (p16: beacon_route), only while transmit is on."""
+        l = self.listener
+        return l.tx.get(key) if (l and l.tx.get('enabled')) else None

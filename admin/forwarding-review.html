@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Forwarding Review - BPQ Dashboard</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=DM+Sans:wght@400;500;600&display=swap');
+  :root {
+    --bg:#0d1117;--surface:#161b22;--surface2:#1c2128;--border:#21262d;--border2:#30363d;
+    --text:#e6edf3;--muted:#7d8590;--green:#3fb950;--green-dim:#1a4428;
+    --amber:#d29922;--amber-dim:#3d2b05;--blue:#58a6ff;--blue-dim:#0d2340;
+    --red:#f85149;--red-dim:#3d0c0a;--purple:#bc8cff;--purple-dim:#1e1040;
+    --cyan:#39d0d8;--cyan-dim:#0c2d30;--orange:#f0883e;--orange-dim:#3a1d06;
+    --mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif;
+  }
+  [data-theme="light"] {
+    --bg:#f6f8fa;--surface:#ffffff;--surface2:#f6f8fa;--border:#d0d7de;--border2:#afb8c1;
+    --text:#1f2328;--muted:#656d76;
+    --green:#1a7f37;--green-dim:#dcfce7;--amber:#9a6700;--amber-dim:#fff8c5;
+    --blue:#0969da;--blue-dim:#ddf4ff;--red:#cf222e;--red-dim:#ffebe9;
+    --purple:#8250df;--purple-dim:#fbefff;--cyan:#0d7d8a;--cyan-dim:#e0f7f9;
+    --orange:#bc4c00;--orange-dim:#fff1e5;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{background:var(--bg);color:var(--text);font-family:var(--sans);font-size:14px;line-height:1.6;padding:32px 24px 64px;max-width:1380px;margin:0 auto;}
+  header{border-bottom:1px solid var(--border2);padding-bottom:20px;margin-bottom:24px;display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;}
+  header h1{font-family:var(--mono);font-size:1.3rem;font-weight:700;letter-spacing:-0.02em;}
+  header h1 span{color:var(--green);}
+  header .meta{font-family:var(--mono);font-size:0.72rem;color:var(--muted);text-align:right;line-height:1.8;}
+  .nav-back{font-family:var(--mono);font-size:0.75rem;color:var(--blue);text-decoration:none;display:inline-flex;align-items:center;gap:6px;margin-bottom:20px;opacity:0.8;}
+  .auth-gate{background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:32px;max-width:440px;margin:80px auto;text-align:center;}
+  .auth-gate h2{font-family:var(--mono);font-size:1rem;margin-bottom:8px;color:var(--amber);}
+  .auth-gate p{color:var(--muted);font-size:0.85rem;}
+  .loading{font-family:var(--mono);color:var(--muted);text-align:center;padding:60px 0;}
+  .intro{color:var(--muted);font-size:0.85rem;margin-bottom:18px;max-width:980px;}
+  .toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;font-family:var(--mono);font-size:0.72rem;color:var(--muted);margin-bottom:14px;}
+  .btn{font-family:var(--mono);font-size:0.72rem;font-weight:600;padding:5px 12px;border-radius:5px;border:1px solid var(--border2);background:var(--surface);color:var(--text);cursor:pointer;}
+  .btn:hover{border-color:var(--blue);color:var(--blue);}
+  .btn[aria-pressed="true"]{border-color:var(--blue);color:var(--blue);background:var(--blue-dim);}
+  h2.sec{font-family:var(--mono);font-size:0.85rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);margin:26px 0 10px;}
+  .strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:18px;}
+  .card{background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:10px 14px;}
+  .card .k{font-family:var(--mono);font-size:0.66rem;text-transform:uppercase;letter-spacing:0.06em;color:var(--muted);}
+  .card .v{font-family:var(--mono);font-size:1.15rem;font-weight:700;margin-top:2px;}
+  .card .s{font-size:0.75rem;color:var(--muted);}
+  .note{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--blue);border-radius:6px;padding:8px 12px;font-size:0.85rem;margin-bottom:6px;}
+  .note.warn{border-left-color:var(--amber);}
+  table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;font-size:0.8rem;}
+  th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--border);vertical-align:top;}
+  th{font-family:var(--mono);font-size:0.66rem;text-transform:uppercase;letter-spacing:0.05em;color:var(--muted);background:var(--surface2);white-space:nowrap;}
+  td.n{font-family:var(--mono);font-size:0.76rem;text-align:right;white-space:nowrap;}
+  th.n{text-align:right;}
+  td .sub{display:block;font-size:0.7rem;color:var(--muted);}
+  .tbl-wrap{overflow-x:auto;}
+  .call{font-family:var(--mono);font-weight:700;}
+  .pill{display:inline-block;font-family:var(--mono);font-size:0.68rem;font-weight:600;padding:1px 8px;border-radius:9px;border:1px solid var(--border2);white-space:nowrap;}
+  .v-disable,.v-drop{color:var(--red);border-color:var(--red);background:var(--red-dim);}
+  .v-drop_or_slow,.v-slow{color:var(--amber);border-color:var(--amber);background:var(--amber-dim);}
+  .v-check_link,.v-keep_link,.v-idle{color:var(--blue);border-color:var(--blue);background:var(--blue-dim);}
+  .v-keep,.v-outlet{color:var(--green);border-color:var(--green);background:var(--green-dim);}
+  .v-paused,.v-off{color:var(--muted);}
+  .why{font-size:0.78rem;color:var(--muted);margin-top:3px;max-width:420px;}
+  .chg{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px;}
+  .chg .card pre{font-family:var(--mono);font-size:0.76rem;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:6px 8px;margin-top:6px;white-space:pre-wrap;}
+  .chg .card .head{display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .steps{background:var(--surface);border:1px solid var(--border2);border-radius:8px;padding:12px 16px;font-size:0.85rem;}
+  .steps ol{margin-left:20px;} .steps li{margin:4px 0;}
+  .steps code,.mono{font-family:var(--mono);font-size:0.76rem;}
+  .steps pre{font-family:var(--mono);font-size:0.74rem;background:var(--surface2);border:1px solid var(--border);border-radius:5px;padding:6px 8px;margin:4px 0;white-space:pre-wrap;word-break:break-all;}
+  .muted{color:var(--muted);}
+  @media(max-width:700px){body{padding:20px 16px 48px;} header .meta{text-align:left;}}
+  @media print{
+    body{background:#fff;color:#000;max-width:none;padding:0;font-size:11px;}
+    #bpq-nav,.bpq-nav,nav,.nav-back,.toolbar .btn,.noprint{display:none !important;}
+    .card,table,.steps,.note{border-color:#999;background:#fff;}
+    th{background:#eee;color:#000;} .why,.muted,td .sub{color:#333;}
+    tr{page-break-inside:avoid;}
+  }
+</style>
+</head>
+<body data-nav-page="fwdreview">
+<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+
+<a href="bpq-maintenance.html" class="nav-back">← BPQ Maintenance Reference</a>
+
+<header>
+  <h1>📬 BPQ Dashboard <span>//</span> Forwarding Review <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.2</span></h1>
+  <div class="meta">What each BBS forwarding partner brings and costs<br>Read-only: suggestions for linmail.cfg, nothing is changed</div>
+</header>
+
+<div id="auth-gate" class="auth-gate" style="display:none;"><h2>🔒 Admin login needed</h2><p id="auth-msg"></p></div>
+<div id="loading" class="loading">Reading the forwarding review…</div>
+
+<div id="main" style="display:none;">
+  <p class="intro">From your BBS logs: for each forwarding partner, how many messages it offered you and how many were new, how many of yours it took, and how many connects it cost. Most offers are refused because the message already came from another partner: that's normal in a network where several partners carry the same bulletins, so duplicates alone are no reason to drop anyone. The suggestions look for partners that never answer, bring nothing new, or connect dozens of times a day for bulletins. A partner's role in the network (a hub, a TPRFN route) is your call: the page shows the numbers.</p>
+  <p class="intro">Each period counts back from today, and the review is remade once a day. After you change a partner in linmail.cfg, the 30- and 60-day periods still include the days before the change, so that partner can keep being flagged until those days drop out. <b>7 days</b> shows how things stand since a recent change, sooner; its numbers are smaller, so judge them with care.</p>
+
+  <div class="toolbar">
+    <span>Period:
+      <button class="btn" data-days="7" aria-pressed="false">7 days</button>
+      <button class="btn" data-days="30" aria-pressed="false">30 days</button>
+      <button class="btn" data-days="60" aria-pressed="true">60 days</button>
+      <span id="range" style="margin-left:8px;"></span></span>
+    <span class="noprint"><label><input type="checkbox" id="show-off"> show switched-off partners</label>
+      <button class="btn" onclick="window.print()">🖨 Print / Save as PDF</button></span>
+  </div>
+
+  <div class="strip" id="strip"></div>
+  <div id="notes"></div>
+  <div id="stalled"></div>   <!-- p36: Stalled Mail counts -->
+
+  <h2 class="sec">Suggested changes</h2>
+  <div id="changes"></div>
+
+  <h2 class="sec">All partners</h2>
+  <div class="tbl-wrap"><table id="tbl"></table></div>
+
+  <h2 class="sec">Making a change safely</h2>
+  <div class="steps" id="steps"></div>
+
+  <h2 class="sec">How the numbers are counted</h2>
+  <div class="steps">
+    <ul style="margin-left:18px;">
+      <li><b>New to you / offered:</b> each message the partner offered (FA, FB, FC, or plain-text SB/SP/ST) and your BBS's answer: <code>+</code> accepted (new), <code>-</code> already had it, <code>=</code> later.</li>
+      <li><b>Only from them:</b> new messages no other partner offered in the period.</li>
+      <li><b>Personal / NTS:</b> accepted messages of type P or T.</li>
+      <li><b>Takes of yours:</b> the same, for messages your BBS offered.</li>
+      <li><b>Connects out:</b> "Connecting to BBS" attempts; a success is one where the partner's BBS answered (its SID or forwarding lines). Failures: Failure with, Busy, Channel busy, Port in use, node route gone, or no answer.</li>
+      <li>Thresholds can be changed in config.php (<code>'forwarding_review'</code>): <span id="th" class="mono"></span>.</li>
+    </ul>
+  </div>
+
+  <div class="toolbar" style="margin-top:14px;"><span id="stamp"></span><button class="btn noprint" onclick="load()">⟳ Reload</button></div>
+</div>
+
+<script>
+const API = 'forwarding-review-api.php';
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = n => (n == null ? '–' : Number(n).toLocaleString('en-US'));
+const pc = v => (v == null ? '' : ` (${v.toFixed(v < 10 && v % 1 ? 1 : 0)}%)`);
+let data = null, days = '60';
+try { const s = localStorage.getItem('fwdReviewDays'); if (s === '7' || s === '30' || s === '60') days = s; } catch (e) {}
+try { document.getElementById('show-off').checked = localStorage.getItem('fwdReviewShowOff') === '1'; } catch (e) {}
+
+// p36: personal / NTS mail still undelivered (Admin > Stalled Mail)
+function loadStalled() {
+  fetch('stalled-mail.php?format=json&t=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).then(d => {
+    const el = document.getElementById('stalled');
+    if (!d || !d.ok) { el.innerHTML = ''; return; }
+    const c = d.counts, n = c.forward + c.pickup + c.held;
+    el.innerHTML = `<div class="note${n ? ' warn' : ''}"><b>Stalled mail (${d.min}–${d.max} days):</b> `
+      + (n ? `${fmt(c.forward)} waiting to forward, ${fmt(c.pickup)} waiting for pickup, ${fmt(c.held)} held. `
+           : 'no personal or NTS messages stalled. ')
+      + `<a href="stalled-mail.php">Stalled Mail →</a></div>`;
+  }).catch(() => {});
+}
+loadStalled();
+
+function load() {
+  fetch(API + '?t=' + Date.now(), { cache: 'no-store' }).then(r => r.text().then(t => {
+    let d = null; try { d = JSON.parse(t); } catch (e) {}
+    if (r.status === 401 || r.status === 403) { const e = new Error('auth'); e.detail = d && d.error; throw e; }
+    if (!d) throw new Error('HTTP ' + r.status);
+    if (!d.success) { const e = new Error(d.error || 'failed'); throw e; }
+    return d;
+  })).then(d => { data = d; render(); }).catch(err => {
+    const l = document.getElementById('loading');
+    if (err.message === 'auth') {
+      l.style.display = 'none';
+      document.getElementById('auth-gate').style.display = 'block';
+      document.getElementById('auth-msg').textContent = err.detail || 'Reload the page and log in.';
+    } else {
+      l.innerHTML = '⚠️ ' + esc(err.message);
+    }
+  });
+}
+
+function render() {
+  document.getElementById('loading').style.display = 'none';
+  document.getElementById('main').style.display = 'block';
+  document.querySelectorAll('[data-days]').forEach(b => b.setAttribute('aria-pressed', b.dataset.days === days));
+  const w = (data.windows || {})[days] || {};
+  const T = w.totals || {}, P = w.partners || [];
+  document.getElementById('range').textContent = w.from ? `${w.from.slice(0, 10)} to ${w.to.slice(0, 10)} · ${w.files} log files` : '';
+
+  const cards = [
+    ['Offered to you', fmt(T.in_offers), `${fmt(T.in_new)} new${pc(T.in_offers ? 100 * T.in_new / T.in_offers : null)}; the rest already here`],
+    ['You offered', fmt(T.out_offers), `${fmt(T.out_taken)} taken${pc(T.out_offers ? 100 * T.out_taken / T.out_offers : null)}`],
+    ['Connects out', fmt(T.connects_out), `${fmt(T.connects_ok)} got through${pc(T.connects_out ? 100 * T.connects_ok / T.connects_out : null)} · ${fmt(Math.round((T.connects_out || 0) / (w.days || 1)))} a day`],
+    ['Connects in', fmt(T.connects_in), 'partners calling you'],
+  ];
+  document.getElementById('strip').innerHTML = cards.map(([k, v, s]) =>
+    `<div class="card"><div class="k">${k}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join('');
+
+  const notes = [];
+  if (data.error) notes.push(['warn', data.error]);
+  if (data.linmail_error) notes.push(['warn', `linmail.cfg: ${data.linmail_error}. Partners are listed from the logs only, without their settings.`]);
+  if (data.timer !== 'enabled') notes.push(['warn', `The daily review (forwarding-review.timer) is ${data.timer}. Enable it: sudo systemctl enable --now forwarding-review.timer`]);
+  const age = data.generated_at ? (Date.now() - Date.parse(data.generated_at.replace(' ', 'T'))) / 3600000 : 99;
+  if (age > 36) notes.push(['warn', `This review is ${Math.round(age / 24)} days old. To make a new one now: ${data.how}`]);
+  // v1.6.1-p28: a linmail.cfg change inside this period
+  if (data.linmail_changed && w.from && data.linmail_changed > w.from) {
+    const ago = Math.max(0, Math.floor((Date.now() - Date.parse(data.linmail_changed.replace(' ', 'T'))) / 86400000));
+    const left = Math.max(0, Number(days) - ago);
+    notes.push(['', `linmail.cfg was last saved on ${data.linmail_changed.slice(0, 10)} (${ago === 0 ? 'today' : ago + ' day' + (ago === 1 ? '' : 's') + ' ago'}). ${days === '7' && ago >= 7 ? '' : `This ${days}-day period still counts ${left} day${left === 1 ? '' : 's'} from before that change, so suggestions about partners you've already changed may linger. `}${days !== '7' ? 'Choose 7 days to see how things stand since then.' : ''}`.trim()]);
+  }
+  if (days === '7') notes.push(['', 'Seven days is a short period: a partner with few offers or connects may show "not enough to judge" or swing from day to day. Use it to check a recent change, and 30 or 60 days for decisions.']);
+  document.getElementById('notes').innerHTML = notes.map(([c, t]) => `<div class="note ${c}">${esc(t)}</div>`).join('');
+
+  const todo = P.filter(p => p.change && p.change.length);
+  const looks = P.filter(p => ['check_link', 'keep_link'].includes(p.verdict));
+  document.getElementById('changes').innerHTML = (todo.length ? `<div class="chg">${todo.map(p =>
+      `<div class="card"><div class="head"><span class="call">${esc(p.name)}</span><span class="pill v-${esc(p.verdict)}">${esc(p.verdict_label)}</span></div>
+       <div class="why">${esc(p.why)}</div>
+       <pre>${esc(p.name)} : {\n${p.change.map(c => '  ' + c).join('\n')}\n};</pre>${p.alt && p.alt.length ? `<div class="why">Or, to keep it but connect less:</div><pre>${esc(p.name)} : {\n${p.alt.map(c => '  ' + c).join('\n')}\n};</pre>` : ''}</div>`).join('')}</div>`
+    : '<div class="note">No changes suggested for this period.</div>')
+    + (looks.length ? `<div class="note" style="margin-top:10px;">Worth a word with their sysops (links that often fail): ${looks.map(p => `<b class="mono">${esc(p.name)}</b> ${p.connect_pct == null ? '' : Math.round(p.connect_pct) + '%'}`).join(', ')}.</div>` : '');
+
+  const showOff = document.getElementById('show-off').checked;
+  const rows = P.filter(p => showOff || !p.quiet);
+  const reasons = p => Object.entries(p.fail_reasons || {}).slice(0, 2).map(([k, v]) => `${k} ${v}`).join(', ');
+  document.getElementById('tbl').innerHTML =
+    '<tr><th>Partner</th><th class="n">New to you / offered</th><th class="n">Only from them</th><th class="n">Personal · NTS</th><th class="n">Takes of yours</th><th class="n">Connects out</th><th class="n">In</th><th>Settings</th><th>Verdict</th></tr>' +
+    rows.map(p => {
+      const s = p.settings || {};
+      const set = p.in_cfg ? [s.Enabled === 0 ? 'off' : 'on', s.FwdInterval != null ? `every ${Math.round(s.FwdInterval / 60)} min` : '', s.FWDNewImmediately ? 'new at once' : '']
+        .filter(Boolean).join(' · ') : 'not in linmail.cfg';
+      return `<tr>
+        <td class="call">${esc(p.name)}${p.paused_until ? '<span class="sub">paused by the watchdog</span>' : ''}</td>
+        <td class="n">${fmt(p.in_new)} / ${fmt(p.in_offers)}<span class="sub">${p.in_new_pct == null ? '' : p.in_new_pct + '% new'}</span></td>
+        <td class="n">${fmt(p.only_from_them)}</td>
+        <td class="n">${fmt(p.in_personal)} · ${fmt(p.in_nts)}<span class="sub">to them ${fmt(p.out_personal)} · ${fmt(p.out_nts)}</span></td>
+        <td class="n">${fmt(p.out_taken)} / ${fmt(p.out_offers)}<span class="sub">${p.out_taken_pct == null ? '' : p.out_taken_pct + '%'}</span></td>
+        <td class="n">${fmt(p.connects_ok)} / ${fmt(p.connects_out)}<span class="sub">${p.connect_pct == null ? '' : p.connect_pct + '% · '}${p.connects_per_day}/day</span>${reasons(p) ? `<span class="sub">${esc(reasons(p))}</span>` : ''}</td>
+        <td class="n">${fmt(p.connects_in)}</td>
+        <td class="muted" style="font-size:0.74rem">${esc(set)}</td>
+        <td><span class="pill v-${esc(p.verdict)}">${esc(p.verdict_label)}</span>${p.why ? `<div class="why">${esc(p.why)}</div>` : ''}</td></tr>`;
+    }).join('');
+
+  const unit = data.linbpq_unit || 'bpq';
+  const cfg = data.linmail || '<LinBPQ folder>/linmail.cfg';
+  document.getElementById('steps').innerHTML = `<ol>
+    <li>LinBPQ reads linmail.cfg only when it starts and writes its own copy when it stops, so edit it only while LinBPQ is stopped.</li>
+    <li>Make a private backup (it holds forwarding passwords; delete it after a week):<pre>sudo install -m 600 ${esc(cfg)} /root/linmail.cfg.bak-$(date +%Y%m%d)</pre></li>
+    <li>Stop LinBPQ, edit, start it again. The lock keeps the connect watchdog from editing the file at the same moment; the <code>trap</code> starts LinBPQ again however the command ends (even if it's interrupted), and the last part shows it's running:<pre>sudo flock ${esc((data.web_root || '/var/www/bpq-dashboard') + '/cache/linmail.lock')} bash -c 'trap "systemctl start ${esc(unit)}" EXIT HUP INT TERM; systemctl stop ${esc(unit)} &amp;&amp; sleep 3 &amp;&amp; nano ${esc(cfg)}'; sleep 3; systemctl is-active ${esc(unit)}</pre>${data.linbpq_unit ? '' : '<span class="muted">LinBPQ isn\'t running as a systemd service here: stop and start it the way you normally do.</span>'}</li>
+    <li>A partner the watchdog has paused gets <code>Enabled = 1</code> back when its pause ends; to switch one off for good, resume it first (<code>connect-watchdog.py --resume CALL</code>), then set <code>Enabled = 0</code>.</li>
+    <li>Check the next day's review: a disabled partner shows as switched off, a slowed one at about 24 connects a day or fewer.</li></ol>`;
+  const th = data.thresholds || {};
+  document.getElementById('th').textContent = Object.entries(th).map(([k, v]) => `${k} ${v}`).join(', ');
+  document.getElementById('stamp').textContent = `Review made ${data.generated_at || '?'} (UTC) · daily at 04:20 · now: ${data.how}`;
+}
+
+document.querySelectorAll('[data-days]').forEach(b => b.onclick = () => {
+  days = b.dataset.days;
+  try { localStorage.setItem('fwdReviewDays', days); } catch (e) {}
+  render();
+});
+document.getElementById('show-off').onchange = e => {
+  try { localStorage.setItem('fwdReviewShowOff', e.target.checked ? '1' : '0'); } catch (x) {}
+  if (data) render();
+};
+load();
+</script>
+</body>
+</html>

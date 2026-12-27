@@ -411,6 +411,62 @@ function action_messages(PDO $pdo): array {
 }
 
 /**
+ * GET ?action=cms&days=N — Winlink (CMS) sessions that came in by RF (p30).
+ * rms_connections (from CMSAccess logs, filled by parse-system-logs.py) gives
+ * each CMS session with its bytes; a session counts as RF when the same base
+ * call has a session in rf_connections within 5 minutes of it (VARA HF,
+ * Data2G, Mercury, VHF). The rest (Telnet clients, this station's own polls)
+ * are only counted.
+ */
+function action_cms(PDO $pdo): array {
+    $days = intparam('days', 7, 1, 365);
+    // p32: same period as the page's Today / 7 / 30 / 90 Days buttons:
+    // from 00:00Z (days-1) days ago to now; CMS and RF times are UTC.
+    $since = gmdate('Y-m-d 00:00:00', strtotime('-' . ($days - 1) . ' days'));
+    $has = fn(string $t) => (int)$pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = " . $pdo->quote($t))->fetchColumn() > 0;
+    if (!$has('rms_connections')) return ['available' => false, 'why' => 'no CMS log data yet (System Logs parser)'];
+    $rf = $has('rf_connections');
+    $near = "f.base_call = rc.callsign AND f.session_start BETWEEN rc.connect_time - INTERVAL 5 MINUTE AND rc.connect_time + INTERVAL 5 MINUTE";
+    $sql = "SELECT rc.callsign, rc.connect_time, rc.bytes_sent, rc.bytes_received, rc.duration_sec"
+         . ($rf ? ", (SELECT f.modem FROM rf_connections f WHERE $near ORDER BY ABS(TIMESTAMPDIFF(SECOND, f.session_start, rc.connect_time)) LIMIT 1) AS modem"
+                . ", (SELECT f.band FROM rf_connections f WHERE $near AND f.band IS NOT NULL AND f.band <> 'WL2K' ORDER BY ABS(TIMESTAMPDIFF(SECOND, f.session_start, rc.connect_time)) LIMIT 1) AS rfband"
+                . ", (SELECT f.freq_khz FROM rf_connections f WHERE $near AND f.freq_khz IS NOT NULL ORDER BY ABS(TIMESTAMPDIFF(SECOND, f.session_start, rc.connect_time)) LIMIT 1) AS freq_khz"
+              : ", NULL AS modem, NULL AS rfband, NULL AS freq_khz")
+         . " FROM rms_connections rc WHERE rc.connect_time >= ?
+             ORDER BY rc.connect_time DESC LIMIT 3000";
+    $rows = tprfn_query($pdo, $sql, [$since]);
+    $names = ['vara' => 'VARA HF', 'data2g' => 'Data2G', 'mercury' => 'Mercury', 'vhf' => 'VHF packet', 'varafm' => 'VARA FM', 'ardop' => 'ARDOP', 'openhf' => 'open-hf'];
+    $st = []; $tot = ['sessions' => 0, 'to_cms' => 0, 'from_cms' => 0]; $other = 0; $recent = [];
+    foreach ($rows as $r) {
+        if (empty($r['modem'])) { $other++; continue; }
+        $c = strtoupper((string)$r['callsign']);
+        $via = $names[$r['modem']] ?? (string)$r['modem'];
+        $s = &$st[$c];
+        $s ??= ['call' => $c, 'sessions' => 0, 'to_cms' => 0, 'from_cms' => 0, 'open' => 0, 'last' => null, 'via' => []];
+        if ($r['bytes_sent'] === null) $s['open']++;   // p34
+        $s['sessions']++;
+        $s['to_cms'] += (int)$r['bytes_sent'];
+        $s['from_cms'] += (int)$r['bytes_received'];
+        $s['last'] ??= $r['connect_time'];
+        $s['via'][$via] = ($s['via'][$via] ?? 0) + 1;
+        unset($s);
+        $tot['sessions']++; $tot['to_cms'] += (int)$r['bytes_sent']; $tot['from_cms'] += (int)$r['bytes_received'];
+        if ($r['bytes_sent'] === null) $tot['open'] = ($tot['open'] ?? 0) + 1;   // p34
+        if (count($recent) < 25) $recent[] = ['call' => $c, 'at' => $r['connect_time'], 'via' => $via,
+            'band' => $r['rfband'], 'freq_khz' => $r['freq_khz'] !== null ? (float)$r['freq_khz'] : null,
+            // p34: null while the session is open (or its end isn't in the log yet)
+            'to_cms' => $r['bytes_sent'] !== null ? (int)$r['bytes_sent'] : null,
+            'from_cms' => $r['bytes_received'] !== null ? (int)$r['bytes_received'] : null,
+            'open' => $r['bytes_sent'] === null,
+            'secs' => $r['duration_sec'] !== null ? (int)$r['duration_sec'] : null];
+    }
+    $list = array_values($st);
+    usort($list, fn($a, $b) => [$b['sessions'], $b['last']] <=> [$a['sessions'], $a['last']]);
+    return ['available' => true, 'days' => $days, 'since' => $since . 'Z', 'matched_rf' => $rf, 'totals' => $tot + ['stations' => count($list)],
+            'not_rf' => $other, 'stations' => $list, 'recent' => $recent];
+}
+
+/**
  * GET ?action=all — combined response for the page
  *
  * Returns sessions + heatmap + stats in one shot to minimise round-trips.
@@ -543,8 +599,31 @@ function action_paths(PDO $pdo): array {
 // ─── Dispatcher ─────────────────────────────────────────────────────────────
 
 $action = strparam('action', 'all', [
-    'sessions', 'heatmap', 'stats', 'parser_status', 'all', 'messages', 'soundmodem', 'watchdog', 'bbslines', 'mercury', 'data2g', 'paths'
+    'sessions', 'heatmap', 'stats', 'parser_status', 'all', 'messages', 'soundmodem', 'watchdog', 'bbslines', 'mercury', 'data2g', 'paths', 'cms', 'radio_plan'
 ]);
+
+if ($action === 'radio_plan') {      // v1.6.1-p41: each partner's RF plan (TIMES windows + RADIO MHz only), from the Forwarding Review's daily copy
+    $f = dirname(__FILE__) . '/data/forwarding-review.json';
+    $j = @is_readable($f) ? json_decode((string)@file_get_contents($f), true) : null;
+    $plan = [];
+    if (is_array($j) && isset($j['radio']) && is_array($j['radio'])) {
+        foreach ($j['radio'] as $call => $wins) {
+            if (!preg_match('/^[A-Z0-9\-]{1,12}$/', (string)$call) || !is_array($wins)) continue;
+            $w2 = [];
+            foreach (array_slice($wins, 0, 24) as $w) {
+                if (!is_array($w)) continue;
+                $t = (string)($w['times'] ?? '');
+                if ($t !== '' && !preg_match('/^\d{4}-\d{4}$/', $t)) continue;
+                $fr = [];
+                foreach ((array)($w['freqs'] ?? []) as $x) { if (is_numeric($x)) $fr[] = round((float)$x, 6); }
+                if ($fr) $w2[] = ['times' => $t, 'freqs' => array_slice($fr, 0, 8)];
+            }
+            if ($w2) $plan[$call] = $w2;
+        }
+    }
+    success(['generated_at' => is_array($j) ? ($j['generated_at'] ?? null) : null, 'available' => is_array($j) && isset($j['radio']), 'partners' => (object)$plan]);
+    exit;
+}
 
 if ($action === 'mercury') {         // v1.5.43: Mercury HF status tile (no database needed)
     success(bpq_mercury_status(dirname(__FILE__) . '/cache'));
@@ -578,7 +657,7 @@ if ($action === 'watchdog') {        // v1.5.35: Connect Watchdog pauses, for th
             if (!is_array($st) || !preg_match('/^[A-Z0-9\-]{1,12}$/', (string)$block)) continue;
             $p[$block] = [
                 'call' => (string)($st['call'] ?? $block), 'status' => (string)($st['status'] ?? ''),
-                'paused' => !empty($st['paused']), 'resume_at' => $st['resume_at'] ?? null,
+                'paused' => !empty($st['paused']), 'resume_at' => $st['resume_at'] ?? null, 'held' => !empty($st['held']),
                 'paused_at' => $st['paused_at'] ?? null, 'reason' => $st['reason'] ?? null,
                 'fails_in_a_row' => (int)($st['fails_in_a_row'] ?? 0), 'last_ok_at' => $st['last_ok_at'] ?? null,
             ];
@@ -604,6 +683,7 @@ try {
         'all'           => action_all($pdo),
         'messages'      => action_messages($pdo),
         'paths'         => action_paths($pdo),
+        'cms'           => action_cms($pdo),       // p30
     };
     success($data);
 } catch (PDOException $e) {

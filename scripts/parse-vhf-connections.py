@@ -9,7 +9,12 @@ and Mercury. Not counted in the headline numbers.
 VHF ports are the LinBPQ ports whose driver is a packet TNC (KISS / ASYNC,
 UZ7HO, AGW, SCS: sound-card modems such as QtSoundModem, Direwolf, UZ7HO
 SoundModem, or a hardware TNC), read from bpq32.cfg, or config.php
-'vhf' => ['ports' => [4]]. AXIP / Telnet / VARA / Mercury / Data2G ports are not VHF.
+'vhf' => ['ports' => [4]]. AXIP / Telnet / VARA HF / Mercury / Data2G ports are not VHF.
+
+v1.6.1-p5 (asked by N3MEL): VARA FM ports too (a DRIVER=VARA port whose
+block says VARA FM, or config.php 'vhf' => ['varafm_ports' => [6]]). Their
+BBS-log calls are written the same way, with link_mode 'VARA FM', so the
+station report and RF Connections include them (labelled VARA FM).
 
 Where the calls come from (all UTC as written, like the other parsers):
   1. The BBS log (log_YYMMDD_BBS.txt), our outgoing connects:
@@ -65,9 +70,9 @@ HEARD_BEFORE = dt.timedelta(minutes=3)  # ConnectLog call counts as VHF when hea
 HEARD_AFTER = dt.timedelta(minutes=8)   # on a VHF port this close to it
 
 RE_BBS = re.compile(r'^(\d{6}) (\d\d:\d\d:\d\d) ([<>|?])(\S+)\s+(.*)$')
-RE_C_PORT = re.compile(r'^C\s+(\d+)\s+([A-Z0-9]{1,6}(?:-\d{1,2})?)\b', re.I)
-RE_C = re.compile(r'^C\s+([A-Z0-9]{1,6}(?:-\d{1,2})?)\b', re.I)
-RE_ATTACH = re.compile(r'^ATTACH\s+(\d+)\b', re.I)
+RE_C_PORT = re.compile(r'^C(?:ONNECT)?\s+(\d+)\s+([A-Z0-9]{1,6}(?:-\d{1,2})?)\b', re.I)
+RE_C = re.compile(r'^C(?:ONNECT)?\s+([A-Z0-9]{1,6}(?:-\d{1,2})?)\b', re.I)
+RE_ATTACH = re.compile(r'^ATT(?:ACH)?\s+(\d+)\b', re.I)     # v1.6.1-p8: forward scripts often say ATT 7
 RE_CONNECTED = re.compile(r'Connected to\s+([A-Z0-9]{1,6}(?:-\d{1,2})?)', re.I)
 RE_FAILED = re.compile(r'(Failure with|Busy from)\s+([A-Z0-9]{1,6}(?:-\d{1,2})?)', re.I)
 RE_DISC = re.compile(r'Disconnected|\*\*\* DISCONNECTED', re.I)
@@ -81,18 +86,32 @@ def base_call(c):
 
 # ── VHF ports ───────────────────────────────────────────────────────────────
 def vhf_ports():
-    """{port: name} of packet-TNC ports. config.php vhf.ports wins."""
+    """{port: 'AX.25' | 'VARAFM'} of packet-TNC and VARA FM ports.
+    config.php vhf.ports / vhf.varafm_ports win."""
     cfg = bpq_db_config.load_config_section('vhf') or {}
+    out = {}
+    pm = None
     if isinstance(cfg.get('ports'), (list, tuple)) and cfg['ports']:
-        return {int(p): f'Port {int(p)}' for p in cfg['ports'] if str(p).isdigit()}
+        out.update({int(p): 'AX.25' for p in cfg['ports'] if str(p).isdigit()})
+    else:
+        pm = _port_map()
+        out.update({n: m for n, m in pm.items() if m == 'AX.25'})
+    if isinstance(cfg.get('varafm_ports'), (list, tuple)) and cfg['varafm_ports']:
+        out.update({int(p): 'VARAFM' for p in cfg['varafm_ports'] if str(p).isdigit()})
+    else:
+        pm = _port_map() if pm is None else pm
+        out.update({n: m for n, m in pm.items() if m == 'VARAFM'})
+    return out
+
+
+def _port_map():
     spec = importlib.util.spec_from_file_location('pvl', os.path.join(HERE, 'parse-vara-log.py'))
     pvl = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(pvl)
-        pm = pvl.parse_bpq_port_map(bpq_db_config.default_linbpq_path('bpq32.cfg'))
+        return pvl.parse_bpq_port_map(bpq_db_config.default_linbpq_path('bpq32.cfg'))
     except Exception:  # noqa: BLE001
         return {}
-    return {n: m for n, m in pm.items() if m == 'AX.25'}
 
 
 # ── sources ─────────────────────────────────────────────────────────────────
@@ -314,7 +333,8 @@ def write(conn, rows):
            "freq_khz = IF(modem = 'vhf', VALUES(freq_khz), freq_khz), "
            "band = IF(modem = 'vhf', VALUES(band), band), "
            "status = IF(modem = 'vhf', VALUES(status), status), "
-           "failure_reason = IF(modem = 'vhf', VALUES(failure_reason), failure_reason)")
+           "failure_reason = IF(modem = 'vhf', VALUES(failure_reason), failure_reason), "
+           "link_mode = IF(modem = 'vhf', VALUES(link_mode), link_mode)")
     n = 0
     with conn.cursor() as cur:
         for r in rows:
@@ -340,8 +360,8 @@ def main():
     ports = vhf_ports()
     if not ports:
         if not a.quiet:
-            print('VHF: no packet (KISS/AGW/UZ7HO) port found in bpq32.cfg; nothing to do '
-                  "(or set config.php 'vhf' => ['ports' => [N]])")
+            print('VHF: no packet (KISS/AGW/UZ7HO) or VARA FM port found in bpq32.cfg; nothing to do '
+                  "(or set config.php 'vhf' => ['ports' => [N]] / ['varafm_ports' => [N]])")
         return 0
     conn = db_connect()
     try:
@@ -353,14 +373,20 @@ def main():
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM rf_connections WHERE modem = 'vhf'")
         rows = from_bbs(a.logs_dir, days, ports)
-        rows += from_connectlog(a.logs_dir, days, ports, heard_on(conn, days, ports))
-        rows += from_probes(conn, days, ports)
+        for r in rows:                      # v1.6.1-p5: calls on a VARA FM port
+            if ports.get(r.get('port')) == 'VARAFM':
+                r['link_mode'] = 'VARA FM'
+        # ConnectLog and the test connects stay AX.25 only (ConnectLog doesn't name the port)
+        ax = {p: m for p, m in ports.items() if m == 'AX.25'}
+        if ax:
+            rows += from_connectlog(a.logs_dir, days, ax, heard_on(conn, days, ax))
+            rows += from_probes(conn, days, ax)
         rows = enrich(dedupe(rows), ports, a.logs_dir, days)
         if a.verbose or a.dry_run:
             for r in rows:
                 dur = int((r['end'] - r['start']).total_seconds()) if r.get('end') else None
                 print(f"  {r['start']:%Y-%m-%d %H:%M:%S} {r['direction']:<8} {r['callsign']:<10} {r['status']:<7} "
-                      f"{r['failure_reason'] or '':<9} {r['link_mode']:<5} {r.get('band'):<4} {r.get('freq_khz') or '-':<9} "
+                      f"{r['failure_reason'] or '':<9} {r['link_mode']:<7} {r.get('band'):<4} {r.get('freq_khz') or '-':<9} "
                       f"{'' if dur is None else str(dur) + ' s'}")
         n = 0
         if not a.dry_run:
@@ -368,7 +394,7 @@ def main():
             conn.commit()
         if rows or not a.quiet:
             print(f"VHF: {len(rows)} connection(s) in the last {days} day(s) on port(s) "
-                  f"{', '.join(map(str, sorted(ports)))}; {n} row(s) written or updated"
+                  f"{', '.join(str(p) + (' (VARA FM)' if ports[p] == 'VARAFM' else '') for p in sorted(ports))}; {n} row(s) written or updated"
                   + ('  [DRY RUN]' if a.dry_run else ''))
         return 0
     except pymysql.MySQLError as e:

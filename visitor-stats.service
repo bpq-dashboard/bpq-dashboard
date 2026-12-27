@@ -1,0 +1,14 @@
+[Unit]
+Description=BPQ Dashboard: count visits to the station web sites (Admin > Visitors)
+After=network.target nginx.service
+
+[Service]
+Type=oneshot
+# root: nginx's access logs are readable by root only. Keeps no IP addresses;
+# writes data/visitors.json for Admin > Visitors and /var/lib/bpq-dashboard/visitors/.
+ExecStart=/usr/bin/python3 /var/www/bpq-dashboard/scripts/visitor-stats.py --quiet
+TimeoutStartSec=600
+Nice=10
+IOSchedulingClass=idle
+StandardOutput=journal
+StandardError=journal

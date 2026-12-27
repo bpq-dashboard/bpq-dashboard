@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin > Modems (v1.5.97, K1AJD): the modems' own displays, watch-only.
+ * Station > Modems (v1.5.97, K1AJD): the modems' own displays, watch-only.
  *
  * GET  modems-api.php?action=overview          what this station has, and how each is doing
  * GET  modems-api.php?action=snap&d=:3&id=0x…  PNG of one modem window (VARA HF, flrig, QtSoundModem …)
@@ -11,6 +11,9 @@
  * GET  modems-api.php?action=agw               v1.6.1: the sound modem's AGW link + the last frames heard
  * POST modems-api.php?action=agw_test          {host, port} -> is it an AGW port? its version and modem ports (reads only)
  * POST modems-api.php?action=agw_save          {enabled, host, port, name, ports[]} -> data/agw-settings.json
+ *      v1.6.1-p24: &src=hf = VARA HF's KISS port (APRS over VARA HF): agw / agw_test / agw_save
+ *      with {enabled, host, port, name, call, tx{enabled, acks, beacon, beacon_min, messages, autoreply, igate, freq, rig}}
+ *      -> data/kiss-hf-settings.json
  *
  * Nothing here can change a modem:
  * - window pictures come from the read-only root helper
@@ -29,6 +32,7 @@ bpq_require_web_login('Modems');
 require_once dirname(__DIR__) . '/includes/station-config.php';
 require_once dirname(__DIR__) . '/includes/mercury-status.php';
 require_once dirname(__DIR__) . '/includes/data2g-status.php';
+require_once dirname(__DIR__) . '/includes/openhf-status.php';     // p29
 
 const HELPER = '/usr/local/sbin/bpq-dashboard-modem-view';
 $RELAY_PORT = (int)(bpq_config_section('modems')['relay_port'] ?? 8769);
@@ -192,11 +196,45 @@ const AGW_SETTINGS = __DIR__ . '/../data/agw-settings.json';
 const AGW_SRC = [
     'main' => ['file' => __DIR__ . '/../data/agw-settings.json',     'cfg' => 'agw',     'cache' => 'agw',     'name' => 'Sound modem', 'port' => 8000],
     'bpq'  => ['file' => __DIR__ . '/../data/agw-bpq-settings.json', 'cfg' => 'agw_bpq', 'cache' => 'agw-bpq', 'name' => 'LinBPQ',      'port' => 8000],
+    // v1.6.1-p24: VARA HF's KISS port (scripts/kiss_listener.py): APRS over VARA HF
+    'hf'   => ['file' => __DIR__ . '/../data/kiss-hf-settings.json', 'cfg' => 'kiss_hf', 'cache' => 'kiss-hf', 'name' => 'VARA HF',     'port' => 8100],
 ];
+const KISS_TX_WHY = ['acks', 'beacon', 'messages', 'autoreply', 'gate'];   // p69: gate = APRS-IS messages on to HF-only stations
+
+/** v1.6.1-p24: VARA HF KISS settings: config.php 'kiss_hf' with this page's choices on top. */
+function kiss_settings(): array {
+    $S = AGW_SRC['hf'];
+    $cfg = bpq_config_section($S['cfg']);
+    $page = json_decode((string)@file_get_contents($S['file']), true);
+    if (is_array($page)) foreach (['enabled', 'host', 'port', 'name', 'call', 'tx'] as $k) if (array_key_exists($k, $page)) $cfg[$k] = $page[$k];
+    $call = strtoupper(trim((string)($cfg['call'] ?? '')));
+    if (!preg_match('/^[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?$/', $call)) $call = '';
+    return ['src' => 'hf', 'kind' => 'kiss', 'enabled' => !empty($cfg['enabled']), 'host' => (string)($cfg['host'] ?? ''),
+            'port' => (int)($cfg['port'] ?? 8100) ?: 8100, 'name' => (string)($cfg['name'] ?? 'VARA HF'), 'ports' => [],
+            'from_page' => is_array($page), 'login' => false, 'call' => $call,
+            'tx' => kiss_tx_clean(is_array($cfg['tx'] ?? null) ? $cfg['tx'] : []), 'tx_call' => $call !== '' ? $call : agw_tx_call()];
+}
+function kiss_tx_clean(array $t): array {
+    $o = ['enabled' => !empty($t['enabled'])];
+    foreach (KISS_TX_WHY as $w) $o[$w] = array_key_exists($w, $t) ? !empty($t[$w]) : $w === 'acks';
+    $m = (int)($t['beacon_min'] ?? 60);
+    $o['beacon_min'] = in_array($m, [30, 60, 120, 240], true) ? $m : 60;
+    $o['igate'] = in_array($t['igate'] ?? '', ['messages', 'all'], true) ? $t['igate'] : 'off';
+    // v1.6.1-p61: transmit only when flrig says the radio is on this frequency (MHz, '' = no check)
+    $f = trim((string)($t['freq'] ?? ''));
+    $o['freq'] = (is_numeric($f) && (float)$f >= 1.8 && (float)$f <= 54) ? rtrim(rtrim(sprintf('%.6f', (float)$f), '0'), '.') : '';
+    $r = trim((string)($t['rig'] ?? ''));
+    $o['rig'] = preg_match('/^[A-Za-z0-9.\-]{1,64}:\d{2,5}$/', $r) ? $r : '127.0.0.1:12345';
+    $o['parked'] = $o['freq'] === '' && !empty($t['parked']);   // p63: no frequency check, said so on purpose
+    // p69: a beacon comment for HF only ('' = APRS > Station Info's); printable ASCII, 43 characters
+    $o['comment'] = mb_substr(trim(preg_replace('/[^\x20-\x7e]/', '', (string)($t['comment'] ?? ''))), 0, 43);
+    return $o;
+}
 const MODEMS_PUBLIC_FILE = __DIR__ . '/../data/modems-public.json';
 function modems_public(): array {
     $p = json_decode((string)@file_get_contents(MODEMS_PUBLIC_FILE), true);
-    return ['enabled' => is_array($p) && !empty($p['enabled']), 'monitor' => !is_array($p) || !array_key_exists('monitor', $p) || !empty($p['monitor'])];
+    return ['enabled' => is_array($p) && !empty($p['enabled']), 'monitor' => !is_array($p) || !array_key_exists('monitor', $p) || !empty($p['monitor']),
+            'hf' => !is_array($p) || !array_key_exists('hf', $p) || !empty($p['hf'])];   // p66
 }
 function agw_src(): string { $s = (string)($_GET['src'] ?? 'main'); return isset(AGW_SRC[$s]) ? $s : 'main'; }
 const AGW_KEYS = ['enabled', 'host', 'port', 'name', 'ports', 'tx'];
@@ -207,6 +245,7 @@ const AGW_HOP = '(?:WIDE[12]-[12]|(?!WIDE|TRACE|RELAY)[A-Z0-9]{1,6}(?:-(?:[0-9]|
 /** v1.6.1: config.php 'agw' with the choices made on this page on top
  *  (the APRS service reads the same two, scripts/agw_listener.py). */
 function agw_settings(string $src = 'main'): array {
+    if ($src === 'hf') return kiss_settings();
     $S = AGW_SRC[$src];
     $cfg = bpq_config_section($S['cfg']);
     $page = json_decode((string)@file_get_contents($S['file']), true);
@@ -233,6 +272,15 @@ function agw_tx_clean(array $t): array {
     if ($path !== '' && !preg_match('/^' . AGW_HOP . '(?:,' . AGW_HOP . ')?$/', $path)) $path = 'WIDE1-1,WIDE2-1';
     $o = ['enabled' => !empty($t['enabled']), 'port' => max(1, min(16, (int)($t['port'] ?? 1) ?: 1)), 'path' => $path];
     foreach (AGW_TX_WHY as $w) $o[$w] = array_key_exists($w, $t) ? !empty($t[$w]) : in_array($w, ['messages', 'acks'], true);
+    // v1.6.1-p2: messages on RF to anyone, or only to stations heard on RF; RF only (nothing on APRS-IS)
+    $o['msg_rf'] = ($t['msg_rf'] ?? '') === 'always' ? 'always' : 'heard';
+    $o['rf_only'] = !empty($t['rf_only']);
+    // v1.6.1-p16: beacon route: 'rf' = RF first (APRS-IS only as a fallback), 'both' = as before
+    $o['beacon_route'] = ($t['beacon_route'] ?? '') === 'rf' ? 'rf' : 'both';
+    // v1.6.1-p17: receive-only iGate (RF -> APRS-IS)
+    $o['igate'] = !empty($t['igate']);
+    // v1.6.1-p3: digipeater: off, fill-in (WIDE1-1) or wide (WIDE1-1 + WIDE2-N)
+    $o['digi'] = in_array($t['digi'] ?? '', ['fillin', 'wide'], true) ? $t['digi'] : 'off';
     return $o;
 }
 
@@ -329,10 +377,13 @@ case 'overview':
     $mPort = !empty($m['enabled']) ? (int)$m['tnc_port'] : 0;
     $gPort = !empty($g['enabled']) ? (int)$g['tnc_port'] : 0;
     $vara = [];
+    $ohfSet = bpq_openhf_settings();
+    $ohfPorts = [];
     foreach (bpq_linbpq_ports() as $num => $bp) {
         if (!str_starts_with((string)($bp['driver'] ?? ''), 'VARA') || empty($bp['tnc_port'])) continue;
         $p = (int)$bp['tnc_port'];
         if ($p === $mPort || $p === $gPort) continue;      // Mercury and Data2G have their own panels
+        if (bpq_openhf_is_port($bp, $ohfSet)) { $ohfPorts[$num] = $bp; continue; }   // p29: open-hf-2800 has its own
         $local = in_array(strtolower($bp['tnc_host'] ?? ''), ['127.0.0.1', 'localhost', '::1'], true);
         $vara[] = ['num' => $num, 'name' => $bp['name'], 'host' => $local ? 'this computer' : 'another computer',
             'tnc_port' => $p, 'local' => $local,
@@ -351,13 +402,53 @@ case 'overview':
         [$last, $heard] = port_heard(modems_pdo(), (int)$v['num']);
         $linked = $socks === null ? null : (bool)array_filter($socks, fn($x) => $x['state'] === '01' && $x['rport'] === $v['tnc_port']);
         $remote[] = ['port' => $v['num'], 'name' => $v['name'],
-            'label' => preg_match('/DATA\s*2\s*G/i', $v['name']) ? 'Data2G' : (preg_match('/MERCURY/i', $v['name']) ? 'Mercury' : 'VARA HF'),
+            'label' => preg_match('/DATA\s*2\s*G/i', $v['name']) ? 'Data2G' : (preg_match('/MERCURY/i', $v['name']) ? 'Mercury' : (preg_match('/VARA\s*-?\s*FM/i', $v['name']) ? 'VARA FM' : 'VARA HF')),
             'addr' => ($bp['tnc_host'] ?? '?') . ':' . $v['tnc_port'],
             'status' => $linked === null ? 'unknown' : ($linked ? 'up' : 'remote'),
             'last_call' => $last['callsign'] ?? null, 'last_heard' => $last['heard_at'] ?? null,
             'heard_today' => $heard, 'db' => modems_pdo() !== null];
     }
     $o['remote_modems'] = $remote;
+    // v1.6.1-p27: ARDOP ports (N3MEL: port 12 had no panel). ardopc has no
+    // window the dashboard can show, so a status panel like the sound modems':
+    // LinBPQ's link to it, the ardopc program when it runs here, and the
+    // stations LinBPQ heard on that port today.
+    $ardop = [];
+    $procs = null;
+    foreach (bpq_linbpq_ports() as $num => $bp) {
+        if (!str_starts_with((string)($bp['driver'] ?? ''), 'ARDOP')) continue;
+        $p = (int)($bp['tnc_port'] ?? 0);
+        $local = $p > 0 && in_array(strtolower($bp['tnc_host'] ?? ''), ['127.0.0.1', 'localhost', '::1'], true);
+        $linked = $socks === null || $p <= 0 ? null : (bool)array_filter($socks, fn($x) => $x['state'] === '01' && $x['rport'] === $p);
+        $listening = $socks === null || !$local ? null : (bool)array_filter($socks, fn($x) => $x['state'] === '0A' && $x['lport'] === $p);
+        if ($local && $procs === null) $procs = array_values(array_filter(soundmodem_procs(), fn($x) => preg_match('/ardop/i', $x['name'])));
+        [$last, $heard] = port_heard(modems_pdo(), (int)$num);
+        $ardop[] = ['port' => $num, 'name' => $bp['name'], 'label' => 'ARDOP',
+            'addr' => $p > 0 ? ($bp['tnc_host'] ?? '?') . ':' . $p : 'no ADDR line', 'local' => $local,
+            'status' => $linked === null ? 'unknown' : ($linked ? 'up' : ($listening === false ? 'down' : ($local ? 'nolink' : 'remote'))),
+            'programs' => $local ? ($procs ?? []) : [],
+            'last_call' => $last['callsign'] ?? null, 'last_heard' => $last['heard_at'] ?? null,
+            'heard_today' => $heard, 'db' => modems_pdo() !== null];
+    }
+    $o['ardop_modems'] = $ardop;
+    // p29: open-hf-2800 (NT7S): a modem without a window, LinBPQ drives it as a
+    // VARA port. Status from its local API (STATUS + GET_HEARD only, read-only).
+    $ohf = [];
+    if ($ohfPorts) {
+        $api = bpq_openhf_status($CACHE);
+        foreach ($ohfPorts as $num => $bp) {
+            $p = (int)$bp['tnc_port'];
+            $local = in_array(strtolower($bp['tnc_host'] ?? ''), ['127.0.0.1', 'localhost', '::1'], true);
+            $linked = $socks === null ? null : (bool)array_filter($socks, fn($x) => $x['state'] === '01' && $x['rport'] === $p);
+            [$last, $heard] = port_heard(modems_pdo(), (int)$num);
+            $ohf[] = ['port' => $num, 'name' => $bp['name'], 'addr' => ($bp['tnc_host'] ?? '?') . ':' . $p, 'local' => $local,
+                'linked' => $linked, 'unit' => $ohfSet['unit_name'],
+                'api' => $local ? $api : ['ok' => false, 'error' => 'runs on another computer'],
+                'last_call' => $last['callsign'] ?? null, 'last_heard' => $last['heard_at'] ?? null,
+                'heard_today' => $heard, 'db' => modems_pdo() !== null];
+        }
+    }
+    $o['openhf_modems'] = $ohf;
     $ms = bpq_mercury_settings();
     $o['mercury'] = empty($m['enabled']) ? ['enabled' => false] : [
         'enabled' => true, 'status' => $m['status'], 'running' => $m['running'], 'attached' => $m['attached'],
@@ -373,6 +464,11 @@ case 'overview':
     $o['kiss'] = kiss_modems($socks);
     $o['agw'] = agw_status();
     $o['agw_bpq'] = agw_status(false, 'bpq');
+    $o['kiss_hf'] = agw_status(false, 'hf');     // v1.6.1-p24
+    $bn = json_decode((string)@file_get_contents($CACHE . '/aprs/beacon-now.json'), true);   // v1.6.1-p2
+    $o['beacon_now'] = is_array($bn) ? array_intersect_key($bn, array_flip(['ts', 'done', 'ok', 'msg'])) : null;
+    $bh = json_decode((string)@file_get_contents($CACHE . '/kiss-hf/beacon-now.json'), true);   // v1.6.1-p25
+    $o['beacon_now_hf'] = is_array($bh) ? array_intersect_key($bh, array_flip(['ts', 'done', 'ok', 'msg'])) : null;
     $o['public'] = modems_public();
     $h = relay('/health');
     $o['relay'] = ['up' => !empty($h['ok']), 'error' => $h['error'] ?? ''];
@@ -385,6 +481,7 @@ case 'public_save':     // v1.6.1: the public read-only view (bpq-modems.html), 
     if ($method !== 'POST') out(['ok' => false, 'error' => 'POST only'], 405);
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
     $pub = ['enabled' => !empty($in['enabled']), 'monitor' => !array_key_exists('monitor', $in) || !empty($in['monitor']),
+            'hf' => !array_key_exists('hf', $in) || !empty($in['hf']),   // p66
             'saved_at' => gmdate('Y-m-d H:i:s') . 'Z', 'saved_by' => (string)($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? '')];
     $f = MODEMS_PUBLIC_FILE; $tmp = "$f.tmp";
     if (@file_put_contents($tmp, json_encode($pub, JSON_PRETTY_PRINT)) === false || !@rename($tmp, $f))
@@ -396,12 +493,49 @@ case 'agw_test':
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
     $host = trim((string)($in['host'] ?? '')); $port = (int)($in['port'] ?? 0);
     if ($e = agw_check_target($host, $port)) out(['ok' => false, 'error' => $e]);
+    if (agw_src() === 'hf') {
+        // v1.6.1-p24: KISS has no handshake: a TCP connection is all there is to test
+        $fp = @fsockopen(filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? "[$host]" : $host, $port, $errno, $errstr, 3);
+        if (!$fp) out(['ok' => false, 'error' => $errno === 111 || stripos($errstr, 'refused') !== false
+            ? "Nothing answers on $host:$port. Is VARA HF running, with \"KISS Interface\" ticked in VARA Setup and its KISS port set to $port?"
+            : "No answer from $host:$port ($errstr). Usually the firewall on the VARA computer: allow TCP $port from this station only."]);
+        fclose($fp);
+        out(['ok' => true, 'kiss' => true]);
+    }
     out(agw_probe($host, $port));
 
 case 'agw_save':
     if ($method !== 'POST') out(['ok' => false, 'error' => 'POST only'], 405);
     $src = agw_src(); $SF = AGW_SRC[$src]['file'];
     $in = json_decode((string)file_get_contents('php://input'), true) ?: [];
+    if ($src === 'hf') {
+        // v1.6.1-p24: VARA HF's KISS port
+        $new = ['enabled' => !empty($in['enabled']), 'host' => trim((string)($in['host'] ?? '')), 'port' => (int)($in['port'] ?? 0),
+                'name' => trim(preg_replace('/[^\P{C}]+/u', '', (string)($in['name'] ?? ''))) ?: 'VARA HF',
+                'call' => strtoupper(trim((string)($in['call'] ?? '')))];
+        if (mb_strlen($new['name']) > 40) out(['ok' => false, 'error' => 'Keep the name to 40 characters']);
+        if ($new['call'] !== '' && !preg_match('/^[A-Z0-9]{1,6}(-([0-9]|1[0-5]))?$/', $new['call'])) out(['ok' => false, 'error' => 'The HF callsign looks like N3MEL-6 (or leave it empty to use the APRS callsign)']);
+        if ($new['enabled'] || $new['host'] !== '') { if ($e = agw_check_target($new['host'], $new['port'])) out(['ok' => false, 'error' => $e]); }
+        $new['tx'] = kiss_tx_clean(is_array($in['tx'] ?? null) ? $in['tx'] : []);
+        $txc = $new['call'] !== '' ? $new['call'] : agw_tx_call();
+        if ($new['tx']['enabled']) {
+            if (!$new['enabled']) out(['ok' => false, 'error' => 'Transmitting needs "Listen to VARA HF\'s KISS port" on as well']);
+            if ($txc === '') out(['ok' => false, 'error' => "Set the HF callsign here, or the station's APRS callsign in config.php ('aprs' => 'callsign'): that's the call it transmits under"]);
+            if (empty($in['tx_confirm'])) out(['ok' => false, 'error' => "Tick the box confirming you are the control operator for transmissions under $txc"]);
+            if (!array_filter(array_intersect_key($new['tx'], array_flip(KISS_TX_WHY)))) out(['ok' => false, 'error' => 'Tick at least one kind of traffic to send on HF, or switch transmitting off']);
+            if ($new['tx']['freq'] === '' && empty($new['tx']['parked'])) out(['ok' => false, 'error' => 'Type the APRS frequency in "Only when the radio is on (MHz)", e.g. 10.1482 (the grey text is only an example), or tick "this radio stays on the APRS frequency" if nothing ever moves it. Without one of them, frames would go out on whatever frequency the radio is on.']);   // p63
+        }
+        if ($new['tx']['igate'] !== 'off' && !$new['enabled']) out(['ok' => false, 'error' => 'The iGate needs "Listen to VARA HF\'s KISS port" on']);
+        $new['saved_at'] = gmdate('Y-m-d H:i:s') . 'Z';
+        $new['saved_by'] = (string)($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? '');
+        if (@file_put_contents($SF . '.tmp', json_encode($new, JSON_PRETTY_PRINT)) === false || !@rename($SF . '.tmp', $SF))
+            out(['ok' => false, 'error' => "Couldn't write data/" . basename($SF) . ': the web server needs write access to the data folder (sudo chown www-data: ' . realpath(dirname($SF)) . ')']);
+        $d = json_decode((string)@file_get_contents($CACHE . '/aprs/aprs-daemon.json'), true);
+        $running = is_array($d) && ($d['ts'] ?? 0) > time() - 60;
+        out(['ok' => true, 'settings' => kiss_settings(), 'note' => $running
+            ? ($new['enabled'] ? 'Saved. The APRS service connects to VARA HF\'s KISS port within a few seconds.' : 'Saved. The APRS service lets go of the KISS port within a few seconds.')
+            : 'Saved, but the APRS service (bpq-aprs) isn\'t running, and it is what connects to VARA: sudo systemctl enable --now bpq-aprs']);
+    }
     if ($src !== 'main') { unset($in['tx']); }        // LinBPQ's AGW: never transmits
     $new = ['enabled' => !empty($in['enabled']), 'host' => trim((string)($in['host'] ?? '')), 'port' => (int)($in['port'] ?? 0),
             'name' => trim(preg_replace('/[^\P{C}]+/u', '', (string)($in['name'] ?? ''))), 'ports' => []];
@@ -420,7 +554,10 @@ case 'agw_save':
         if (!$new['enabled']) out(['ok' => false, 'error' => 'Transmitting needs "Listen to this sound modem" on as well']);
         if (agw_tx_call() === '') out(['ok' => false, 'error' => "Set the station's APRS callsign in config.php ('aprs' => 'callsign') first: that's the call it transmits under"]);
         if (empty($in['tx_confirm'])) out(['ok' => false, 'error' => 'Tick the box confirming you are the control operator for transmissions under ' . agw_tx_call()]);
-        if (!array_filter(array_intersect_key($new['tx'], array_flip(AGW_TX_WHY)))) out(['ok' => false, 'error' => 'Tick at least one kind of traffic to send on the radio, or switch transmitting off']);
+        if (!array_filter(array_intersect_key($new['tx'], array_flip(AGW_TX_WHY))) && $new['tx']['digi'] === 'off') out(['ok' => false, 'error' => 'Tick at least one kind of traffic to send on the radio (or switch the digipeater on), or switch transmitting off']);
+        $was = agw_settings('main')['tx']['digi'] ?? 'off';
+        if ($new['tx']['digi'] !== 'off' && ($was === 'off' || $was !== $new['tx']['digi']) && empty($in['digi_confirm']))
+            out(['ok' => false, 'error' => 'Tick the digipeater box: it repeats other stations\' packets unattended, under ' . agw_tx_call() . ', so check with the local digipeater owners first']);
         if (!$new['ports'] || in_array($new['tx']['port'], $new['ports'], true)) { /* fine */ } else
             out(['ok' => false, 'error' => 'Transmit on a modem port you also listen to, so its traffic and acks are seen']);
     }
@@ -434,6 +571,27 @@ case 'agw_save':
     out(['ok' => true, 'settings' => agw_settings($src), 'note' => $running
         ? ($new['enabled'] ? 'Saved. The APRS service connects with these settings within a few seconds.' : 'Saved. The APRS service lets go of the AGW port within a few seconds.')
         : 'Saved, but the APRS service (bpq-aprs) isn\'t running, and it is what connects to the modem: sudo systemctl enable --now bpq-aprs']);
+
+case 'beacon_now':
+    // v1.6.1-p2: "Beacon on RF now" (admin login, transmit on). The APRS
+    // service picks the request up within ~5 s and writes the result back.
+    if ($method !== 'POST') out(['ok' => false, 'error' => 'POST only'], 405);
+    // v1.6.1-p25: src=hf = "Beacon on HF now" (VARA HF KISS panel), cache/kiss-hf/beacon-now.json
+    $bsrc = (string)($_GET['src'] ?? 'main') === 'hf' ? 'hf' : 'main';
+    $tx = agw_settings($bsrc)['tx'] ?? [];
+    if (empty(agw_settings($bsrc)['enabled']) || empty($tx['enabled'])) out(['ok' => false, 'error' => 'Switch transmitting on first (⚙ Settings → Transmit)']);
+    $bi = json_decode((string)@file_get_contents(dirname(__DIR__) . '/data/stations/bbs-info.json'), true);
+    if (!is_array($bi) || !is_numeric($bi['lat'] ?? null) || !is_numeric($bi['lon'] ?? null) || ((float)$bi['lat'] == 0 && (float)$bi['lon'] == 0))
+        out(['ok' => false, 'error' => "Set the station's position first: APRS page → 🏠 Station Info → Marker position"]);
+    $f = $CACHE . ($bsrc === 'hf' ? '/kiss-hf/beacon-now.json' : '/aprs/beacon-now.json');
+    if (!is_dir(dirname($f))) @mkdir(dirname($f), 0775, true);
+    $prev = json_decode((string)@file_get_contents($f), true);
+    if (is_array($prev) && empty($prev['done']) && ($prev['ts'] ?? 0) > time() - 30) out(['ok' => false, 'error' => 'A beacon request is already waiting']);
+    $req = ['ts' => time(), 'by' => (string)($_SERVER['REMOTE_USER'] ?? $_SERVER['PHP_AUTH_USER'] ?? '')];
+    if (@file_put_contents($f . '.tmp', json_encode($req)) === false || !@rename($f . '.tmp', $f))
+        out(['ok' => false, 'error' => "Couldn't write cache/" . basename(dirname($f)) . "/beacon-now.json (the web server needs write access to cache/" . basename(dirname($f)) . ")"]);
+    out(['ok' => true, 'note' => $bsrc === 'hf' ? 'Asked the APRS service; the beacon goes to VARA HF within a few seconds (it waits while LinBPQ has a BBS session).'
+                                               : 'Asked the APRS service; the beacon goes to the modem within a few seconds.']);
 
 case 'snap':
     $disp = (string)($_GET['d'] ?? ''); $id = strtolower((string)($_GET['id'] ?? ''));

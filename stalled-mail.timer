@@ -1,0 +1,11 @@
+[Unit]
+Description=BPQ Dashboard: Stalled Mail summary once a day
+
+[Timer]
+# Midday (this computer's time), so the sysop sees it the same day.
+OnCalendar=*-*-* 12:05:00
+Persistent=true
+RandomizedDelaySec=600
+
+[Install]
+WantedBy=timers.target

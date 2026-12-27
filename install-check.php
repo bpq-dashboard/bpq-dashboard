@@ -1,6 +1,6 @@
 <?php
 /**
- * BPQ Dashboard v1.6.1 — Post-Installation Check
+ * BPQ Dashboard v1.6.2 — Post-Installation Check
  * Checks every component installed by bpq-dashboard-install.sh
  * Access: https://your.domain/install-check.php  (behind the admin login)
  *
@@ -323,6 +323,14 @@ $phpFiles = [
     'tprfn-db.php'               => 'Database layer',
     'message-db.php'             => 'Email Client storage',
     'station-info.php'           => 'Public station info',
+    'public-status.php'          => 'Live status for your own web site (p19)',
+    'scripts/station-watch.php'  => 'Phone alerts (p21)',
+    'includes/station-status.php' => 'Live station checks (p21)',
+    'includes/notify.php'        => 'Phone alerts sender (p21)',
+    'admin/settings.php'         => 'Admin > Settings (p57)',
+    'includes/settings-overrides.php' => 'Settings changes over config.php (p57)',
+    'includes/settings-schema.php' => 'Settings the page may change (p57)',
+    'admin/link-health.php'      => 'Partner Link Health, HF path tests (p50, p55)',
     'network-api.php'            => 'Network data API',
     'bpq-chat.php'               => 'Chat broker',
     'bpq-aprs.php'               => 'APRS cache reader',
@@ -874,7 +882,7 @@ foreach (['pymysql' => 'log parsers / database (apt install python3-pymysql)',
 
 // 11. CRON JOBS
 // ═══════════════════════════════════════════════════════════════════
-$rootCron = shell_exec('sudo crontab -l 2>/dev/null') ?: '';
+$rootCron = shell_exec('sudo -n crontab -l 2>/dev/null') ?: '';
 $userCron = shell_exec('crontab -u '.get_current_user().' -l 2>/dev/null') ?: '';
 $allCron  = $rootCron . $userCron . (shell_exec('cat /etc/cron.d/* 2>/dev/null') ?: '');
 
@@ -998,7 +1006,7 @@ function renderPage($results,$pass,$fail,$warn,$score,$sc) {
 $total = $pass+$fail+$warn; ?>
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>BPQ Dashboard v1.6.1 — Install Check</title>
+<title>BPQ Dashboard v1.6.2 — Install Check</title>
 <style>
 :root{--bg:#0d1117;--sur:#161b22;--bdr:#30363d;--txt:#e6edf3;--mut:#8b949e;
       --acc:#4a9eff;--grn:#3fb950;--red:#f85149;--org:#d29922;--pur:#bc8cff;}
@@ -1044,7 +1052,7 @@ h1{font-size:20px;color:var(--acc);margin-bottom:4px;}
         color:var(--org);font-size:12px;text-align:center;line-height:1.8;}
 .footer strong{color:var(--red);}
 </style></head><body>
-<h1>🔧 BPQ Dashboard v1.6.1 — Post-Installation Check</h1>
+<h1>🔧 BPQ Dashboard v1.6.2 — Post-Installation Check</h1>
 <p class="sub"><?=date('Y-m-d H:i:s T')?> · PHP <?=phpversion()?> · <?=htmlspecialchars(php_uname('n'))?></p>
 
 <div class="card">

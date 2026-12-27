@@ -9,6 +9,13 @@
  * public anyway). Never: modem addresses or ports, settings, error texts
  * (they can name addresses), window pictures, Mercury / Data2G, anything
  * that changes something. GET only.
+ *
+ * v1.6.1-p66 (asked by K1AJD): also the HF modems (VARA HF, Data2G, Mercury)
+ * when the sysop leaves "show the HF modems" on: each one's state (ready / in
+ * a session with CALL / not linked), the stations LinBPQ heard on its port
+ * today, the radio's frequency and band, and the scan list in force (the same
+ * things the public status page and the node's MH command already show).
+ * Still never addresses, ports, settings, window pictures or waterfalls.
  */
 header('Content-Type: application/json');
 header('Cache-Control: no-store');
@@ -23,6 +30,7 @@ if (!is_array($pub) || empty($pub['enabled'])) {
     exit;
 }
 $showMon = !array_key_exists('monitor', $pub) || !empty($pub['monitor']);
+$showHf  = !array_key_exists('hf', $pub) || !empty($pub['hf']);   // p66
 
 $SRC = [
     'main' => ['cfg' => 'agw',     'file' => 'agw-settings.json',     'cache' => 'agw',     'name' => 'Sound modem'],
@@ -56,5 +64,61 @@ foreach ($SRC as $id => $S) {
         ], array_reverse(array_slice($m['frames'] ?? [], -100))) : [];
     }
     $out['sources'][] = $o;
+}
+// p66: HF modems
+$hfCache = __DIR__ . '/cache/modems-public-hf.json';
+$hfOld = $showHf ? json_decode((string)@file_get_contents($hfCache), true) : null;
+if ($showHf && is_array($hfOld) && ($hfOld['_ts'] ?? 0) > time() - 15) {     // built at most every 15 s (the page asks every 3 s)
+    unset($hfOld['_ts']);
+    $out['hf'] = $hfOld;
+} elseif ($showHf) {
+    require_once __DIR__ . '/includes/station-status.php';
+    require_once __DIR__ . '/includes/mercury-status.php';
+    require_once __DIR__ . '/includes/data2g-status.php';
+    $hf = ['modems' => [], 'radio' => null, 'scan' => null];
+    try {
+        $socks = ps_sockets();
+        $air = ps_on_air($socks);
+        $states = [];
+        foreach ($air['modems'] as $m) $states[$m['name']] = $m['state'];
+        $ports = ps_hf_ports();
+        $pdo = null;
+        if (is_file(__DIR__ . '/tprfn-db.php')) {
+            try { require_once __DIR__ . '/tprfn-db.php'; $pdo = tprfn_db(); } catch (Throwable $e) { $pdo = null; }
+        }
+        $sess = [];
+        $cache = __DIR__ . '/cache';
+        try { $m = bpq_mercury_status($cache); if (!empty($m['enabled']) && !empty($m['session']['peer'])) $sess['Mercury'] = $m['session']; } catch (Throwable $e) {}
+        try { $g = bpq_data2g_status($cache); if (!empty($g['enabled']) && !empty($g['session']['peer'])) $sess['Data2G'] = $g['session']; } catch (Throwable $e) {}
+        $callOk = fn($c) => (bool)preg_match('/^[A-Z0-9]{1,7}(-[0-9]{1,2})?$/', (string)$c);
+        foreach (['VARA HF', 'Data2G', 'Mercury'] as $name) {
+            if (empty($ports[$name])) continue;
+            $o = ['name' => $name, 'state' => $states[$name] ?? 'unknown', 'session' => null, 'last' => null, 'heard' => []];
+            if (isset($sess[$name]) && $callOk(strtoupper((string)$sess[$name]['peer']))) {
+                $o['session'] = ['call' => strtoupper((string)$sess[$name]['peer']), 'since' => mb_substr((string)($sess[$name]['since'] ?? ''), 0, 25)];
+            }
+            if ($pdo) {
+                $in = implode(',', array_fill(0, count($ports[$name]), '?'));
+                $q = $pdo->prepare("SELECT callsign, MAX(heard_at) AS at, MAX(status = 'connected') AS conn FROM net_mheard
+                                    WHERE port IN ($in) AND heard_at >= ? GROUP BY callsign ORDER BY at DESC LIMIT 30");
+                $q->execute(array_merge($ports[$name], [gmdate('Y-m-d 00:00:00')]));
+                foreach ($q->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                    if ($callOk($r['callsign'])) $o['heard'][] = ['call' => $r['callsign'], 'at' => $r['at'], 'connected' => (bool)$r['conn']];
+                }
+                $q = $pdo->prepare("SELECT callsign, heard_at FROM net_mheard WHERE port IN ($in) ORDER BY heard_at DESC LIMIT 1");
+                $q->execute($ports[$name]);
+                if (($r = $q->fetch(PDO::FETCH_ASSOC)) && $callOk($r['callsign'])) $o['last'] = ['call' => $r['callsign'], 'at' => $r['heard_at']];
+            }
+            $hf['modems'][] = $o;
+        }
+        $hf['radio'] = $air['radio'] ?? null;
+        $sc = ps_scanning();
+        $hf['scan'] = $sc ? ['now' => $sc['now'], 'next' => $sc['next'], 'utc' => $sc['utc']] : null;
+    } catch (Throwable $e) {
+        $hf['error'] = 'HF modem status unavailable right now';
+    }
+    $out['hf'] = $hf;
+    @file_put_contents($hfCache . '.tmp', json_encode($hf + ['_ts' => time()]));
+    @rename($hfCache . '.tmp', $hfCache);
 }
 echo json_encode($out);

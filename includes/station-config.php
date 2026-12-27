@@ -16,6 +16,11 @@ function bpq_config_all(): array {
         $c = require $file;               // v1.3+ config.php returns an array
         if (is_array($c)) $cfg = $c;
     }
+    // p57: Admin > Settings changes (data/settings-overrides.json) over config.php
+    if (is_file(__DIR__ . '/settings-overrides.php')) {
+        require_once __DIR__ . '/settings-overrides.php';
+        $cfg = bpq_overrides_apply($cfg);
+    }
     return $cfg;
 }
 
@@ -131,7 +136,8 @@ function bpq_linbpq_ports(): array {
                 $ports[$num] = ['name' => mb_substr($name !== '' ? $name : "Port $num", 0, 40), 'kind' => $kind, 'driver' => $drv];
                 // v1.5.43: VARA-type ports (VARA, Mercury, Data2G) name their TNC with "ADDR host port"
                 // v1.6.1: also DRIVER=VARAHF (N3MEL's VARA port), not VARA FM
-                if (str_starts_with($drv, 'VARA') && $drv !== 'VARAFM' && preg_match('/^\s*ADDR\s+(\S+)\s+(\d+)/mi', $blk, $ad)) {
+                // v1.6.1-p27: ARDOP ports (DRIVER=ARDOP, "ADDR host port") the same way (N3MEL port 12)
+                if ((str_starts_with($drv, 'VARA') && $drv !== 'VARAFM' || str_starts_with($drv, 'ARDOP')) && preg_match('/^\s*ADDR\s+(\S+)\s+(\d+)/mi', $blk, $ad)) {
                     $ports[$num]['tnc_host'] = $ad[1];
                     $ports[$num]['tnc_port'] = (int)$ad[2];
                 }
@@ -319,6 +325,11 @@ function bpq_pages_off(): array {
     foreach (bpq_pages() as $k => $on) {
         if (!$on && isset($map[$k])) $off = array_merge($off, $map[$k]);
     }
+    // p31: add-on pages show in the menu only where they are installed
+    if (!is_file(__DIR__ . '/../admin/tprfn-feedback.php')) $off[] = 'tprfnfb';
+    // p35: the VarAC Gateway page is off unless config.php 'pages' => ['varac_gateway' => true]
+    $pg = bpq_config_section('pages');
+    if (empty($pg['varac_gateway'])) $off[] = 'varacgw';
     return $off;
 }
 

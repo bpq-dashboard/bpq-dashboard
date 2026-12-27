@@ -29,6 +29,10 @@ Pauses forwarding to a hub that stops answering, then tries it again later.
     restart while the radio is in use: any BBS session (any station, not
     only the watched partners) or a Mercury or Data2G call in progress puts
     the change off to a later run.
+  * v1.6.1-p64, back-to-back pauses: a partner paused again with no contact
+    since its last pause (hold_after pauses in a row, default 2) stays paused
+    until it contacts the BBS (any good session: it calls in, RF or internet),
+    at most hold_max_days (default 7) days, then is tried again.
   * State: cache/watchdog-state.json (shown on the RF Forwarding Partners
     tiles). Log: connect-watchdog.log in the dashboard's log folder. A BBS
     message tells you of each pause and resume.
@@ -41,6 +45,8 @@ Settings (config.php, all optional):
         'notify_to'   => '',     // default: station.callsign
         'exclude'     => [],     // partners never to pause, e.g. ['K7EK'] (RMS is never paused, v1.5.77)
         'batch_mins'  => 90,     // v1.5.81: how long a resume may wait / be brought forward to share a restart (0 = off)
+        'hold_after'  => 2,      // p64: paused this many times in a row with no contact: stay paused until heard from (0 = off)
+        'hold_max_days' => 7,    // p64: ... but at most this many days
     ],
     v1.5.90: the same settings (not notify_to) can be set in the admin pages'
     ⚙ Dashboard Settings → Watchdog tab (data/settings.json); once saved there
@@ -81,7 +87,8 @@ try:
     with open(os.path.join(WEB_ROOT, 'data', 'settings.json')) as _f:
         _SW = (json.load(_f) or {}).get('watchdog')
     if isinstance(_SW, dict):
-        _W.update({k: v for k, v in _SW.items() if k in ('fail_count', 'pause_hours', 'batch_mins', 'notify', 'exclude')})
+        _W.update({k: v for k, v in _SW.items() if k in ('fail_count', 'pause_hours', 'batch_mins', 'notify', 'exclude',
+                                                         'hold_after', 'hold_max_days')})
 except (OSError, ValueError):
     pass
 
@@ -113,6 +120,10 @@ CONFIG = {
     'stale_mins':    15,    # an attempt with no end after this long isn't counted
     'busy_mins':     10,    # a session active this recently puts a change off
     'batch_mins':    _int(_W.get('batch_mins'), 90, 0, 360),   # v1.5.81
+    # v1.6.1-p64: paused again with no contact since the last pause (back to back) -> stay paused until
+    # the partner contacts the BBS (any good session), at most hold_max_days. 0 = off.
+    'hold_after':    _int(_W.get('hold_after'), 2, 0, 10),
+    'hold_max_days': _int(_W.get('hold_max_days'), 7, 1, 30),
     'early_wait_mins': 30,  # a partner heard from again waits at most this long
 }
 
@@ -170,7 +181,8 @@ def save_state(state):
     state['updated_at'] = iso(now_utc())
     state['settings'] = {'fail_count': CONFIG['fail_count'], 'pause_hours': CONFIG['pause_hours'],
                          'batch_mins': CONFIG['batch_mins'], 'notify': CONFIG['notify'],
-                         'exclude': [x for x in CONFIG['exclude'] if x != 'RMS']}
+                         'exclude': [x for x in CONFIG['exclude'] if x != 'RMS'],
+                         'hold_after': CONFIG['hold_after'], 'hold_max_days': CONFIG['hold_max_days']}
     path = CONFIG['state_file']
     os.makedirs(os.path.dirname(path), exist_ok=True)
     tmp = path + '.tmp'
@@ -667,6 +679,9 @@ def run(dry_run=False):
         last_ok = next((t for t, r in reversed(events) if r == 'ok'), None)
         if last_ok:
             pst['last_ok_at'] = iso(last_ok)
+            # p64: contact since the last resume ends a run of back-to-back pauses
+            if not pst.get('paused') and (not from_iso(pst.get('resumed_at')) or last_ok > from_iso(pst.get('resumed_at'))):
+                pst['pause_streak'] = 0
         if events:
             pst['last_attempt_at'] = iso(events[-1][0])
             pst['last_result'] = events[-1][1]
@@ -686,7 +701,8 @@ def run(dry_run=False):
             if enabled is True:
                 # someone turned it back on by hand
                 log.info(f"{block}: enabled in linmail.cfg by hand — pause cleared")
-                pst.update(paused=False, resume_at=None, status='watching', counting_since=iso(now), fails_in_a_row=0)
+                pst.update(paused=False, resume_at=None, status='watching', counting_since=iso(now), fails_in_a_row=0,
+                           held=False, pause_streak=0)
             elif now >= (from_iso(pst.get('resume_at')) or now):
                 due.append((block, from_iso(pst.get('resume_at')) or now, False))
             else:
@@ -736,10 +752,27 @@ def run(dry_run=False):
     if changes and apply_changes(changes, dry_run):
         for block, n in pauses:
             pst = state['partners'][block]
-            until = now + timedelta(hours=CONFIG['pause_hours'])
+            streak = int(pst.get('pause_streak') or 0) + 1
+            held = bool(CONFIG['hold_after']) and streak >= CONFIG['hold_after']
+            until = now + (timedelta(days=CONFIG['hold_max_days']) if held else timedelta(hours=CONFIG['pause_hours']))
             if not dry_run:
-                pst.update(paused=True, paused_at=iso(now), resume_at=iso(until), status='paused',
-                           reason=f"{n} failed connect attempts in a row")
+                pst.update(paused=True, paused_at=iso(now), resume_at=iso(until), status='paused', held=held,
+                           pause_streak=streak,
+                           reason=f"{n} failed connect attempts in a row"
+                           + (f"; paused {streak} times in a row with no contact in between" if held else ''))
+            if held:
+                log.warning(f"{block}: PAUSED until it contacts the BBS (pause {streak} in a row with no contact in between; "
+                            f"at most {CONFIG['hold_max_days']} days, until {until.strftime('%Y-%m-%d %H:%M')} UTC)")
+                send_bbs_message(
+                    f"Watchdog: {block} paused until it calls in",
+                    f"Connect Watchdog {now.strftime('%Y-%m-%d %H:%M')} UTC\n\n"
+                    f"{block} ({pst.get('call', block)}) did not answer {n} forwarding attempts in a row,\n"
+                    f"and this is pause {streak} in a row with no contact in between.\n"
+                    f"Forwarding to {block} stays paused (Enabled = 0 in linmail.cfg) until\n"
+                    f"{block} contacts this BBS (any good session, RF or internet), at the\n"
+                    f"latest {until.strftime('%Y-%m-%d %H:%M')} UTC. Its messages wait in its queue.\n\n"
+                    f"Resume now: sudo python3 {os.path.abspath(__file__)} --resume {block}\n", dry_run)
+                continue
             log.warning(f"{block}: PAUSED for {CONFIG['pause_hours']} h after {n} failed attempts in a row "
                         f"(until {until.strftime('%Y-%m-%d %H:%M')} UTC)")
             send_bbs_message(
@@ -747,16 +780,23 @@ def run(dry_run=False):
                 f"Connect Watchdog {now.strftime('%Y-%m-%d %H:%M')} UTC\n\n"
                 f"{block} ({pst.get('call', block)}) did not answer {n} forwarding attempts in a row.\n"
                 f"Forwarding to {block} is paused (Enabled = 0 in linmail.cfg) until\n"
-                f"{until.strftime('%Y-%m-%d %H:%M')} UTC. Its messages wait in its queue.\n\n"
-                f"Resume now: sudo python3 {os.path.abspath(__file__)} --resume {block}\n", dry_run)
+                f"{until.strftime('%Y-%m-%d %H:%M')} UTC. Its messages wait in its queue.\n"
+                + (f"If it is paused again before it is heard from, it stays paused until it\n"
+                   f"contacts this BBS (at most {CONFIG['hold_max_days']} days).\n" if CONFIG['hold_after'] == streak + 1 else '')
+                + f"\nResume now: sudo python3 {os.path.abspath(__file__)} --resume {block}\n", dry_run)
         for block in resumes:
             pst = state['partners'][block]
             was_due = pst.get('resume_at')
+            was_held = bool(pst.get('held'))
+            early = pst.pop('early_reason', None)
             if not dry_run:
-                pst.update(paused=False, resume_at=None, status='watching', reason=None,
+                pst.update(paused=False, resume_at=None, status='watching', reason=None, held=False,
                            counting_since=iso(now), fails_in_a_row=0, resumed_at=iso(now))
                 pst.pop('resume_due_at', None)
-            early = pst.pop('early_reason', None)
+                if early and early.startswith('good session'):
+                    pst['pause_streak'] = 0          # p64: it was heard from
+            if was_held and early and early.startswith('good session'):
+                early = early.replace('good session with', 'it contacted the BBS: good session with', 1)
             if not early and block in ahead_set and was_due:
                 mins = int((from_iso(was_due) - now).total_seconds() // 60)
                 early = f"{mins} min before its pause was due to end, to share the LinBPQ restart"
@@ -768,8 +808,9 @@ def run(dry_run=False):
                 f"Watchdog: {block} forwarding resumed" + (" early" if early else ""),
                 f"Connect Watchdog {now.strftime('%Y-%m-%d %H:%M')} UTC\n\n"
                 + ((f"{block} is back: {early}. The pause is ended early and\n"
-                    if early.startswith('good session') else f"The pause is ended {early}:\n")
-                   if early else f"The {CONFIG['pause_hours']} h pause is over:\n")
+                    if 'good session' in early else f"The pause is ended {early}:\n")
+                   if early else (f"The {CONFIG['hold_max_days']}-day hold is over without word from {block}:\n"
+                                  if was_held else f"The {CONFIG['pause_hours']} h pause is over:\n"))
                 + f"forwarding to {block} is enabled again (Enabled = 1). It is paused again\n"
                 f"after {CONFIG['fail_count']} failed attempts in a row.\n", dry_run)
     elif not changes and not due:
@@ -798,7 +839,7 @@ def cmd_status():
         since = max(filter(None, [from_iso(state.get('started_at')), from_iso(p.get('counting_since')),
                                   now - timedelta(days=2)]))
         n = fails_in_a_row(partner_events(read_log_lines(since), block, since)[0]) if block else 0
-        st = ('resuming next restart' if p.get('status') == 'resume_waiting' else 'paused') if p.get('paused') else ('not in linmail' if not block else ('disabled' if en is False else 'watching'))
+        st = ('resuming next restart' if p.get('status') == 'resume_waiting' else ('held: until heard' if p.get('held') else 'paused')) if p.get('paused') else ('not in linmail' if not block else ('disabled' if en is False else 'watching'))
         ok = (p.get('last_ok_at') or '-').replace('T', ' ')[:16]
         res = (p.get('resume_at') or '').replace('T', ' ')[:16] if p.get('paused') else ''
         print(f"{call:<12} {block or '-':<9} {('-' if en is None else ('1' if en else '0')):<8} {st:<22} {n:<7} {ok:<17} {res}")
@@ -820,7 +861,7 @@ def cmd_manual(target, on, hours):
     now = now_utc()
     for call, block, _, p in targets:
         if on:
-            p.update(paused=False, resume_at=None, status='watching', reason=None,
+            p.update(paused=False, resume_at=None, status='watching', reason=None, held=False, pause_streak=0,
                      counting_since=iso(now), fails_in_a_row=0, resumed_at=iso(now))
             print(f"{block}: forwarding enabled")
         else:

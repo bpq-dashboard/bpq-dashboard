@@ -90,7 +90,7 @@ function readJson(string $path): array {
 }
 
 /** v1.6.1: the sound modem's AGW link, for the page's status line. Only
- *  the state and the label: the modem's address stays on Admin > Modems. */
+ *  the state and the label: the modem's address stays on Station > Modems. */
 function agwSummary(): ?array {
     $st = readJson(__DIR__ . '/cache/agw/status.json');
     if (!$st || empty($st['enabled'])) return null;
@@ -107,8 +107,48 @@ function rfWillSend(string $to): bool {
     $st = readJson(__DIR__ . '/cache/agw/status.json');
     if (empty($st['enabled']) || ($st['state'] ?? '') !== 'connected' || ($st['ts'] ?? 0) < time() - 90) return false;
     if (empty($st['tx']['enabled']) || empty($st['tx']['messages'])) return false;
+    if (($st['tx']['msg_rf'] ?? '') === 'always') return true;    // v1.6.1-p2: Modems page "to every station"
     $heard = readJson(__DIR__ . '/cache/aprs/rf-heard.json');
     return ($heard[$to] ?? 0) > time() - 3600;
+}
+
+/** v1.6.1-p25: VARA HF's KISS link, for the page's status line and HF filter. */
+function hfSummary(): ?array {
+    $st = readJson(__DIR__ . '/cache/kiss-hf/status.json');
+    if (!$st || empty($st['enabled'])) return null;
+    $fresh = ($st['ts'] ?? 0) > time() - 90;
+    return ['state' => $fresh ? (string)($st['state'] ?? '') : 'stale',
+            'label' => mb_substr((string)($st['label'] ?? 'VARA HF'), 0, 40),
+            'last'  => isset($st['last_ts']) ? (int)$st['last_ts'] : null];
+}
+
+/** v1.6.1-p25: transmit is on and the link is up, for the page's "Send via"
+ *  choice. $src 'vhf' = the sound modem (AGW), 'hf' = VARA HF (KISS). */
+function txReady(string $src): bool {
+    $st = readJson(__DIR__ . ($src === 'hf' ? '/cache/kiss-hf/status.json' : '/cache/agw/status.json'));
+    return !empty($st['enabled']) && ($st['state'] ?? '') === 'connected' && ($st['ts'] ?? 0) > time() - 90
+        && !empty($st['tx']['enabled']);
+}
+
+/** v1.6.1-p25: the ways a message can go out now (the page's "Send via" list). */
+function sendVia(): array {
+    $is = aprsLogin()[4] === null && !rfOnly();
+    return ['is' => $is, 'vhf' => txReady('vhf'), 'hf' => txReady('hf')];
+}
+
+/** v1.6.1-p25: the APRS service will also send a message to $to on VARA HF
+ *  (transmit and 'messages' on for HF, $to heard on HF within the hour). */
+function hfWillSend(string $to): bool {
+    $st = readJson(__DIR__ . '/cache/kiss-hf/status.json');
+    if (!txReady('hf') || empty($st['tx']['messages'])) return false;
+    $heard = readJson(__DIR__ . '/cache/aprs/hf-heard.json');
+    return ($heard[$to] ?? 0) > time() - 3600;
+}
+
+/** v1.6.1-p2: Modems page "RF only": nothing is sent on APRS-IS while transmit is on. */
+function rfOnly(): bool {
+    $st = readJson(__DIR__ . '/cache/agw/status.json');
+    return !empty($st['enabled']) && !empty($st['tx']['enabled']) && !empty($st['tx']['rf_only']);
 }
 
 function daemonRunning(): bool {
@@ -137,7 +177,18 @@ if ($action === 'stations') {
         'can_send' => aprsLogin()[4] === null,
         'range_km' => aprsRangeKm(),
         'rf'       => agwSummary(),
+        'hf'       => hfSummary(),          // v1.6.1-p25
+        'send_via' => sendVia(),            // v1.6.1-p25
     ]);
+    exit;
+}
+
+// v1.6.1-p68: HF reach - who this station heard on VARA HF, and which HF iGates heard it
+if ($action === 'hf_reach') {
+    require_once __DIR__ . '/includes/hf-reach.php';       // p69: shared with the daily report and live status
+    $days = (int)($_GET['days'] ?? $input['days'] ?? 7);
+    if (!in_array($days, [1, 7, 30], true)) $days = 7;
+    echo json_encode(['success' => true] + hf_reach_summary($days));
     exit;
 }
 
@@ -238,11 +289,37 @@ if ($action === 'sendmsg') {
         exit;
     }
     if ($seq < 1 || $seq > 99999) $seq = 1;
+    // v1.6.1-p25: "Send via": auto (as before: APRS-IS, plus the radio when the
+    // addressee was heard there), is, vhf, hf, all
+    $via = (string)($input['via'] ?? 'auto');
+    if (!in_array($via, ['auto', 'is', 'vhf', 'hf', 'all'], true)) $via = 'auto';
+    if ($via !== 'auto') {
+        $can = sendVia();
+        $useV = in_array($via, ['vhf', 'all'], true) && $can['vhf'];
+        $useH = in_array($via, ['hf', 'all'], true) && $can['hf'];
+        if ($via === 'vhf' && !$useV) { echo json_encode(['success'=>false,'error'=>"Can't send on VHF: the sound modem isn't connected or transmit is off (Station > Modems)"]); exit; }
+        if ($via === 'hf' && !$useH)  { echo json_encode(['success'=>false,'error'=>"Can't send on HF: VARA HF's KISS port isn't connected or transmit on HF is off (Station > Modems)"]); exit; }
+        if ($via === 'is' && !$can['is']) { echo json_encode(['success'=>false,'error'=>$cfgErr ?? 'RF only is on (Station > Modems)']); exit; }
+        if ($via === 'all' && !$can['is'] && !$useV && !$useH) { echo json_encode(['success'=>false,'error'=>'Nothing to send on: APRS-IS sending is off and neither radio is ready to transmit']); exit; }
+        $rf = $useV || $useH;
+        if (!in_array($via, ['is', 'all'], true) || !$can['is']) $cfgErr = $cfgErr ?? 'not sent on APRS-IS';
+    } else {
     // v1.6.1: will the APRS service also send it on the radio (transmit on, addressee heard on RF)?
-    $rf = rfWillSend($to);
+    $rf = rfWillSend($to) || hfWillSend($to);
+    if (rfOnly()) {
+        // v1.6.1-p2: RF only (Station > Modems): not on APRS-IS at all
+        if (!$rf) {
+            echo json_encode(['success'=>false,'error'=>"RF only is on (Station > Modems), and this message can't go on the radio: "
+                . "the sound modem isn't connected, transmit isn't on for messages, or $to hasn't been heard on RF in the last hour "
+                . '(choose "to every station" on the Modems page to send anyway).']);
+            exit;
+        }
+        $cfgErr = 'RF only is on (Station > Modems)';
+    }
     if ($cfgErr !== null && !$rf) {
         echo json_encode(['success'=>false,'error'=>$cfgErr]);
         exit;
+    }
     }
 
     // Build APRS message packet
@@ -276,13 +353,15 @@ if ($action === 'sendmsg') {
         exit;
     }
     // v1.6.1: remember it, so the daemon can mark it acked when the reply-ack comes
-    withInbox(function ($inbox, $sent) use ($to, $text, $seqStr) {
-        array_unshift($sent, ['to' => $to, 'text' => $text, 'msgno' => $seqStr, 'ts' => time(), 'status' => 'sent']);
+    withInbox(function ($inbox, $sent) use ($to, $text, $seqStr, $via) {
+        array_unshift($sent, ['to' => $to, 'text' => $text, 'msgno' => $seqStr, 'ts' => time(), 'status' => 'sent', 'via' => $via]);
         return [$inbox, array_slice($sent, 0, 500)];
     });
 
-    echo json_encode(['success'=>true,'packet'=>trim($packet), 'rf'=>$rf, 'is'=>$isErr === null,
-        'note'=>$isErr !== null ? "Sent on the radio only ($isErr)" : ($rf ? 'Sent on APRS-IS and on the radio' : '')]);
+    $radio = $via === 'auto' ? 'the radio' : implode(' and ', array_filter([($useV ?? false) ? 'VHF' : '', ($useH ?? false) ? 'VARA HF' : '']));
+    echo json_encode(['success'=>true,'packet'=>trim($packet), 'rf'=>$rf, 'is'=>$isErr === null, 'via'=>$via,
+        'note'=>$isErr !== null ? ($via === 'auto' ? "Sent on the radio only ($isErr)" : "Queued for $radio" . ($via === 'all' ? "; not on APRS-IS ($isErr)" : ''))
+                                : ($rf ? "Sent on APRS-IS and queued for $radio" : '')]);
     exit;
 }
 

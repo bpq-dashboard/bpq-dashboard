@@ -206,7 +206,7 @@
 <body data-nav-page="weather">
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
 
     <!-- Navigation -->
     
@@ -219,7 +219,7 @@
                         <div class="flex items-center justify-center lg:justify-start gap-3 mb-2">
                             <span class="text-4xl">🌪️</span>
                             <h1 class="text-3xl font-bold gradient-text">NWS Weather Alerts</h1>
-                            <span class="px-3 py-1 bg-gradient-to-r from-purple-500 to-blue-500 text-white text-xs font-bold rounded-full">v1.6.1</span>
+                            <span class="px-3 py-1 bg-gradient-to-r from-purple-500 to-blue-500 text-white text-xs font-bold rounded-full">v1.6.2</span>
                         </div>
                         <p class="text-gray-500">Real-time severe weather alerts • National Weather Service → BPQ BBS Gateway</p>
                     </div>
@@ -475,7 +475,7 @@
             </div>
             <div class="px-5 py-3 border-t border-gray-200 text-xs text-gray-500 flex items-center justify-between">
                 <span id="normanModalUpdated">Not yet fetched.</span>
-                <span>Source: api.weather.gov/alerts/active</span>
+                <span>Source: api.weather.gov/alerts/active, fetched by this server</span>
             </div>
         </div>
     </div>
@@ -751,19 +751,30 @@
             btn.innerHTML = '<span class="animate-spin">⟳</span> Loading...';
             
             try {
-                const response = await fetch('https://api.weather.gov/alerts/active?status=actual&message_type=alert', {
-                    headers: { 'Accept': 'application/geo+json', 'User-Agent': 'BPQ-Dashboard/1.4.2' }
-                });
-                if (!response.ok) throw new Error('HTTP ' + response.status);
-                
-                const data = await response.json();
-                alerts = data.features || [];
-                lastFetchTime = new Date();
-                
-                log(`Loaded ${alerts.length} alerts from NWS API`, 'success');
+                // p50: this server fetches from api.weather.gov (at most once a
+                // minute, shared by every viewer); the browser never contacts NWS,
+                // so browser privacy settings and blockers cannot stop it.
+                const response = await fetch('nws-alerts-proxy.php', { cache: 'no-store', credentials: 'same-origin' });
+                let data = null;
+                try { data = await response.json(); } catch (e) { data = null; }
+                if (!data || !Array.isArray(data.features)) throw new Error('HTTP ' + response.status);
+                const meta = data.bpq || {};
+                if (!data.features.length && meta.error && !meta.fetched_at) throw new Error(meta.error);
+
+                alerts = data.features;
+                lastFetchTime = meta.fetched_at ? new Date(meta.fetched_at) : new Date();
+                const ageMin = meta.age_s != null ? Math.round(meta.age_s / 60) : 0;
+
                 renderAlerts();
                 updateStats();
-                showToast(`Loaded ${alerts.length} alerts`, 'success');
+                if (meta.stale) {
+                    log(`NWS not answering (${meta.error || 'unknown error'}); showing the list from ${ageMin} min ago`, 'error');
+                    showToast(`NWS not answering: showing alerts from ${ageMin} min ago`, 'error');
+                } else {
+                    log(`Loaded ${alerts.length} alerts from NWS (via this server)`, 'success');
+                    if (meta.error) log(meta.error, 'info');
+                    showToast(`Loaded ${alerts.length} alerts`, 'success');
+                }
             } catch (error) {
                 log(`Error: ${error.message}`, 'error');
                 showToast('Failed to fetch alerts', 'error');

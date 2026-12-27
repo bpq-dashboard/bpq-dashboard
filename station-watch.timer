@@ -1,0 +1,10 @@
+[Unit]
+Description=BPQ Dashboard: check the station every 2 minutes for phone alerts
+
+[Timer]
+OnBootSec=3min
+OnUnitActiveSec=2min
+AccuracySec=15s
+
+[Install]
+WantedBy=timers.target

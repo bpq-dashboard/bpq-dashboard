@@ -140,6 +140,7 @@ RE_BANDWIDTH         = re.compile(r'Bandwidth\s+set\s+to\s+(\d+)', re.I)
 #    Captures: timestamp, base call of remote partner, freq in MHz
 #
 # Both timestamps are in BPQ's BBS-log format: "YYMMDD HH:MM:SS"
+VARA_CENTRE_OFFSET_KHZ = 1.5   # v1.6.1-p42: BBS-log 'Incoming Connect ... Freq' is centre; dial = centre - 1.5 kHz
 RE_BBS_TIMESTAMP     = re.compile(r'^(\d{2})(\d{2})(\d{2})\s+(\d{2}):(\d{2}):(\d{2})\s')
 RE_BBS_INCOMING_FREQ = re.compile(
     r'\|([A-Z0-9-]+)\s+Incoming Connect from ([A-Z0-9-]+).*Freq\s+(\d+)\s+Mode\s+VARA',
@@ -384,6 +385,12 @@ def build_freq_lookup(bbs_log_dir, since=None, until=None, verbose=False):
                             # kHz with decimals (v1.5.54: was rounded to whole kHz,
                             # so 7102400 Hz showed as 7.1020)
                             freq_khz = round(freq_hz / 1000.0, 2)
+                            # v1.6.1-p42: BPQ gives an incoming HF VARA connect's
+                            # Freq as the signal's centre (dial + 1.5 kHz, as in
+                            # Winlink reports: 7104700 for a 7.103200 dial); the
+                            # outgoing RADIO lines are dial. Store dial for both.
+                            if freq_khz < 30000:
+                                freq_khz = round(freq_khz - VARA_CENTRE_OFFSET_KHZ, 2)
                             freq_events.append((ts, base, freq_khz))
                         except ValueError:
                             pass
@@ -894,6 +901,8 @@ def parse_bpq_port_map(cfg_path, verbose=False):
                     cur.get('ID'))
                 if medium == 'VARA' and cur.get('_ADDR_PORT') in modem_ports:
                     medium = modem_ports[cur['_ADDR_PORT']]   # v1.5.82
+                elif medium == 'VARA' and cur.get('_FM'):
+                    medium = 'VARAFM'                          # v1.6.1-p5: VARA FM, not HF
                 # TYPE=ASYNC with PROTOCOL=KISS is a plain KISS TNC
                 if medium is None and (cur.get('PROTOCOL') or '').upper() == 'KISS':
                     medium = 'AX.25'
@@ -901,6 +910,10 @@ def parse_bpq_port_map(cfg_path, verbose=False):
                     port_map[num] = medium
             in_port = False
             continue
+        # v1.6.1-p5: a VARA port is VARA FM when its block says so (DRIVER=VARAFM,
+        # ID=VARA FM ..., a comment-free line naming VARA FM / VARA-FM)
+        if in_port and re.search(r'VARA\s*-?\s*FM', line, re.I):
+            cur['_FM'] = True
         if in_port and '_ADDR_PORT' not in cur:
             am = re.match(r'ADDR\s+(\S+)\s+(\d+)', line, re.I)
             if am and am.group(1).lower() in ('127.0.0.1', 'localhost', '::1'):
@@ -2334,6 +2347,10 @@ def main():
                     help='v1.5.92: on VARA rows already stored (last --days), set the '
                          'Winlink label from the gateway log and the frequency from the rig '
                          'history where the BBS log had none. With --dry-run: show only.')
+    ap.add_argument('--fix-centre-freq', action='store_true',
+                    help='v1.6.1-p42: on incoming VARA HF rows already stored (last --days), '
+                         'change a frequency taken from the BBS log as centre (dial + 1.5 kHz) '
+                         'to the dial frequency. Safe to run again. With --dry-run: show only.')
     ap.add_argument('--days', type=int, default=30,
                     help='Days back for --backfill-freq (default 30, the rig history kept)')
     ap.add_argument('--no-mercury', action='store_true',
@@ -2376,6 +2393,10 @@ def main():
             )
             if not args.dry_run:
                 reset_parser_state(conn, os.path.basename(log_path))
+
+        if args.fix_centre_freq:
+            fix_centre_freq(conn, bbs_log_dir, max(1, min(args.days, 400)), args.dry_run)
+            return
 
         if args.backfill_freq:
             our = args.my_callsign
@@ -2423,6 +2444,46 @@ def main():
         run_mercury_parser(bbs_log_dir)
     if not args.no_data2g and not args.dry_run:
         run_modem_parser('data2g', '/var/log/data2g/data2g.log', 'parse-data2g-log.py', 'Data2G', bbs_log_dir)
+
+
+def fix_centre_freq(conn, bbs_log_dir, days, dry_run):
+    """v1.6.1-p42: incoming VARA HF rows stored before p42 carry the BBS log's
+    centre frequency. Look each up again (now dial) and change it only when the
+    stored value is exactly 1.5 kHz above, so a frequency from the rig history
+    or an outgoing RADIO line is never touched, and a second run changes nothing."""
+    if not bbs_log_dir:
+        print("VARA: no BBS log folder, frequencies left as they are")
+        return 0
+    since = dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(days=days)
+    with conn.cursor() as cur:
+        cur.execute("SELECT id, callsign, session_start, freq_khz FROM rf_connections "
+                    "WHERE modem = 'vara' AND direction = 'incoming' AND session_start >= %s "
+                    "AND freq_khz IS NOT NULL AND freq_khz < 30000 ORDER BY session_start", (since,))
+        rows = cur.fetchall()
+    if not rows:
+        print(f"VARA: no incoming HF rows in the last {days} day(s)")
+        return 0
+    events = build_freq_lookup(bbs_log_dir, since=since - dt.timedelta(hours=1))
+    changes = []
+    for rid, call, start, freq in rows:
+        new = lookup_freq_for_session(events, start, base_call(call))
+        if new is None:
+            continue
+        if abs(float(freq) - (float(new) + VARA_CENTRE_OFFSET_KHZ)) < 0.05:
+            changes.append((rid, call, start, float(freq), float(new)))
+    for rid, call, start, of, nf in changes[:50]:
+        print(f"  {start:%Y-%m-%d %H:%M:%S} {call:<10} {of:.2f} -> {nf:.2f} kHz")
+    if len(changes) > 50:
+        print(f"  ... and {len(changes) - 50} more")
+    if not dry_run and changes:
+        with conn.cursor() as cur:
+            for rid, call, start, of, nf in changes:
+                cur.execute("UPDATE rf_connections SET freq_khz = %s, band = %s WHERE id = %s",
+                            (nf, freq_to_band(nf), rid))
+        conn.commit()
+    print(f"VARA: {len(rows)} incoming row(s) checked in the last {days} day(s), {len(changes)} "
+          + ("would change to dial  [DRY RUN]" if dry_run else "changed to dial frequency"))
+    return len(changes)
 
 
 def backfill_freq(conn, bbs_log_dir, our_callsign, days, dry_run):

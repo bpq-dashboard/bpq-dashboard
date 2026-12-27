@@ -10,6 +10,11 @@
  *    it interactively; this template is what gets copied.
  *
  * Never commit config.php to version control — it contains passwords.
+ *
+ * Since patch 1.6.1-p57 most non-secret options can also be changed from
+ * the browser (Admin → Settings). Those changes are kept in
+ * data/settings-overrides.json and take priority over this file; the page
+ * shows which value is in force and can put a setting back to this file's.
  */
 
 return [
@@ -68,6 +73,21 @@ return [
         //          'messages' => true, 'acks' => true, 'autoreply' => false, 'beacon' => false],
     ],
 
+    // VARA HF's KISS port (patch 1.6.1-p24, optional): APRS over VARA HF, the way
+    // PinPoint / APRSIS32 use it, alongside LinBPQ. Tick "KISS Interface" in VARA HF's
+    // VARA Setup (default port 8100; pick another if a sound modem has 8100). Easier
+    // on Station > Modems (VARA HF APRS panel), which overrides this block.
+    'kiss_hf' => [
+        'enabled' => false,
+        'host'    => '127.0.0.1',   // the computer VARA HF runs on (LAN only)
+        'port'    => 8100,          // VARA HF's KISS port
+        'name'    => 'VARA HF',
+        'call'    => '',            // callsign on HF (e.g. N3MEL-6); empty = 'aprs' callsign
+        // 'tx' => ['enabled' => false, 'acks' => true, 'beacon' => false, 'beacon_min' => 60,
+        //          'messages' => false, 'autoreply' => false,
+        //          'igate' => 'off'],   // 'messages' or 'all': pass what's heard on HF to APRS-IS
+    ],
+
     // ---- Map tiles (APRS page) ----
     // CARTO now needs a free API key for its map tiles; without one the APRS
     // map shows "API KEY REQUIRED" across every tile. Get a key at
@@ -77,6 +97,15 @@ return [
     'map' => [
         'carto_key' => '',                  // e.g. 'cb1_xxxx_x_xxxxxxxxxxxxxxxxxxxxxxxx'
     ],
+
+    // ---- Admin > Forwarding Review (patch 1.6.1-p15), all optional ----
+    // 'forwarding_review' => [
+    //     'never_attempts' => 50,  // connects with no answer at all before "Disable until reachable"
+    //     'busy_per_day'   => 24,  // connects a day that count as churn ("Slow down")
+    //     'little_new_pct' => 2,   // under this % of offers new (and nothing only from them) = "Drop"
+    //     'min_offers'     => 50,  // offers needed before judging what a partner brings
+    //     'poor_link_pct'  => 30,  // connect success under this % = "Check the link"
+    // ],
 
     // ---- QRZ.com callsign locations (callsign-lookup.php, the maps) ----
     // Optional: needs a QRZ XML Logbook Data subscription. Without it, US
@@ -163,13 +192,79 @@ return [
             'watch_hold_minutes' => 10,             // wait for other offices' pieces of a watch
             'max_per_run'        => 10,             // the rest go out on the next run
             'timezone'           => 'America/New_York',  // times shown in the bulletin
+            // p45 (all optional). Several regions instead of one state:
+            //   'call_areas'        => ['1','2','3','4','6','7'],   // FCC call districts
+            //   'route_destination' => 'WX@RN{n}BBS',               // {n} = the district
+            //   'routes' => [['name' => 'PA', 'states' => ['PA'], 'destination' => 'WX@PA']],
+            // Extra copies of some events, once, listing every area:
+            //   'also' => [['events' => ['Tornado Watch'], 'destination' => 'WX@USA']],
+            // Timing: these event words always post at once; everything else
+            // goes into one digest per region at digest_times ([] = all at once):
+            //   'immediate'    => ['Tornado', 'Severe Thunderstorm', 'Flash Flood', 'Hurricane', 'Tropical Storm', 'Storm Surge', 'Extreme Wind', 'Tsunami', 'Blizzard', 'Ice Storm'],
+            //   'digest_times' => ['06:00', '18:00'],
+            // p46: between digests, a short bulletin of what is NEW, has a new
+            // end time or ENDED, at most this often and only when something changed:
+            //   'changes_every_minutes' => 60,
+            // p49: bulletins of these kinds are killed on this BBS once NWS says the
+            // alert is over (ended, cancelled, expired), so a copy still queued for
+            // a partner is never sent late. Default ['Tornado']; [] = never:
+            //   'withdraw_when_over' => ['Tornado'],
+            // Size: longer bulletins keep WHAT/WHEN/IMPACTS, count the zones,
+            // shorten the instructions and link the full alert:
+            'max_bytes'          => 2500,
         ],
     ],
+    // ---- Daily sysop report (v1.6.1-p45, on by default) ----
+    // daily-report.timer (06:40 this computer's time) sends ONE private BBS
+    // message with what needs attention: System Audit warnings, LinBPQ starts
+    // and Node Debug items, failing phone-alert checks, RF partners that never
+    // got through, forwarding and duplicates, Stalled Mail, Forwarding Check,
+    // White Pages records going out tonight. Fine areas get one OK line.
+    //   'daily_report' => ['enabled' => true, 'to' => '', 'ntfy' => false, 'fold_stalled' => true],
+    //   to: BBS call ('' = stalled_mail.notify_to, else station.callsign);
+    //   ntfy: also a two-line phone summary; fold_stalled: Stalled Mail's own
+    //   daily message is left out because the report carries it.
+    'daily_report' => ['enabled' => true, 'to' => '', 'ntfy' => false, 'fold_stalled' => true],
     'rate_limit'    => ['enabled' => false],
     // Other web sites allowed to call this dashboard's endpoints from a
     // browser. The dashboard's own pages don't need this. Example:
     //   'cors' => ['allow_all' => false, 'allowed_origins' => ['https://club.example.org']],
     'cors'          => ['allow_all' => false, 'allowed_origins' => []],
+
+    // ---- Live status for your own web site (v1.6.1-p19, off by default) ----
+    // public-status.php gives a short public summary: node up, which modems
+    // are ready, what the radio scans now, the last few RF sessions (time,
+    // call, modem, band, OK/failed). Never addresses, ports, passwords,
+    // file paths, error texts, message contents, S/N or byte counts.
+    // A page on another site that reads it from visitors' browsers also
+    // needs that site in 'cors' => 'allowed_origins' above; a server-side
+    // copy on that site (a small PHP proxy) needs nothing more.
+    //   'public_status' => ['enabled' => true, 'sessions' => 6],
+    'public_status' => ['enabled' => false, 'sessions' => 6],
+
+    // ---- Phone alerts (v1.6.1-p21, off by default) ----
+    // station-watch.timer checks the station every 2 minutes and sends a
+    // message to the ntfy app on your phone when a problem has lasted
+    // grace_minutes, and again when it clears. Install the ntfy app and
+    // subscribe to a topic NOBODY COULD GUESS: on ntfy.sh anyone who knows
+    // the name can read your alerts or send fake ones. Messages hold names
+    // and times only (no addresses, ports or passwords).
+    //   'notify' => ['enabled' => true, 'ntfy_topic' => 'BPQ-Dashboard-YOURCALL-x7f3q9'],
+    'notify' => [
+        'enabled'       => false,
+        'ntfy_server'   => 'https://ntfy.sh',   // or your own ntfy server
+        'ntfy_topic'    => '',                  // letters, digits, - and _ only
+        'ntfy_token'    => '',                  // access token, for a protected topic (optional)
+        'watch'         => ['node' => true, 'modems' => true, 'radio' => true,
+                            'partners' => true, 'disk' => true, 'database' => true,
+                            'devices' => true, 'vhf_heard' => true,
+                            'hf_aprs' => true],                         // p23, p69
+        'grace_minutes' => 10,                  // disk, paused partners and a silent VHF port are sent at once
+        'vhf_silent_hours' => 12,               // p23: VHF/UHF packet port heard nobody this long (0 = off)
+        'hf_unheard_hours' => 12,               // p69: HF APRS beacons sent this long and no iGate heard one (0 = off)
+        'disk_min_gb'   => 2,
+        // 'bpq_service' => 'bpq',              // LinBPQ's systemd unit if not bpq / linbpq
+    ],
     'logging'       => ['enabled' => false],
 
     // ---- Filesystem paths ----
@@ -195,7 +290,37 @@ return [
         'aprs'           => true,   // APRS map (bpq-aprs)
         'vara'           => true,   // VARA HF Terminal (bpq-vara)
         'vara_validator' => false,  // VARA callsign check (vara-validator), see 'vara_validator' below
+        'varac_gateway'  => false,  // Admin → VarAC Gateway (N3MEL's BPQ <-> VarAC gateway add-on, p35)
     ],
+
+    // ---- VarAC Gateway (optional add-on, v1.6.1-p35) ----
+    // N3MEL's BPQ <-> VarAC VMail Gateway (tools/varac-gateway). The page
+    // watches it from the BBS side; all keys are optional.
+    // 'varac_gateway' => [
+    //     'gateway_call'  => 'N0CALL',   // the BBS account the gateway logs in as
+    //     'bulletin_name' => 'VARNET',   // network bulletin TO name (6 characters at most)
+    //     'log_file'      => '/opt/varac-gateway/gateway.log',   // when it runs on this computer
+    //     'pop3_host'     => '127.0.0.1',
+    //     'days'          => 14,
+    // ],
+
+    // ---- Stalled Mail (v1.6.1-p36) ----
+    // Admin > Stalled Mail lists personal and NTS messages still not
+    // delivered (BPQ status N, or H held) after min_days, so you can find out
+    // why before BPQ's housekeeping returns or deletes them. stalled-mail.timer
+    // sends a summary once a day when anything is stalled: a BBS message
+    // (logs in with 'bbs' user/pass) and/or a phone message (needs 'notify').
+    // Defaults:
+    // 'stalled_mail' => [
+    //     'min_days'    => 15,      // younger messages are not counted
+    //     'max_days'    => 30,      // older ones are listed apart
+    //     'bbs_call'    => '',      // this BBS's call, default station callsign
+    //     'notify_bbs'  => true,    // daily summary as a BBS message
+    //     'notify_to'   => '',      // to whom, default station callsign
+    //     'notify_ntfy' => true,    // and to the phone, when 'notify' is set up
+    //     'send_when_empty' => false,
+    //     'ignore_to'   => ['WP'],  // TO calls never listed (default: White Pages updates)
+    // ],
 
     // ---- Connect Watchdog (v1.5.35) ----
     // scripts/connect-watchdog.py (root cron, every 5 min; Installation
@@ -231,9 +356,18 @@ return [
     // (Maintenance → Watched stations → Test connect) and how long the
     // hour-by-hour heard history is kept.
     // 'link_probe'  => ['enabled' => true, 'offset_minutes' => 7, 'timeout' => 150],
+    // p55: HF path test to each forwarding partner every 24-36 h (scripts/hf-path-test.py,
+    // User Manual §10.40). Starts watch-only: set 'live' => true once --list looks right.
+    // 'hf_path_test' => ['enabled' => true, 'live' => false, 'partners' => [], 'exclude' => [],
+    //                    'min_hours' => 24, 'max_hours' => 36, 'max_tests_per_day' => 8,
+    //                    'min_gap_minutes' => 60, 'busy_retries' => 3, 'busy_wait_minutes' => 5,
+    //                    'notify_after' => 2],
     // 'system_logs' => ['history_days' => 90],
     // v1.5.51: which LinBPQ ports are VHF packet (normally read from bpq32.cfg)
     // 'vhf' => ['ports' => [4]],
+    // VARA FM ports for RF Connections and the station report (patch 1.6.1-p5);
+    // found by themselves when the port's block in bpq32.cfg says "VARA FM":
+    // 'vhf' => ['ports' => [4], 'varafm_ports' => [6]],
     // 'mercury' => [
     //     'enabled'      => 'auto',
     //     'log'          => '/var/log/mercury/mercury.log',
@@ -254,6 +388,17 @@ return [
     //     'unit'         => '/etc/systemd/system/data2g.service',
     //     'tnc_port'     => 8500,
     //     'in_headlines' => false,
+    // ],
+
+    // ---- open-hf-2800 HF modem (patch 1.6.1-p29, optional) ----
+    // A beta modem by NT7S that LinBPQ drives as a VARA port. Station → Modems
+    // shows a status panel for it, read from its local API (STATUS and
+    // GET_HEARD only). The port is found by its ID containing "open-hf" or
+    // by the service's --tnc-ctrl-port. Defaults below.
+    // 'openhf' => [
+    //     'enabled' => 'auto',
+    //     'unit'    => '/etc/systemd/system/open-hf-2800.service',
+    //     'api'     => '127.0.0.1:7350',   // default: --host / --api-port in the unit
     // ],
 
     // ---- BBS mail in a mail app (IMAP, v1.5.68, optional) ----

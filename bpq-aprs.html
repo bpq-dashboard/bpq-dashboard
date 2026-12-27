@@ -101,6 +101,17 @@
         .msg-time{font-size:9px;color:var(--muted);font-family:var(--font-mono);}
 
         /* ── Station detail popup ── */
+        /* v1.6.1-p68: HF reach panel */
+        #reachPanel{position:absolute;top:10px;right:10px;z-index:1000;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:10px 12px;width:330px;max-height:calc(100% - 20px);overflow:auto;font-size:11px;box-shadow:0 4px 20px rgba(0,0,0,.4);display:none;}
+        #reachPanel h4{margin:0 0 6px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+        #reachPanel .rp-days button{font-size:10px;padding:1px 7px;border:1px solid var(--border);background:transparent;color:inherit;border-radius:10px;cursor:pointer}
+        #reachPanel .rp-days button.on{background:#2563eb;border-color:#2563eb;color:#fff}
+        #reachPanel table{width:100%;border-collapse:collapse;margin:4px 0 10px}
+        #reachPanel th{text-align:left;font-weight:600;opacity:.7;font-size:10px;padding:2px 4px;border-bottom:1px solid var(--border)}
+        #reachPanel td{padding:2px 4px;border-bottom:1px solid var(--border);white-space:nowrap}
+        #reachPanel td.n{text-align:right;font-variant-numeric:tabular-nums}
+        #reachPanel .rp-k{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
+        #reachPanel .rp-note{opacity:.7;font-size:10px;margin-top:4px}
         #detailPanel{position:absolute;bottom:10px;left:10px;z-index:1000;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;max-width:280px;font-size:11px;display:none;box-shadow:0 4px 20px rgba(0,0,0,.4);}
         #detailPanel.visible{display:block;}
         #detailClose{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;}
@@ -195,6 +206,48 @@
         /* Msg button badge */
         #msgModalBtn { position:relative; }
         #msgBadge { position:absolute; top:-4px; right:-4px; background:var(--red); color:#fff; border-radius:8px; padding:0 4px; font-size:9px; font-weight:700; display:none; }
+
+        /* ── Station details (v1.6.1-p1, like aprs.fi's station info) ── */
+        #sdModal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:2100; }
+        #sdModal.hidden { display:none; }
+        #sdBox { background:var(--surface); border:1px solid var(--border); border-radius:10px; width:860px; max-width:97vw; max-height:90vh; display:flex; flex-direction:column; box-shadow:0 16px 48px rgba(0,0,0,.5); }
+        #sdBody { overflow-y:auto; padding:4px 16px 16px; font-size:12px; }
+        .sd-sec { margin:14px 0 6px; padding:5px 8px; background:rgba(74,158,255,.10); border-radius:4px; font-weight:700; font-size:12px; }
+        .sd-kv { display:grid; grid-template-columns:170px 1fr; gap:5px 12px; }
+        .sd-k { font-weight:700; color:var(--muted); }
+        .sd-v { word-break:break-word; }
+        .sd-v.mono, .sd-t td.mono { font-family:var(--font-mono); font-size:11px; }
+        .sd-t { width:100%; border-collapse:collapse; }
+        .sd-t th { text-align:left; font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); padding:4px 6px; border-bottom:1px solid var(--border); }
+        .sd-t td { padding:4px 6px; border-bottom:1px solid rgba(127,127,127,.12); vertical-align:middle; }
+        .sd-link { color:var(--accent); cursor:pointer; text-decoration:none; font-weight:700; }
+        .sd-link:hover { text-decoration:underline; }
+        .sd-call { display:inline-flex; align-items:center; gap:6px; }
+        .sd-chips a { margin-right:12px; }
+        .sd-note { color:var(--muted); font-size:10.5px; margin-top:4px; }
+
+        /* ── Area weather report (v1.6.1-p6) ── */
+        #wxModal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:2100; }
+        #wxModal.hidden { display:none; }
+        #wxBox { background:var(--surface); border:1px solid var(--border); border-radius:10px; width:1080px; max-width:98vw; max-height:92vh; display:flex; flex-direction:column; box-shadow:0 16px 48px rgba(0,0,0,.5); }
+        #wxTools { display:flex; flex-wrap:wrap; gap:8px 14px; align-items:center; padding:8px 16px; border-bottom:1px solid var(--border); font-size:12px; }
+        #wxTools select { background:var(--bg); color:var(--text); border:1px solid var(--border); border-radius:4px; padding:2px 6px; font-size:12px; }
+        #wxBody { overflow:auto; padding:4px 16px 16px; font-size:12px; }
+        .wx-sum { display:grid; grid-template-columns:repeat(auto-fill, minmax(180px, 1fr)); gap:8px; margin:12px 0; }
+        .wx-card { border:1px solid var(--border); border-radius:6px; padding:8px 10px; background:rgba(74,158,255,.06); }
+        .wx-card .k { font-size:10px; text-transform:uppercase; letter-spacing:.4px; color:var(--muted); }
+        .wx-card .v { font-size:16px; font-weight:700; margin-top:2px; }
+        .wx-card .s { font-size:10.5px; color:var(--muted); margin-top:2px; }
+        .wx-alert { margin:8px 0; padding:6px 10px; border-radius:6px; background:rgba(245,158,11,.12); border:1px solid rgba(245,158,11,.5); font-size:12px; }
+        .wx-t td.num, .wx-t th.num { text-align:right; font-family:var(--font-mono); white-space:nowrap; }
+        .wx-t tr.stale td { opacity:.55; }
+        @media print {
+            body > *:not(#wxModal) { display:none !important; }
+            #wxModal { position:static; background:none; display:block; }
+            #wxBox { width:auto; max-height:none; border:none; box-shadow:none; }
+            #wxTools, #wxBox .bw-header button, .wx-noprint { display:none !important; }
+            #wxBody { overflow:visible; color:#000; }
+        }
 
         /* ── Station Browser ── */
         #browserModal { position:fixed; inset:0; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; z-index:2000; }
@@ -295,7 +348,7 @@
 <body data-nav-page="aprs">
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
 
 
 <div id="app">
@@ -315,14 +368,15 @@
         </div>
     </div>
     <div id="toolbar">
-        <span class="page-title">📍 APRS Map <span class="ver-badge" title="BPQ Dashboard version">v1.6.1</span></span>
+        <span class="page-title">📍 APRS Map <span class="ver-badge" title="BPQ Dashboard version">v1.6.2</span></span>
         <div class="tb-sep"></div>
         <button class="tb-btn active" id="btnAll"     onclick="setFilter('all')">All</button>
         <button class="tb-btn"        id="btnMobile"  onclick="setFilter('mobile')">🚗 Mobile</button>
         <button class="tb-btn"        id="btnWx"      onclick="setFilter('wx')">🌡 WX</button>
         <button class="tb-btn"        id="btnFixed"   onclick="setFilter('fixed')">📡 Fixed</button>
         <button class="tb-btn"        id="btnWinlink" onclick="setFilter('winlink')" title="Winlink RMS gateways (posted on APRS by the Winlink system)">📧 Winlink</button>
-        <button class="tb-btn"        id="btnRf"      onclick="setFilter('rf')" title="Stations heard on the radio through the sound modem (AGW)" hidden>📻 RF</button>
+        <button class="tb-btn"        id="btnRf"      onclick="setFilter('rf')" title="Stations heard on VHF/UHF through the sound modem (AGW)" hidden>📻 RF</button>
+        <button class="tb-btn"        id="btnHf"      onclick="setFilter('hf')" title="Stations heard on VARA HF (its KISS port)" hidden>📡 HF</button>
         <div class="tb-sep"></div>
         <button class="tb-btn" onclick="refreshData()">⟳ Refresh</button>
         <button class="tb-btn" onclick="resetView()">⊡ Reset View</button>
@@ -348,6 +402,8 @@
         <div class="tb-sep"></div>
         <button class="tb-btn" onclick="openBrowser()">📋 Browse</button>
         <button class="tb-btn" id="btnBbsInfo" onclick="showBbsOnMap()" title="Show and edit this station's info">🏠 Station Info</button>
+        <button class="tb-btn" id="btnWxReport" onclick="openWxReport()" title="A report of what the weather stations near this station are reporting">🌤 WX report</button>
+        <button class="tb-btn" id="btnMyAprs" onclick="openDetails(APRS_CALL)" title="Details of this station's APRS callsign, like aprs.fi's station page" hidden>📇 <span class="aprs-call">My APRS</span></button>
         <button class="tb-btn" id="msgModalBtn" onclick="openMsgModal()" style="position:relative">
             ✉ Message <span id="msgBadge">0</span>
         </button>
@@ -362,6 +418,8 @@
         <!-- Map -->
         <div id="mapContainer">
             <div id="map"></div>
+            <!-- v1.6.1-p68: HF reach (shown with the HF filter) -->
+            <div id="reachPanel" aria-live="polite"></div>
             <!-- Station detail -->
             <div id="detailPanel">
                 <button id="detailClose" onclick="closeDetail()">×</button>
@@ -393,6 +451,38 @@
 </div>
 
 <div id="toast" class="hidden"></div>
+
+<!-- ── Area weather report (v1.6.1-p6) ─────────────────── -->
+<div id="wxModal" class="hidden" onclick="if(event.target===this)closeWxReport()">
+    <div id="wxBox">
+        <div class="bw-header">
+            <span class="bw-title" id="wxTitle">🌤 Weather report</span>
+            <button onclick="closeWxReport()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer" title="Close">×</button>
+        </div>
+        <div id="wxTools">
+            <label>Within <select id="wxRadius" onchange="renderWxReport()"><option>10</option><option>15</option><option selected>25</option><option>50</option><option>100</option></select> miles</label>
+            <label>Reported in the last <select id="wxAge" onchange="renderWxReport()"><option value="1">1 hour</option><option value="2">2 hours</option><option value="3" selected>3 hours</option><option value="6">6 hours</option><option value="12">12 hours</option></select></label>
+            <label>Sort by <select id="wxSort" onchange="renderWxReport()"><option value="dist">distance</option><option value="temp">temperature</option><option value="wind">wind</option><option value="rain">rain today</option><option value="call">callsign</option></select></label>
+            <span style="flex:1"></span>
+            <button class="tb-btn" onclick="wxShowOnMap()" title="Show only these weather stations on the map">🗺 Show on map</button>
+            <button class="tb-btn" onclick="wxCopyText()" title="Copy the report as plain text (for an email or a BBS bulletin)">📋 Copy text</button>
+            <button class="tb-btn" onclick="wxDownloadCsv()" title="Download the table as a spreadsheet file">⬇ CSV</button>
+            <button class="tb-btn" onclick="window.print()" title="Print the report">🖨 Print</button>
+        </div>
+        <div id="wxBody"></div>
+    </div>
+</div>
+
+<!-- ── Station details (v1.6.1-p1) ─────────────────────── -->
+<div id="sdModal" class="hidden" onclick="if(event.target===this)closeDetails()">
+    <div id="sdBox">
+        <div class="bw-header">
+            <span class="bw-title" id="sdTitle">Station details</span>
+            <button onclick="closeDetails()" style="background:none;border:none;color:var(--muted);font-size:18px;cursor:pointer" title="Close">×</button>
+        </div>
+        <div id="sdBody"></div>
+    </div>
+</div>
 
 <!-- ── Station Browser Modal ───────────────────────────── -->
 <div id="browserModal" class="hidden">
@@ -596,8 +686,19 @@
                               maxlength="67" oninput="updateCharCount()"></textarea>
                     <div class="mm-charcount"><span id="charCount">0</span>/67</div>
                 </div>
+                <div id="msgViaRow" hidden>
+                    <label class="mm-label" for="msgVia">Send via</label>
+                    <select class="mm-input" id="msgVia" style="font-family:var(--font-ui)" onchange="updateViaNote()">
+                        <option value="auto">Automatic (APRS-IS, plus the radio if they were heard on it)</option>
+                        <option value="is">APRS-IS only</option>
+                        <option value="vhf">VHF radio only</option>
+                        <option value="hf">VARA HF only</option>
+                        <option value="all">All (APRS-IS, VHF and HF)</option>
+                    </select>
+                    <div id="msgViaNote" style="font-size:10px;color:var(--muted);margin-top:3px"></div>
+                </div>
                 <div style="font-size:10px;color:var(--muted);line-height:1.6">
-                    Message sent via APRS-IS as <strong class="aprs-call" style="color:var(--accent)">your station</strong>.
+                    <span id="msgViaDefault">Message sent via APRS-IS as <strong class="aprs-call" style="color:var(--accent)">your station</strong>.</span>
                     Max 67 characters per APRS spec.
                     <div id="aprsSendNote" style="display:none;color:var(--red);margin-top:4px">
                         Sending is off: set <code>aprs</code> callsign and passcode in config.php.
@@ -637,6 +738,34 @@ const STORAGE_API = 'station-storage.php';
 // reported by bpq-aprs.php (2026-10-04). Empty until the first stations load.
 let APRS_CALL = '';
 let APRS_CAN_SEND = false;
+// v1.6.1-p25: "Send via" in the message box, shown when a radio can transmit.
+// SEND_VIA = {is, vhf, hf}: which ways are ready now (bpq-aprs.php stations).
+let SEND_VIA = null;
+function applySendVia(v) {
+    SEND_VIA = v || null;
+    const row = document.getElementById('msgViaRow'), sel = document.getElementById('msgVia');
+    const radio = !!(v && (v.vhf || v.hf));
+    row.hidden = !radio;
+    document.getElementById('msgViaDefault').hidden = radio;
+    if (!radio) return;
+    const ok = { auto: true, is: !!v.is, vhf: !!v.vhf, hf: !!v.hf, all: [v.is, v.vhf, v.hf].filter(Boolean).length > 1 };
+    [...sel.options].forEach(o => { o.disabled = !ok[o.value]; o.hidden = !ok[o.value]; });
+    if (!ok[sel.value]) sel.value = 'auto';
+    const btn = document.getElementById('sendMsgBtn');
+    if (btn && btn.textContent.indexOf('Sending') < 0) btn.disabled = false;
+    updateViaNote();
+}
+function updateViaNote() {
+    const v = document.getElementById('msgVia').value, n = document.getElementById('msgViaNote');
+    n.textContent = {
+        auto: 'As before: APRS-IS, and the radio too when the station was heard on it in the last hour.',
+        is: 'Internet only; nothing goes on the air.',
+        vhf: 'On VHF as ' + (APRS_CALL || 'the station') + ', whether or not they were heard; resent until acked (up to 3 times).',
+        hf: 'On VARA HF as the HF callsign, whether or not they were heard; waits while LinBPQ has a BBS session; resent 3 minutes apart until acked.',
+        all: 'On APRS-IS and on each radio that is ready. On HF it goes out as the HF callsign.'
+    }[v] || '';
+}
+
 function applyAprsCall(call, canSend) {
     APRS_CALL = (call || '').toUpperCase();
     APRS_CAN_SEND = !!canSend;
@@ -646,7 +775,34 @@ function applyAprsCall(call, canSend) {
     const note = document.getElementById('aprsSendNote');
     if (note) note.style.display = APRS_CAN_SEND ? 'none' : '';
     const btn = document.getElementById('sendMsgBtn');
-    if (btn && btn.textContent.indexOf('Sending') < 0) btn.disabled = !APRS_CAN_SEND;
+    if (btn && btn.textContent.indexOf('Sending') < 0) btn.disabled = !APRS_CAN_SEND && !(SEND_VIA && (SEND_VIA.vhf || SEND_VIA.hf));
+    const my = document.getElementById('btnMyAprs');
+    if (my) my.hidden = !APRS_CALL;
+    reachCallLabel();   // p71
+}
+// p71: with the HF filter on, "my station" means the HF callsign (VARA HF APRS)
+let HF_CALL = '';
+function myCallNow() { try { return (filterType === 'hf' && HF_CALL) ? HF_CALL : APRS_CALL; } catch (e) { return APRS_CALL; } }
+function reachCallLabel() {
+    const my = document.getElementById('btnMyAprs');
+    if (!my) return;
+    const hf = myCallNow() !== APRS_CALL;
+    const sp = my.querySelector('.aprs-call');
+    if (sp) sp.textContent = myCallNow() || 'your station';
+    my.onclick = () => openDetails(myCallNow());
+    my.hidden = !myCallNow();
+    my.title = hf ? 'Details of this station\'s HF callsign (VARA HF APRS)' : "Details of this station's APRS callsign, like aprs.fi's station page";
+    try {
+        if (homeMarker) {
+            homeMarker.setPopupContent(buildBbsPopup());
+            if (homeMarker.options) homeMarker.options.title = bbsDisplayName();
+            const el = homeMarker.getElement && homeMarker.getElement();
+            if (el) el.title = bbsDisplayName();
+        }
+        // p72: the station details panel, if it is the one open, follows too
+        const dp = document.getElementById('detailPanel');
+        if (dp && dp.classList.contains('visible') && dp.querySelector('.bbs-detail-call')) showBbsDetail();
+    } catch (e) { /* map not drawn yet */ }
 }
 async function loadStationInfo() {
     try {
@@ -702,6 +858,14 @@ let phgCircles  = {};    // call -> L.circle
 let showPhg     = false; // PHG circles off by default
 let refreshTimer = null;
 const TRACK_MAX_AGE = 43200; // 12 hours max track history
+// v1.6.1-p16: fixed stations wobble a few metres between beacons (GPS jitter, two beacon
+// formats); only real movement makes a track
+const TRACK_MIN_MOVE = 25;     // metres before a new track point
+const TRACK_MIN_SPREAD = 500;  // metres a station must cover before its track is drawn
+function metres(a, b) {
+    const r = Math.PI / 180;
+    return 6371000 * Math.hypot((b.lat - a.lat) * r * Math.cos(a.lat * r), (b.lon - a.lon) * r);
+}
 
 // ═══════════════════════════════════════════════════════
 //  THEME
@@ -791,7 +955,14 @@ function initMap() {
 // v1.6.1: the station is named by its callsign (or the name in Station Info),
 // with what it runs (Node · BBS · Winlink, from bpq32.cfg) beside it, not "BBS"
 function bbsDisplayName() {
-    return (BBS_INFO.name || '').trim() || (BBS_INFO.callsign || '').trim() || HOME.callsign;
+    const n = (BBS_INFO.name || '').trim() || (BBS_INFO.callsign || '').trim() || HOME.callsign;
+    // p72: on the HF filter the station is shown by its HF call, unless Station Info's name is
+    // something other than a callsign (then the HF call is added after it)
+    const hf = myCallNow();
+    if (hf && hf !== APRS_CALL) {
+        return (/^[A-Z0-9]{1,7}(-[A-Z0-9]{1,2})?$/i.test(n) ? '' : n + ' · ') + hf;
+    }
+    return n;
 }
 function stationRoles() {
     return (HOME.roles || []).join(' · ');
@@ -810,7 +981,7 @@ function buildBbsPopup() {
     let h = `<div class="aprs-popup-call" style="color:#ff6b1a">🏠 ${escHtml(bbsDisplayName())}</div>`;
     const row = (label, val) => val ? `<div class="bbs-popup-row">${label}: <span>${escHtml(val)}</span></div>` : '';
     if (stationRoles()) h += `<div class="bbs-popup-row"><span>${escHtml(stationRoles())}</span></div>`;
-    if (i.callsign && i.callsign !== bbsDisplayName()) h += row('Callsign', i.callsign);
+    if (i.callsign && i.callsign !== bbsDisplayName() && !(myCallNow() !== APRS_CALL && i.callsign.toUpperCase() === APRS_CALL)) h += row('Callsign', i.callsign);
     h += row('Location', i.location);
     h += row('Services', i.services);
     if (!i.location && HOME.grid) h += row('Grid', HOME.grid);
@@ -825,7 +996,7 @@ function showBbsDetail() {
         ? `<div class="detail-row"><span class="detail-label">${label}</span><span class="detail-val${cls ? ' ' + cls : ''}">${escHtml(val)}</span></div>`
         : '';
     let h = `<div class="detail-call bbs-detail-call">🏠 ${escHtml(bbsDisplayName())}</div>`;
-    const sub = [stationRoles(), i.callsign && i.callsign !== bbsDisplayName() ? i.callsign : '', HOME.grid].filter(Boolean).join(' · ');
+    const sub = [stationRoles(), i.callsign && i.callsign !== bbsDisplayName() && !(myCallNow() !== APRS_CALL && i.callsign.toUpperCase() === APRS_CALL) ? i.callsign : '', HOME.grid].filter(Boolean).join(' · ');
     if (sub) h += `<div class="bbs-sub">${escHtml(sub)}</div>`;
     h += row('Location', i.location);
     h += row('Sysop', i.sysop);
@@ -842,7 +1013,7 @@ function showBbsDetail() {
     if (fi) {
         h += `<div class="detail-row"><span class="detail-label">APRS</span><span class="detail-val">`
            + `<a href="${escAttr(fi)}" target="_blank" rel="noopener noreferrer" style="color:var(--accent)">`
-           + `${escHtml(i.beacon_type === 'position' ? (APRS_CALL || 'station') : String(i.beacon_name || '').trim())} on aprs.fi ↗</a></span></div>`;
+           + `${escHtml(i.beacon_type === 'position' ? (myCallNow() || 'station') : String(i.beacon_name || '').trim())} on aprs.fi ↗</a></span></div>`;
     }
     if (!bbsHasInfo()) {
         h += `<div class="bbs-empty">No station info yet.</div>`;
@@ -996,7 +1167,7 @@ function aprsLon(lon) {
 }
 function beaconAprsFiUrl(i) {
     if (!i || !i.beacon_enabled) return '';
-    const who = i.beacon_type === 'position' ? APRS_CALL : String(i.beacon_name || '').trim();
+    const who = i.beacon_type === 'position' ? myCallNow() : String(i.beacon_name || '').trim();
     return who ? 'https://aprs.fi/#!call=a%2F' + encodeURIComponent(who) : '';
 }
 function fillBeaconComment() {
@@ -1186,7 +1357,7 @@ function updateTrackHistory(st) {
 
     // Add new point if position changed or first point
     const last = trackHistory[st.call].slice(-1)[0];
-    if (!last || last.lat !== st.lat || last.lon !== st.lon) {
+    if (!last || metres(last, st) >= TRACK_MIN_MOVE) {
         trackHistory[st.call].push({
             lat: st.lat, lon: st.lon, ts: st.ts,
             path: st.path || '', speed: st.speed
@@ -1203,6 +1374,7 @@ function renderTrack(call) {
     const cutoff = (Date.now()/1000) - (ageFilterHours * 3600);
     const hist = (trackHistory[call] || []).filter(p => p.ts > cutoff);
     if (!hist || hist.length < 2 || !showTracks) return;
+    if (!hist.some(p => metres(hist[0], p) >= TRACK_MIN_SPREAD)) return;   // a fixed station's wobble, not a track
     const st = stations[call];
     if (!st || st.type === 'wx') return; // no tracks for WX stations
 
@@ -1503,11 +1675,25 @@ function renderStations(data) {
 function heardOnRf(st) {
     return !!st.rfTs && st.rfTs >= (Date.now()/1000) - (ageFilterHours * 3600);
 }
+// v1.6.1-p25: which radio: VHF/UHF (sound modem, AGW) or VARA HF (KISS). Stations
+// cached before p25 have only rfTs: those count as VHF.
+function heardOnVhf(st) {
+    const t = st.vhfTs || (st.hfTs ? 0 : st.rfTs);
+    return !!t && t >= (Date.now()/1000) - (ageFilterHours * 3600);
+}
+function heardOnHf(st) {
+    return !!st.hfTs && st.hfTs >= (Date.now()/1000) - (ageFilterHours * 3600);
+}
+function radioChips(st) {
+    return (heardOnVhf(st) ? '<span class="rf-chip" title="heard on VHF/UHF">RF</span>' : '')
+         + (heardOnHf(st) ? '<span class="rf-chip" title="heard on VARA HF">HF</span>' : '');
+}
 
 function getFiltered() {
     const cutoff = (Date.now()/1000) - (ageFilterHours * 3600);
     return Object.values(stations).filter(st => {
-        if (filterType === 'rf') { if (!heardOnRf(st)) return false; }
+        if (filterType === 'rf') { if (!heardOnVhf(st)) return false; }
+        else if (filterType === 'hf') { if (!heardOnHf(st)) return false; }
         else if (filterType === 'winlink') { if (!st.winlink) return false; }
         else if (filterType !== 'all' && st.type !== filterType) return false;
         if (filterCall && !st.call.toUpperCase().includes(filterCall.toUpperCase())) return false;
@@ -1546,6 +1732,7 @@ function buildPopup(st) {
     if (st.comment)
         rows += `<div class="aprs-popup-row">Comment: <span>${escHtml(st.comment)}</span></div>`;
     rows += `<div class="aprs-popup-row" style="font-size:9px;margin-top:4px;color:var(--muted)">${st.lat.toFixed(4)}, ${st.lon.toFixed(4)}</div>`;
+    rows += `<div class="aprs-popup-row" style="margin-top:4px"><a href="#" class="sd-open" data-call="${escAttr(st.call)}" style="color:var(--accent);font-weight:700">📇 Station details</a></div>`;
     return rows;
 }
 
@@ -1564,7 +1751,7 @@ function renderStationList(list) {
         return `<div class="st-row${sel}" onclick="selectStation('${escHtml(st.call)}')">
             <div class="st-icon">${spriteHtml}</div>
             <div class="st-info">
-                <div class="st-call ${cls}">${escHtml(st.call)}${heardOnRf(st) ? '<span class="rf-chip" title="heard on RF">RF</span>' : ''}</div>
+                <div class="st-call ${cls}">${escHtml(st.call)}${radioChips(st)}</div>
                 <div class="st-comment">${escHtml(st.comment||'—')}</div>
             </div>
             <div class="st-age">${age}</div>
@@ -1715,6 +1902,8 @@ function showDetail(st) {
         rows += `<div class="detail-row"><span class="detail-label">Path</span><span class="detail-val" style="font-family:var(--font-mono);font-size:10px">${escHtml(st.path)}</span></div>`;
 
     rows += `<div class="detail-row" style="margin-top:6px">
+        <a href="#" class="sd-open" data-call="${escAttr(st.call)}" style="color:var(--accent);font-size:10px;font-weight:700">📇 Details</a>
+        &nbsp;|&nbsp;
         <a href="https://aprs.fi/#!call=${encodeURIComponent(st.call)}" target="_blank" style="color:var(--accent);font-size:10px">View on aprs.fi ↗</a>
         &nbsp;|&nbsp;
         <a href="#" onclick="openMsgModal('${escHtml(st.call)}');return false" style="color:var(--purple);font-size:10px">✉ Message</a>
@@ -1737,9 +1926,107 @@ function closeDetail() {
 // ═══════════════════════════════════════════════════════
 //  FILTER
 // ═══════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════
+//  v1.6.1-p68: HF REACH - stations heard on HF, and the HF iGates that heard us
+// ═══════════════════════════════════════════════════════
+let reachLayer = null, reachDays = 7, reachTimer = null, reachLocs = {};
+function reachKm(lat, lon) {
+    const r = Math.PI / 180, a = CENTER[0] * r, b = lat * r;
+    const h = Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin((lon - CENTER[1]) * r / 2) ** 2;
+    return 2 * 6371 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+function reachAgo(t) {
+    const s = Math.max(0, Date.now() / 1000 - t);
+    return s < 3600 ? Math.round(s / 60) + ' min' : s < 86400 ? Math.round(s / 3600) + ' h' : Math.round(s / 86400) + ' d';
+}
+async function loadReach() {
+    const panel = document.getElementById('reachPanel');
+    if (filterType !== 'hf') return;
+    let d;
+    try { d = await (await fetch('bpq-aprs.php?action=hf_reach&days=' + reachDays, { cache: 'no-store' })).json(); }
+    catch (e) { panel.innerHTML = '<div class="rp-note">HF reach unavailable right now.</div>'; return; }
+    if (!d || !d.success) return;
+    if (d.call && d.call !== HF_CALL) { HF_CALL = d.call; reachCallLabel(); }   // p71
+    // positions not in the data: look the calls up (QRZ / callook cache), base call
+    const need = [...d.heard, ...d.heard_by].filter(h => h.lat == null && !(h.call.split('-')[0] in reachLocs)).map(h => h.call.split('-')[0]);
+    const uniq = [...new Set(need)].slice(0, 60);
+    for (let i = 0; i < uniq.length; i += 30) {
+        try {
+            const j = await (await fetch('callsign-lookup.php?calls=' + uniq.slice(i, i + 30).map(encodeURIComponent).join(','))).json();
+            uniq.slice(i, i + 30).forEach(c => { reachLocs[c] = (j && j.data && j.data[c] && j.data[c].lat != null) ? j.data[c] : null; });
+        } catch (e) { uniq.slice(i, i + 30).forEach(c => { reachLocs[c] = null; }); }
+    }
+    [...d.heard, ...d.heard_by].forEach(h => {
+        if (h.lat == null) { const l = reachLocs[h.call.split('-')[0]]; if (l) { h.lat = +l.lat; h.lon = +l.lon; h.looked = true; } }
+        h.km = h.lat != null ? reachKm(h.lat, h.lon) : null;
+    });
+    drawReach(d);
+}
+// p69: when 30 m works - frames heard and iGate reports by UTC hour, beacons sent as ticks
+function reachHours(d) {
+    const H = d.hours || {}, a = H.heard || [], b = H.heard_by || [], bc = H.beacons || [];
+    const max = Math.max(1, ...a, ...b), W = 300, top = 6, hgt = 54, bw = W / 24;
+    if (!a.some(x => x) && !b.some(x => x)) return '';
+    const off = -new Date().getTimezoneOffset() / 60;
+    let bars = '';
+    for (let i = 0; i < 24; i++) {
+        const x = i * bw, ha = (a[i] || 0) / max * hgt, hb = (b[i] || 0) / max * hgt;
+        const loc = ((i + off) % 24 + 24) % 24;
+        bars += `<g><title>${String(i).padStart(2, '0')}Z (${String(loc).padStart(2, '0')}:00 local): heard ${a[i] || 0}, heard by iGates ${b[i] || 0}, beacons ${bc[i] || 0}</title>`
+            + `<rect x="${x}" y="${top}" width="${bw}" height="${hgt}" fill="transparent"/>`
+            + `<rect x="${x + 1}" y="${top + hgt - ha}" width="${bw / 2 - 1}" height="${ha}" fill="#16a34a" rx="1"/>`
+            + `<rect x="${x + bw / 2}" y="${top + hgt - hb}" width="${bw / 2 - 1}" height="${hb}" fill="#f59e0b" rx="1"/>`
+            + (bc[i] ? `<rect x="${x + bw / 2 - 1}" y="${top + hgt + 2}" width="2" height="3" fill="currentColor" opacity=".5"/>` : '') + '</g>';
+    }
+    const lab = [0, 6, 12, 18].map(i => `<text x="${i * bw + 1}" y="${top + hgt + 15}" font-size="9" fill="currentColor" opacity=".7">${String(i).padStart(2, '0')}Z</text>`).join('');
+    return `<div style="margin:2px 0 8px"><b>When it works</b> <span style="opacity:.7">(UTC hour; ticks = beacons sent)</span>
+        <svg viewBox="0 0 ${W} ${top + hgt + 18}" width="100%" style="display:block;margin-top:3px">${bars}${lab}</svg></div>`;
+}
+function drawReach(d) {
+    if (!map) return;
+    if (reachLayer) reachLayer.clearLayers(); else reachLayer = L.layerGroup().addTo(map);
+    const home = [CENTER[0], CENTER[1]];
+    const pts = [home];
+    const add = (h, color, dash, label) => {
+        if (h.lat == null) return;
+        L.polyline([home, [h.lat, h.lon]], { color, weight: 2, opacity: 0.8, dashArray: dash }).addTo(reachLayer);
+        L.circleMarker([h.lat, h.lon], { radius: 5, color, weight: 2, fillColor: color, fillOpacity: 0.5 })
+            .bindTooltip(`${escHtml(h.call)} · ${label} · ${h.n}× · ${Math.round(h.km * 0.621371)} mi${h.looked ? ' (QRZ location)' : ''}`)
+            .addTo(reachLayer);
+        pts.push([h.lat, h.lon]);
+    };
+    d.heard.forEach(h => add(h, '#16a34a', null, 'heard on HF'));
+    d.heard_by.forEach(h => add(h, '#f59e0b', '6 5', `heard ${escHtml(d.call || 'us')}`));
+    const mi = km => km == null ? '?' : Math.round(km * 0.621371).toLocaleString();
+    const rows = (list, empty) => list.length ? list.map(h => `<tr><td>${escHtml(h.call)}</td><td class="n">${mi(h.km)}</td><td class="n">${h.n}</td><td class="n">${reachAgo(h.last)}</td></tr>`).join('')
+        : `<tr><td colspan="4" style="opacity:.7">${empty}</td></tr>`;
+    const far = l => l.filter(h => h.km != null).reduce((m, h) => Math.max(m, h.km), 0);
+    document.getElementById('reachPanel').innerHTML =
+        `<h4><span>📡 HF reach</span><span class="rp-days">${[1, 7, 30].map(n => `<button type="button" class="${n === reachDays ? 'on' : ''}" onclick="reachDays=${n};loadReach()">${n === 1 ? '24 h' : n + ' d'}</button>`).join(' ')}</span></h4>
+        <div><span class="rp-k" style="border-color:#16a34a"></span><b>Heard here on HF</b> (${d.heard.length}${far(d.heard) ? ', farthest ' + mi(far(d.heard)) + ' mi' : ''})</div>
+        <table><tr><th>Call</th><th class="n">mi</th><th class="n">×</th><th class="n">last</th></tr>${rows(d.heard, 'Nobody heard on HF in this period.')}</table>
+        <div><span class="rp-k" style="border-color:#f59e0b;border-top-style:dashed"></span><b>Heard ${escHtml(d.call || 'this station')}</b>: HF iGates (${d.heard_by.length}${far(d.heard_by) ? ', farthest ' + mi(far(d.heard_by)) + ' mi' : ''})</div>
+        <table><tr><th>iGate</th><th class="n">mi</th><th class="n">×</th><th class="n">last</th></tr>${rows(d.heard_by, d.call ? 'No HF iGate has passed on ' + escHtml(d.call) + ' in this period.' : 'Transmit on VARA HF APRS is off.')}</table>
+        <div style="margin:-4px 0 8px;opacity:.85">📤 ${d.beacons || 0} beacon${d.beacons === 1 ? '' : 's'} sent${d.last_beacon ? ', last ' + reachAgo(d.last_beacon) + ' ago' : ''}${d.beacons && d.heard_by.length ? ' · ' + Math.round(100 * Math.min(1, d.heard_by.reduce((n, h) => n + h.n, 0) / d.beacons)) + '% reached an iGate' : ''}${d.gated ? ' · 🔁 ' + d.gated + ' message' + (d.gated === 1 ? '' : 's') + ' gated to HF' : ''}${d.states_by && d.states_by.length ? ' · iGates in ' + d.states_by.length + ' state' + (d.states_by.length === 1 ? '' : 's') : ''}</div>
+        ${reachHours(d)}
+        <div class="rp-note">Heard-by comes from your HF call's beacons coming back from APRS-IS with the iGate in the path (APRS-IS passes on the first iGate's copy only). Places without their own beacon here are from QRZ / callook.info and are approximate.</div>`;
+    document.getElementById('reachPanel').style.display = 'block';
+    if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 7 });
+}
+function reachShow(on) {
+    reachCallLabel();   // p71
+    const panel = document.getElementById('reachPanel');
+    clearInterval(reachTimer); reachTimer = null;
+    if (!on) { panel.style.display = 'none'; if (reachLayer) reachLayer.clearLayers(); return; }
+    panel.style.display = 'block'; panel.innerHTML = '<div class="rp-note">Loading HF reach…</div>';
+    loadReach();
+    reachTimer = setInterval(() => { if (!document.hidden) loadReach(); }, 120000);
+}
+
 function setFilter(type) {
     filterType = type;
-    ['all','mobile','wx','fixed','winlink','rf'].forEach(t => {
+    reachShow(type === 'hf');   // p68
+    ['all','mobile','wx','fixed','winlink','rf','hf'].forEach(t => {
         document.getElementById('btn'+t.charAt(0).toUpperCase()+t.slice(1))
             .classList.toggle('active', t===type);
     });
@@ -1772,8 +2059,14 @@ async function loadStations() {
                                : '  📻 RF: ' + rf.label + (rf.state === 'stale' ? ' (no news)' : ' not connected');
                 document.getElementById('btnRf').hidden = !rf;
                 if (!rf && filterType === 'rf') setFilter('all');
+                // v1.6.1-p25: VARA HF (KISS) has its own filter and status
+                const hf = d.hf;
+                const hfStatus = !hf ? '' : '  📡 HF: ' + hf.label + (hf.state === 'connected' ? '' : hf.state === 'stale' ? ' (no news)' : ' not connected');
+                document.getElementById('btnHf').hidden = !hf;
+                if (!hf && filterType === 'hf') setFilter('all');
+                applySendVia(d.send_via);
                 document.getElementById('lastUpdate').textContent =
-                    'Updated ' + dt.toUTCString().split(' ')[4] + 'Z  ' + daemonStatus + rfStatus;
+                    'Updated ' + dt.toUTCString().split(' ')[4] + 'Z  ' + daemonStatus + rfStatus + hfStatus;
             }
         }
     } catch(e) { showToast('Failed to load stations', 'error'); }
@@ -2084,7 +2377,8 @@ async function sendAprsMsg() {
                 action: 'sendmsg',
                 to:     to,
                 text:   txt,
-                seq:    msgSeq++
+                seq:    msgSeq++,
+                via:    document.getElementById('msgViaRow').hidden ? 'auto' : document.getElementById('msgVia').value
             })
         });
         const d = await r.json();
@@ -2120,8 +2414,9 @@ async function loadInbox() {
         const r = await fetch(API + '?action=inbox');
         const d = await r.json();
         if (!d.success) return;
-        const inc  = (d.inbox || []).map(m => ({ id: m.id, call: m.from, msgText: m.text, ts: m.ts, rf: !!m.rf }));
-        const sent = (d.sent  || []).map(m => ({ sent: true, msgDest: m.to, msgText: m.text, ts: m.ts, status: m.status, rf: !!m.rf }));
+        // v1.6.1-p24: hf = heard on / sent over VARA HF (KISS); 'to' = which of the station's calls it was for
+        const inc  = (d.inbox || []).map(m => ({ id: m.id, call: m.from, msgText: m.text, ts: m.ts, rf: !!m.rf, hf: !!m.hf, to: m.to }));
+        const sent = (d.sent  || []).map(m => ({ sent: true, msgDest: m.to, msgText: m.text, ts: m.ts, status: m.status, rf: !!m.rf, hf: !!m.hf }));
         inboxMsgs = inc.concat(sent).sort((a, b) => (b.ts || 0) - (a.ts || 0));
         const newest = inc.reduce((a, m) => Math.max(a, m.ts || 0), 0);
         inboxUnread = inc.filter(m => (m.ts || 0) > inboxSeen).length;
@@ -2153,7 +2448,7 @@ function renderInbox() {
         const c = sent ? (chip[m.status] || chip.sent) : null;
         return `<div class="inbox-msg ${unread ? 'unread' : ''}">
             <span class="inbox-from" style="color:${color}">${escHtml(from)}</span>
-            ${c ? `<span class="inbox-chip ${c[1]}">${c[0]}</span>` : ''}${m.rf ? '<span class="rf-chip" title="' + (sent ? 'also sent on the radio' : 'heard on the radio') + '">RF</span>' : ''}
+            ${c ? `<span class="inbox-chip ${c[1]}">${c[0]}</span>` : ''}${m.rf ? '<span class="rf-chip" title="' + (sent ? 'also sent on the radio' : 'heard on the radio') + (m.hf ? ' (VARA HF)' : '') + '">' + (m.hf ? 'HF' : 'RF') + '</span>' : ''}
             <span class="inbox-time">${inboxTime(m.ts)}</span>
             <div class="inbox-text">${escHtml(m.msgText || '')}</div>
             ${!sent ? `<button class="inbox-reply" onclick="openMsgModal('${escHtml(m.call)}')">↩ Reply</button>
@@ -2185,6 +2480,329 @@ function confirmInline() {
 // ═══════════════════════════════════════════════════════
 //  UTILS
 // ═══════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════
+//  AREA WEATHER REPORT (v1.6.1-p6, asked by K1AJD): every weather
+//  station within N miles of this station, its latest readings, and a
+//  summary (lowest / highest / average), to read, copy, print or save.
+// ═══════════════════════════════════════════════════════
+let WX_ROWS = [];
+function wxHome() {
+    const lat = STATION_POS[0], lon = STATION_POS[1];
+    return (isFinite(lat) && isFinite(lon) && (lat || lon)) ? [lat, lon, false] : [map.getCenter().lat, map.getCenter().lng, true];
+}
+function openWxReport() {
+    try {
+        const s = JSON.parse(localStorage.getItem('aprsWxReport') || '{}');
+        if (s.r) document.getElementById('wxRadius').value = s.r;
+        if (s.a) document.getElementById('wxAge').value = s.a;
+        if (s.o) document.getElementById('wxSort').value = s.o;
+    } catch (e) {}
+    document.getElementById('wxModal').classList.remove('hidden');
+    renderWxReport();
+}
+function closeWxReport() { document.getElementById('wxModal').classList.add('hidden'); }
+function wxCollect() {
+    const R = +document.getElementById('wxRadius').value, A = +document.getElementById('wxAge').value;
+    const [hl, ho, guess] = wxHome();
+    const now = Date.now() / 1000;
+    const rows = Object.values(stations).filter(st => st.wx && st.wx_data && Object.keys(st.wx_data).length && isFinite(st.lat))
+        .map(st => Object.assign({ g: geoDist(hl, ho, st.lat, st.lon), age: now - st.ts }, st))
+        .filter(st => st.g.mi <= R && st.age <= A * 3600);
+    const key = document.getElementById('wxSort').value;
+    const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+    const by = { dist: x => x.g.mi, temp: x => -(num(x.wx_data.temp_f) ?? -999), wind: x => -Math.max(num(x.wx_data.gust) ?? 0, num(x.wx_data.wind_speed) ?? 0),
+                 rain: x => -(num(x.wx_data.rain_midnight) ?? num(x.wx_data.rain_24h) ?? -1), call: x => x.call };
+    rows.sort((a, b) => { const fa = by[key](a), fb = by[key](b); return fa < fb ? -1 : fa > fb ? 1 : a.g.mi - b.g.mi; });
+    try { localStorage.setItem('aprsWxReport', JSON.stringify({ r: R, a: A, o: key })); } catch (e) {}
+    return { rows, R, A, guess };
+}
+function wxStat(rows, f) {
+    const v = rows.map(r => ({ r, v: r.wx_data[f] })).filter(x => typeof x.v === 'number' && isFinite(x.v));
+    if (!v.length) return null;
+    const lo = v.reduce((a, b) => b.v < a.v ? b : a), hi = v.reduce((a, b) => b.v > a.v ? b : a);
+    return { n: v.length, lo, hi, avg: v.reduce((s, x) => s + x.v, 0) / v.length };
+}
+const inHg = mb => (mb * 0.02953).toFixed(2);
+const fmt1 = v => (Math.round(v * 10) / 10).toString();
+function wxWind(w) {
+    if (w.wind_speed == null && w.gust == null) return '';
+    const dir = w.wind_dir != null && w.wind_speed ? ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'][Math.round(w.wind_dir / 22.5) % 16] + ' ' : '';
+    return (w.wind_speed ? dir + w.wind_speed + ' mph' : 'calm') + (w.gust ? ', gusts ' + w.gust : '');
+}
+function wxAgeTxt(s) { return s < 90 ? 'now' : s < 3600 ? Math.round(s / 60) + ' min' : (s / 3600).toFixed(1) + ' h'; }
+function renderWxReport() {
+    const { rows, R, A, guess } = wxCollect();
+    WX_ROWS = rows;
+    const here = guess ? 'the map centre (set the station position in 🏠 Station Info)' : (HOME.callsign || 'this station');
+    document.getElementById('wxTitle').innerHTML = `🌤 Weather within ${R} miles of ${escHtml(here)} <span style="color:var(--muted);font-weight:400">· ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</span>`;
+    let h = '';
+    if (!rows.length) {
+        h = `<p class="sd-note" style="font-size:12px;margin-top:14px">No weather station within ${R} miles reported in the last ${A} hour${A > 1 ? 's' : ''}. Try a wider area or a longer time.${Object.values(stations).some(s => s.wx) ? '' : ' (No weather stations are in the map data at all: the APRS-IS filter may not include them.)'}</p>`;
+        document.getElementById('wxBody').innerHTML = h;
+        return;
+    }
+    const T = wxStat(rows, 'temp_f'), H = wxStat(rows, 'humidity'), P = wxStat(rows, 'pressure'),
+          W = wxStat(rows, 'wind_speed'), G = wxStat(rows, 'gust'), R1 = wxStat(rows, 'rain_1h'),
+          RM = wxStat(rows, 'rain_midnight'), R24 = wxStat(rows, 'rain_24h'), SN = wxStat(rows, 'snow');
+    const who = x => `<a class="sd-link sd-open" data-call="${escAttr(x.r.call)}">${escHtml(x.r.call)}</a>`;
+    const card = (k, v, sub) => `<div class="wx-card"><div class="k">${k}</div><div class="v">${v}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
+    h += '<div class="wx-sum">';
+    h += card('Stations', rows.length, `within ${R} mi, last ${A} h`);
+    if (T) h += card('Temperature', `${fmt1(T.avg)}°F <span style="font-size:11px;font-weight:400">avg</span>`, `low ${T.lo.v}°F ${who(T.lo)} · high ${T.hi.v}°F ${who(T.hi)}`);
+    if (H) h += card('Humidity', `${Math.round(H.avg)}% <span style="font-size:11px;font-weight:400">avg</span>`, `${H.lo.v}–${H.hi.v}%`);
+    if (W || G) h += card('Wind', W ? `${fmt1(W.avg)} mph <span style="font-size:11px;font-weight:400">avg</span>` : '—', [W ? `strongest ${W.hi.v} mph ${who(W.hi)}` : '', G ? `top gust ${G.hi.v} mph ${who(G.hi)}` : ''].filter(Boolean).join(' · '));
+    if (P) h += card('Pressure', `${fmt1(P.avg)} mb <span style="font-size:11px;font-weight:400">avg</span>`, `${inHg(P.avg)} inHg · ${P.lo.v}–${P.hi.v} mb`);
+    const rain = RM || R24;
+    if (rain) h += card(RM ? 'Rain since midnight' : 'Rain, last 24 h', `${rain.hi.v.toFixed(2)}" <span style="font-size:11px;font-weight:400">most</span>`, `${who(rain.hi)} · ${rows.filter(r => (r.wx_data[RM ? 'rain_midnight' : 'rain_24h'] || 0) > 0).length} of ${rain.n} reporting rain`);
+    if (R1 && R1.hi.v > 0) h += card('Rain, last hour', `${R1.hi.v.toFixed(2)}"`, `${who(R1.hi)}`);
+    if (SN && SN.hi.v > 0) h += card('Snow', `${SN.hi.v}"`, `${who(SN.hi)}`);
+    h += '</div>';
+    // things worth a second look
+    const notes = [];
+    if (T && T.lo.v <= 32) notes.push(`❄ Freezing: ${rows.filter(r => r.wx_data.temp_f <= 32).length} station(s) at or below 32°F (lowest ${T.lo.v}°F, ${escHtml(T.lo.r.call)}).`);
+    if (T && T.hi.v >= 95) notes.push(`🔥 Heat: ${T.hi.v}°F at ${escHtml(T.hi.r.call)}.`);
+    if (G && G.hi.v >= 40) notes.push(`💨 Strong gusts: ${G.hi.v} mph at ${escHtml(G.hi.r.call)}.`);
+    if (R1 && R1.hi.v >= 0.5) notes.push(`🌧 Heavy rain: ${R1.hi.v.toFixed(2)}" in the last hour at ${escHtml(R1.hi.r.call)}.`);
+    if (T && T.hi.v - T.lo.v >= 15) notes.push(`↕ Temperatures differ by ${T.hi.v - T.lo.v}°F across the area: check ${escHtml(T.hi.r.call)} and ${escHtml(T.lo.r.call)} (siting, or a stale sensor).`);
+    if (notes.length) h += `<div class="wx-alert">${notes.join('<br>')}</div>`;
+    h += `<table class="sd-t wx-t"><thead><tr><th>Station</th><th class="num">Distance</th><th class="num">Reported</th><th class="num">Temp</th><th class="num">Humidity</th><th>Wind</th><th class="num">Pressure</th><th class="num">Rain 1 h</th><th class="num">Today</th><th class="num">24 h</th><th class="wx-noprint">Comment</th></tr></thead><tbody>`;
+    const n = (v, d = 0, u = '') => (typeof v === 'number' && isFinite(v)) ? (d ? v.toFixed(d) : v) + u : '–';
+    h += rows.map(st => {
+        const w = st.wx_data;
+        return `<tr class="${st.age > 3600 ? 'stale' : ''}"><td>${sdLink(st.call, st)}</td>
+            <td class="num">${st.g.mi.toFixed(1)} mi ${['N','NE','E','SE','S','SW','W','NW'][Math.round(st.g.deg / 45) % 8]}</td>
+            <td class="num" title="${escAttr(new Date(st.ts * 1000).toLocaleString())}">${wxAgeTxt(st.age)}</td>
+            <td class="num">${n(w.temp_f, 0, '°F')}</td><td class="num">${n(w.humidity, 0, '%')}</td>
+            <td>${escHtml(wxWind(w)) || '–'}</td>
+            <td class="num">${n(w.pressure, 1, ' mb')}</td><td class="num">${n(w.rain_1h, 2, '"')}</td>
+            <td class="num">${n(w.rain_midnight, 2, '"')}</td><td class="num">${n(w.rain_24h, 2, '"')}</td>
+            <td class="wx-noprint" style="max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${escAttr(st.comment || '')}">${escHtml(st.comment || '')}</td></tr>`;
+    }).join('');
+    h += '</tbody></table>';
+    h += `<div class="sd-note" style="margin-top:8px">Latest report from each station, as heard by this dashboard (APRS-IS${document.getElementById('btnRf').hidden ? '' : ' and the radio'}). Station readings are amateur, unverified and can be stale or badly sited; faded rows are more than an hour old. Rain "today" is since local midnight at the station.</div>`;
+    document.getElementById('wxBody').innerHTML = h;
+}
+function wxText() {
+    const { R, A } = wxCollect();
+    const L = [`Weather within ${R} miles of ${HOME.callsign || 'this station'} — ${new Date().toLocaleString()} (reports from the last ${A} h)`, ''];
+    const T = wxStat(WX_ROWS, 'temp_f'), G = wxStat(WX_ROWS, 'gust'), P = wxStat(WX_ROWS, 'pressure'), RM = wxStat(WX_ROWS, 'rain_midnight');
+    if (T) L.push(`Temperature: avg ${fmt1(T.avg)}F, low ${T.lo.v}F (${T.lo.r.call}), high ${T.hi.v}F (${T.hi.r.call})`);
+    if (G) L.push(`Top gust: ${G.hi.v} mph (${G.hi.r.call})`);
+    if (P) L.push(`Pressure: avg ${fmt1(P.avg)} mb (${inHg(P.avg)} inHg)`);
+    if (RM) L.push(`Rain since midnight: most ${RM.hi.v.toFixed(2)} in (${RM.hi.r.call})`);
+    L.push('', 'Station    Dist   Age     Temp  Hum  Wind                    Press   Rain1h Today');
+    for (const st of WX_ROWS) {
+        const w = st.wx_data, v = (x, d = 0) => (typeof x === 'number' && isFinite(x)) ? (d ? x.toFixed(d) : String(x)) : '-';
+        L.push(`${st.call.padEnd(10)} ${(st.g.mi.toFixed(1) + 'mi').padStart(6)} ${wxAgeTxt(st.age).padStart(6)}  ${(w.temp_f != null ? v(w.temp_f) + 'F' : '-').padStart(5)} ${(w.humidity != null ? v(w.humidity) + '%' : '-').padStart(4)}  ${(wxWind(w) || '-').padEnd(22)} ${v(w.pressure, 1).padStart(7)} ${v(w.rain_1h, 2).padStart(6)} ${v(w.rain_midnight, 2).padStart(5)}`);
+    }
+    L.push('', `${WX_ROWS.length} station(s). Amateur weather stations via APRS; unverified.`);
+    return L.join('\n');
+}
+function wxCopyText() {
+    const t = wxText();
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => alertLite('Report copied as text'))
+        .catch(() => { const w = window.open('', '_blank'); if (w) { w.document.title = 'Weather report'; w.document.body.innerHTML = '<pre>' + escHtml(t) + '</pre>'; } });
+}
+function alertLite(msg) {
+    const d = document.createElement('div');
+    d.textContent = msg;
+    d.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--border);padding:6px 14px;border-radius:6px;z-index:3000;font-size:12px';
+    document.body.appendChild(d); setTimeout(() => d.remove(), 1800);
+}
+function wxDownloadCsv() {
+    const q = v => (v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
+    const head = ['callsign', 'distance_mi', 'bearing_deg', 'reported_utc', 'temp_f', 'humidity_pct', 'wind_dir_deg', 'wind_mph', 'gust_mph', 'pressure_mb', 'rain_1h_in', 'rain_since_midnight_in', 'rain_24h_in', 'snow_in', 'lat', 'lon', 'comment'];
+    const lines = [head.join(',')].concat(WX_ROWS.map(st => { const w = st.wx_data;
+        return [st.call, st.g.mi.toFixed(2), st.g.deg, new Date(st.ts * 1000).toISOString(), w.temp_f, w.humidity, w.wind_dir, w.wind_speed, w.gust, w.pressure, w.rain_1h, w.rain_midnight, w.rain_24h, w.snow, st.lat, st.lon, st.comment].map(q).join(','); }));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv' }));
+    a.download = `wx-report-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '')}.csv`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function wxShowOnMap() {
+    if (!WX_ROWS.length) return;
+    closeWxReport();
+    const pts = WX_ROWS.map(st => [st.lat, st.lon]);
+    const [hl, ho, guess] = wxHome();
+    if (!guess) pts.push([hl, ho]);
+    try { map.fitBounds(L.latLngBounds(pts), { padding: [40, 40], maxZoom: 12 }); } catch (e) {}
+    if (typeof setFilter === 'function') { try { setFilter('wx'); } catch (e) {} }
+}
+
+// ═══════════════════════════════════════════════════════
+//  STATION DETAILS (v1.6.1-p1): aprs.fi's station page, from what this
+//  dashboard has heard (APRS-IS and, with a sound modem, the radio) in the
+//  last 12 hours.
+// ═══════════════════════════════════════════════════════
+// The destination ("tocall") of a position names the program or radio that sent it.
+const TOCALLS = [
+    ['APDW', 'Dire Wolf'], ['APDR', 'APRSdroid (Android)'], ['APWW', 'APRSIS32'], ['APU25N', 'UI-View32'],
+    ['APU2', 'UI-View'], ['APX', 'Xastir'], ['APRX', 'aprx'], ['APBPQ', 'BPQ32 / LinBPQ'], ['APJIO', 'javAPRSSrvr'],
+    ['APJ', 'javAPRS'], ['APAGW', 'AGWtracker'], ['APOT', 'OpenTracker'], ['APTT', 'TinyTrak'], ['APMI', 'SQ5EKU WX/digi'],
+    ['APLRG', 'LoRa APRS iGate'], ['APLRT', 'LoRa APRS tracker'], ['APLG', 'LoRa APRS gateway'], ['APLC', 'APRScube'],
+    ['APDI', 'DIXPRS'], ['APN', 'network node / TNC'], ['APK004', 'Kenwood TH-D74'], ['APK005', 'Kenwood TH-D75'],
+    ['APK003', 'Kenwood TH-D72'], ['APK1', 'Kenwood TM-D700/710'], ['APK0', 'Kenwood TH-D7'], ['APY01D', 'Yaesu FT1D'],
+    ['APY02D', 'Yaesu FT2D'], ['APY03D', 'Yaesu FT3D'], ['APY05D', 'Yaesu FT5D'], ['APY100', 'Yaesu FTM-100D'],
+    ['APY300', 'Yaesu FTM-300D'], ['APY400', 'Yaesu FTM-400D'], ['APY500', 'Yaesu FTM-500D'], ['APY', 'Yaesu'],
+    ['APAT', 'Anytone'], ['APMG', 'PiCrumbs / MiniGate'], ['APWL', 'Winlink'], ['APZ', 'experimental'],
+    ['APRS', 'not given'],
+];
+function deviceName(st) {
+    if (st.micE) return 'Mic-E radio (Kenwood / Yaesu style)';
+    const d = (st.dest || '').toUpperCase();
+    if (!d) return 'not known yet';
+    const hit = TOCALLS.find(([p]) => d.startsWith(p));
+    return (hit ? hit[1] : 'not in this list') + ` <span class="mono" style="color:var(--muted)">(${escHtml(d)})</span>`;
+}
+function geoDist(a1, o1, a2, o2) {          // miles and true bearing from point 1 to point 2
+    const R = Math.PI / 180, dA = (a2 - a1) * R, dO = (o2 - o1) * R;
+    const h = Math.sin(dA / 2) ** 2 + Math.cos(a1 * R) * Math.cos(a2 * R) * Math.sin(dO / 2) ** 2;
+    const mi = 3958.8 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+    const y = Math.sin(dO) * Math.cos(a2 * R), x = Math.cos(a1 * R) * Math.sin(a2 * R) - Math.sin(a1 * R) * Math.cos(a2 * R) * Math.cos(dO);
+    return { mi, deg: Math.round((Math.atan2(y, x) / R + 360) % 360) };
+}
+function distTxt(mi) { return mi < 0.1 ? Math.round(mi * 1760) + ' yards' : mi.toFixed(1) + ' miles'; }
+function compass(deg) { return ['North','Northeast','East','Southeast','South','Southwest','West','Northwest'][Math.round(deg / 45) % 8]; }
+function dmPos(lat, lon) {
+    const f = (v, h, w) => { const a = Math.abs(v), d = Math.floor(a), m = (a - d) * 60;
+        return `${String(d).padStart(w, '0')}°${m.toFixed(2).padStart(5, '0')}' ${h}`; };
+    return f(lat, lat >= 0 ? 'N' : 'S', 1) + ' ' + f(lon, lon >= 0 ? 'E' : 'W', 1);
+}
+function maidenhead(lat, lon) {             // 10-character locator, as aprs.fi shows
+    let o = lon + 180, a = lat + 90, s = '';
+    s += String.fromCharCode(65 + Math.floor(o / 20)) + String.fromCharCode(65 + Math.floor(a / 10));
+    o %= 20; a %= 10;
+    s += Math.floor(o / 2) + '' + Math.floor(a); o = (o % 2) * 12; a = (a % 1) * 24;
+    s += String.fromCharCode(65 + Math.floor(o)) + String.fromCharCode(65 + Math.floor(a)); o = (o % 1) * 10; a = (a % 1) * 10;
+    s += Math.floor(o) + '' + Math.floor(a); o = (o % 1) * 24; a = (a % 1) * 24;
+    return s + String.fromCharCode(65 + Math.floor(o)) + String.fromCharCode(65 + Math.floor(a));
+}
+function tsFull(ts) {
+    if (!ts) return '—';
+    const d = new Date(ts * 1000);
+    return `${d.toLocaleString([], { year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false })} local · ${d.toISOString().slice(11, 19)}Z`;
+}
+function agoLong(ts) {
+    let s = Math.max(0, Math.floor(Date.now() / 1000) - ts);
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); s %= 60;
+    return (h ? h + 'h' : '') + (h || m ? m + 'm' : '') + s + 's ago';
+}
+function sprite(st) {
+    const off = getSymbolOffset(st.symtbl || '/', st.symbol || '>');
+    return `<span class="aprs-sprite ${off.cls}" style="display:inline-block;position:relative;background-position:-${off.x}px -${off.y}px;width:16px;height:16px;background-size:384px auto;vertical-align:middle">${symbolOverlay(st.symtbl)}</span>`;
+}
+function sdLink(call, st) {
+    return `<span class="sd-call">${st ? sprite(st) : ''}<a class="sd-link sd-open" data-call="${escAttr(call)}">${escHtml(call)}</a></span>`;
+}
+const baseCall = c => String(c || '').toUpperCase().split('-')[0];
+
+function openDetails(call) {
+    call = String(call || '').toUpperCase().trim();
+    if (!call) return;
+    const st = stations[call];
+    const all = Object.values(stations);
+    const kv = (k, v) => v === '' || v == null ? '' : `<div class="sd-k">${k}</div><div class="sd-v">${v}</div>`;
+    const own = (APRS_CALL && call === APRS_CALL) || (HF_CALL && call === HF_CALL);   // p71
+    let h = '';
+    document.getElementById('sdTitle').innerHTML = `${st ? sprite(st) + ' ' : ''}APRS station <b>${escHtml(call)}</b>${st && st.isObject ? ' <span style="color:var(--muted);font-weight:400">(object)</span>' : ''}${own ? ' <span style="color:var(--muted);font-weight:400">— this station</span>' : ''}`;
+
+    if (!st) {
+        h += `<p class="sd-note" style="font-size:12px;margin-top:12px">No position from <b>${escHtml(call)}</b> heard in the last 12 hours${own ? ". This station's own position shows here once its beacon goes out (🏠 Station Info → beacon)" : ''}.</p>`;
+    } else {
+        const wx = st.wx_data || {};
+        h += '<div class="sd-kv" style="margin-top:12px">';
+        h += kv('Comment', st.comment ? `<i>${escHtml(st.comment)}</i>` : '');
+        if (st.isObject && st.sender) h += kv(st.type === 'item' ? 'Item posted by' : 'Object posted by', sdLink(st.sender, stations[st.sender]));
+        let loc = `<span class="mono">${dmPos(st.lat, st.lon)}</span> · locator <span class="mono">${maidenhead(st.lat, st.lon)}</span> · <a class="sd-link" onclick="closeDetails();selectStation('${escAttr(call).replace(/\\/g, '\\\\')}')">show on map</a>`;
+        if (!own && isFinite(CENTER[0])) {
+            const g = geoDist(CENTER[0], CENTER[1], st.lat, st.lon);
+            loc += `<br>${distTxt(g.mi)} ${compass(g.deg)} (bearing ${g.deg}°) from ${escHtml(HOME.callsign || 'this station')}`;
+        }
+        h += kv('Location', loc);
+        h += kv('Last position', `${tsFull(st.ts)} <span style="color:var(--muted)">(${agoLong(st.ts)})</span>`);
+        if (!st.wx && st.speed) h += kv('Speed / course', `${st.speed} mph${st.course != null ? ', ' + windDir(st.course) : ''}`);
+        if (st.altitude) h += kv('Altitude', `${st.altitude} ft (${Math.round(st.altitude * 0.3048)} m)`);
+        if (st.wx && Object.keys(wx).length) {
+            const w = [];
+            if (wx.temp_f !== undefined) w.push(`${wx.temp_f}°F`);
+            if (wx.humidity !== undefined) w.push(`${wx.humidity}% humidity`);
+            if (wx.wind_speed !== undefined) w.push(`wind ${windDir(wx.wind_dir)} ${wx.wind_speed} mph${wx.gust ? ', gusts ' + wx.gust : ''}`);
+            if (wx.pressure !== undefined) w.push(`${wx.pressure} mbar`);
+            if (wx.rain_24h) w.push(`rain 24 h ${wx.rain_24h}"`);
+            h += kv('Weather', w.join(' · '));
+        }
+        if (!st.isObject) h += kv('Device', deviceName(st));
+        h += kv('Last path', `<span class="mono">${escHtml(st.isObject && st.sender ? st.sender : call)}&gt;${escHtml(st.dest || (st.micE ? '(Mic-E)' : 'APRS'))}${st.path ? ' via ' + escHtml(st.path) : ''}</span>`);
+        const pts = (trackHistory[call] || []).length;
+        h += kv('Positions stored', String(pts || 1));
+        if (st.pkts > 1 && st.firstTs && st.ts > st.firstTs) {
+            const span = st.ts - st.firstTs;
+            h += kv('Packet rate', `${Math.round(span / (st.pkts - 1))} seconds between packets on average during ${span} seconds (${st.pkts} packets)`);
+        } else if (st.pkts) {
+            h += kv('Packet rate', `${st.pkts} packet heard so far`);
+        }
+        if (st.rfTs) h += kv('Heard on RF', `${agoLong(st.rfTs)}, ${st.rfDirect ? 'direct' : st.rfVia ? 'via ' + escHtml(st.rfVia) : 'via a digipeater'}${st.rfPort ? ' (modem port ' + escHtml(String(st.rfPort)) + ')' : ''}`);
+        h += '</div>';
+    }
+
+    // objects and items this station posts, and its other SSIDs
+    const objs = all.filter(o => o.isObject && (o.sender || '').toUpperCase() === call);
+    const ssids = all.filter(o => !o.isObject && o.call !== call && baseCall(o.call) === baseCall(call))
+        .sort((a, b) => b.ts - a.ts);
+    if (objs.length || ssids.length) {
+        h += '<div class="sd-kv" style="margin-top:8px">';
+        if (objs.length) h += kv('Items and objects originated', `<span class="sd-chips">${objs.map(o => sdLink(o.call, o)).join(' ')}</span>`);
+        if (ssids.length) h += kv('Other SSIDs', `<span class="sd-chips">${ssids.map(o => sdLink(o.call, o)).join(' ')}</span>`);
+        h += '</div>';
+    }
+
+    // stations near its position
+    if (st) {
+        const near = all.filter(o => o.call !== call && isFinite(o.lat) && isFinite(o.lon))
+            .map(o => Object.assign({ g: geoDist(st.lat, st.lon, o.lat, o.lon) }, o))
+            .sort((a, b) => a.g.mi - b.g.mi).slice(0, 20);
+        if (near.length) {
+            h += `<div class="sd-sec">Stations near the current position of ${escHtml(call)}</div><table class="sd-t"><thead><tr><th>Callsign</th><th>Distance</th><th>Last heard</th><th></th></tr></thead><tbody>`;
+            h += near.map(o => `<tr><td>${sdLink(o.call, o)}</td><td class="mono">${distTxt(o.g.mi)} ${o.g.deg}°</td><td class="mono">${escHtml(tsFull(o.ts).split(' local')[0])}</td><td>${radioChips(o)}</td></tr>`).join('');
+            h += '</tbody></table>';
+        }
+    }
+
+    // how this station's radio heard it (sound modem on AGW)
+    const log = st && st.rfLog ? Object.entries(st.rfLog).sort((a, b) => b[1].last - a[1].last) : [];
+    if (log.length) {
+        h += `<div class="sd-sec">${own ? `Digipeaters heard repeating ${escHtml(call)} on this station's radio` : `Heard on this station's radio`}</div><table class="sd-t"><thead><tr><th>${own ? 'Digipeater' : 'How'}</th><th>Packets</th><th>First heard</th><th>Last heard</th><th>Modem port</th></tr></thead><tbody>`;
+        h += log.map(([k, e]) => {
+            const g = k !== 'direct' && stations[k] && st ? geoDist(st.lat, st.lon, stations[k].lat, stations[k].lon) : null;
+            const who = k === 'direct' ? 'direct (no digipeater)' : (stations[k] ? sdLink(k, stations[k]) : escHtml(k)) + (g ? ` <span style="color:var(--muted)">${distTxt(g.mi)} ${g.deg}°</span>` : '');
+            return `<tr><td>${who}</td><td class="mono">${e.n}</td><td class="mono">${escHtml(tsFull(e.first).split(' local')[0])}</td><td class="mono">${escHtml(tsFull(e.last).split(' local')[0])}</td><td class="mono">${escHtml(String(e.port ?? ''))}</td></tr>`;
+        }).join('');
+        h += '</tbody></table>';
+    }
+
+    h += `<div class="sd-note" style="margin-top:12px">From what this dashboard heard in the last 12 hours (APRS-IS${document.getElementById('btnRf').hidden ? '' : ' and the radio'}); aprs.fi keeps more history.
+        <a href="https://aprs.fi/info/a/${encodeURIComponent(call)}" target="_blank" rel="noopener" style="color:var(--accent)">${escHtml(call)} on aprs.fi ↗</a>
+        ${st && !st.isObject ? ` · <a class="sd-link" onclick="closeDetails();openMsgModal('${escAttr(call)}')">✉ Message</a>` : ''}</div>`;
+    document.getElementById('sdBody').innerHTML = h;
+    document.getElementById('sdModal').classList.remove('hidden');
+    document.getElementById('sdBody').scrollTop = 0;
+    try { history.replaceState(null, '', '#details=' + encodeURIComponent(call)); } catch (e) {}
+}
+function closeDetails() {
+    document.getElementById('sdModal').classList.add('hidden');
+    try { if (location.hash.startsWith('#details=')) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+}
+document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('.sd-open');
+    if (!a) return;
+    e.preventDefault();
+    openDetails(a.dataset.call);
+});
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && !document.getElementById('sdModal').classList.contains('hidden')) closeDetails();
+    else if (e.key === 'Escape' && !document.getElementById('wxModal').classList.contains('hidden')) closeWxReport();
+});
+
 function ageStr(ts) {
     if (!ts) return '?';
     const s = Math.floor(Date.now()/1000) - ts;
@@ -2244,6 +2862,8 @@ setInterval(() => {
     setInterval(loadHistory, 300000);
     // v1.6.1: /bpq-aprs.html#inbox (from the menu's indicator light) opens the Inbox
     if (location.hash === '#inbox') { await loadInbox(); openMsgModal(); switchMsgTab('inbox'); }
+    // v1.6.1-p1: /bpq-aprs.html#details=CALL opens that station's details
+    if (location.hash.startsWith('#details=')) openDetails(decodeURIComponent(location.hash.slice(9)));
 })();
 </script>
 </body>

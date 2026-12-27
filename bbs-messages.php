@@ -1244,7 +1244,12 @@ function sendMessage($to, $type, $subject, $body) {
         logMessage("Disconnected");
         
         if ($success) {
-            return ['success' => true, 'message' => 'Message sent successfully'];
+            // p49: BPQ answers /ex with "Message: 4907 Bid:  4907_K1AJD Size: 1001";
+            // the number lets a caller kill its own message later
+            $out = ['success' => true, 'message' => 'Message sent successfully'];
+            if (preg_match('/Message:\s*(\d+)/i', $response, $mm)) $out['msgnum'] = (int)$mm[1];
+            if (preg_match('/Bid:\s*(\S+)/i', $response, $mb)) $out['bid'] = $mb[1];
+            return $out;
         } else {
             return ['success' => false, 'error' => 'Message may not have been sent - check BBS'];
         }

@@ -964,6 +964,15 @@ function expandRecipients(text) {
     }
     return { list: [...new Set(out)], bad };
 }
+// v1.6.1-p10: the type a recipient's contact asks for ('' when none, or several recipients)
+function contactTypeFor(text) {
+    const r = expandRecipients(text);
+    if (r.list.length !== 1) return '';
+    const a = r.list[0];
+    const k = S.contacts.find(x => x.kind === 'contact' && x.msg_type && (x.address === a || (!a.includes('@') && x.callsign === a)));
+    return k ? k.msg_type : '';
+}
+const TYPE_TAG = { B: '📣 bulletin', T: '📮 NTS', P: 'personal' };
 // Thunderbird-like suggestions under the To field (the part after the last comma)
 const WP_CACHE = {};   // v1.5.96: White Pages answers, by what was typed
 function attachSuggest(input) {
@@ -999,7 +1008,7 @@ function attachSuggest(input) {
     const row = k => k.kind === 'list'
         ? { value: k.display_name, html: `👥 <b>${esc(k.display_name)}</b> <span class="k">list · ${k.members.length}</span>` }
         : { value: nameOf(k) ? `${nameOf(k)} <${k.address || k.callsign}>` : (k.address || k.callsign),
-            html: `<b class="mono">${esc(k.callsign)}</b>${nameOf(k) ? ' ' + esc(nameOf(k)) : ''} <span class="k">${esc(k.address || k.callsign)}</span>` };
+            html: `<b class="mono">${esc(k.callsign)}</b>${nameOf(k) ? ' ' + esc(nameOf(k)) : ''} <span class="k">${esc(k.address || k.callsign)}${k.msg_type && k.msg_type !== 'P' ? ' · ' + TYPE_TAG[k.msg_type] : ''}</span>` };
     // v1.5.96: LinBPQ's White Pages (every station the BBS has heard of, with its
     // home BBS) after the contacts, from the second letter of a callsign; and a
     // note when nothing matches instead of the list vanishing.
@@ -1159,6 +1168,7 @@ async function compose(kind, m, body, preTo, pre) {
         to = pre.to || ''; subject = pre.subject || ''; text = pre.body || ''; type = pre.type || 'P';
     } else {
         text = sig ? '\n' + sig : '';
+        if (pre && pre.type) type = pre.type;     // v1.6.1-p10: a contact's own type (a bulletin address)
     }
     const id = 't' + (++S.tabSeq);
     const title = kind === 'reply' ? 'Reply: ' + (m.subject || '') : kind === 'forward' ? 'Forward: ' + (m.subject || '') : kind === 'fixed' ? (pre.title || 'Write') + ': ' + (subject || '(no subject)') : kind === 'draft' ? 'Write: ' + (subject || '(no subject)') : 'Write: (no subject)';
@@ -1185,6 +1195,16 @@ async function compose(kind, m, body, preTo, pre) {
     f('to').value = preTo ? preTo + ', ' : to; f('subject').value = subject; f('body').value = text; f('type').value = type;
     const tab = S.tabs.find(t => t.id === id);
     tab.cleanup = attachSuggest(f('to'));
+    // v1.6.1-p10 (asked by N3MEL): a single recipient whose contact has its own
+    // type (a bulletin address like PKTNET@USA, or NTS) sets Type, unless
+    // you've chosen the type yourself
+    let typeTouched = kind === 'reply' || kind === 'draft' || kind === 'fixed';
+    f('type').addEventListener('change', () => { typeTouched = true; });
+    f('to').addEventListener('input', () => {
+        if (typeTouched) return;
+        const k = contactTypeFor(f('to').value);
+        if (k && f('type').value !== k) { f('type').value = k; f('type').dispatchEvent(new Event('change')); typeTouched = false; }
+    });
     // v1.5.78: drafts. Saved to the mail store's Drafts every 20 seconds
     // while it changes, when the page is hidden (an iPad switching apps) and
     // when the tab closes; removed once sent or discarded.
@@ -1465,7 +1485,7 @@ function wireToolbar() {
             { label: 'Quick Check-In…', act: () => openCheckIn() },
             { label: 'NTS Report', act: () => $('btnNts').click() },
             { label: 'PKTNET Forms', act: () => $('btnForms').click() },
-            { label: 'User Guide (§9)', act: () => window.open('/BPQ-Dashboard-v1.6.1-User-Guide.pdf', '_blank') },
+            { label: 'User Guide (§9)', act: () => window.open('/BPQ-Dashboard-v1.6.2-User-Guide.pdf', '_blank') },
         ], r.right - 220, r.bottom);
     });
 }
@@ -1686,7 +1706,8 @@ function abMoreMenu(x, y) {
 function abWrite(ks) {
     const parts = [];
     for (const k of ks) parts.push(k.kind === 'list' ? k.display_name : (nameOf(k) ? `${nameOf(k)} <${k.address || k.callsign}>` : k.address || k.callsign));
-    compose('new', null, null, parts.join(', '));
+    const one = ks.length === 1 && ks[0].kind === 'contact' ? ks[0] : null;
+    compose('new', null, null, parts.join(', '), one && one.msg_type ? { type: one.msg_type } : undefined);
 }
 function renderABDetail() {
     const host = $('abDetail');
@@ -1707,14 +1728,14 @@ function renderABDetail() {
     } else {
         host.innerHTML = `<div class="ab-head"><div class="av big" style="background:${avatarColor(k)}">${esc(initials(k))}</div><div>
             <div class="ab-name">${esc(nameOf(k) || k.callsign)} <span class="star ${k.starred ? 'on' : ''}" data-x="star" title="Star" style="cursor:pointer">${k.starred ? '★' : '☆'}</span></div>
-            <div class="ab-sub">${esc(k.callsign)}${k.nickname ? ' · “' + esc(k.nickname) + '”' : ''}${k.book === 'collected' ? ' · Collected Addresses' : ''}</div></div></div>
+            <div class="ab-sub">${esc(k.callsign)}${k.msg_type === 'B' ? ' · 📣 bulletin address' : k.msg_type === 'T' ? ' · 📮 NTS' : ''}${k.nickname ? ' · “' + esc(k.nickname) + '”' : ''}${k.book === 'collected' ? ' · Collected Addresses' : ''}</div></div></div>
           <div class="ab-acts"><button class="tbtn primary" data-x="write">✎ Write</button><button class="tbtn" data-x="edit">Edit</button>
             ${k.book === 'collected' ? '<button class="tbtn" data-x="keep">Move to Personal</button>' : ''}
             <button class="tbtn" data-x="msgs">Messages</button><button class="tbtn" data-x="del">Delete</button></div>
           <div class="ab-sec"><div class="ab-st">Contact</div>
-            ${row('BBS address', k.address)}${row('Email', k.email, k.email ? 'mailto:' + k.email : '')}${row('Phone', k.phone, k.phone ? 'tel:' + k.phone : '')}
+            ${row('BBS address', k.address)}${row('Send as', { P: 'Personal (SP)', B: 'Bulletin (SB)', T: 'NTS traffic (ST)' }[k.msg_type] || '')}${row('Email', k.email, k.email ? 'mailto:' + k.email : '')}${row('Phone', k.phone, k.phone ? 'tel:' + k.phone : '')}
             ${row('Grid', k.grid)}${row('Location', k.location)}
-            ${row('QRZ.com', 'Look up ' + k.callsign.replace(/-\d+$/, ''), 'https://www.qrz.com/db/' + encodeURIComponent(k.callsign.replace(/-\d+$/, '')))}</div>
+            ${k.msg_type === 'B' ? '' : row('QRZ.com', 'Look up ' + k.callsign.replace(/-\d+$/, ''), 'https://www.qrz.com/db/' + encodeURIComponent(k.callsign.replace(/-\d+$/, '')))}</div>
           ${k.notes ? `<div class="ab-sec"><div class="ab-st">Notes</div><div class="ab-notes">${esc(k.notes)}</div></div>` : ''}
           ${inLists.length ? `<div class="ab-sec"><div class="ab-st">Lists</div>${inLists.map(l => esc(l.display_name)).join(', ')}</div>` : ''}
           <div class="ab-sec"><div class="ab-st">Recent messages</div><div id="abRecent" class="k">…</div></div>
@@ -1768,7 +1789,12 @@ function renderABEdit(host) {
             ${fld('callsign', 'Callsign', 'N3MEL', 'maxlength="20" data-first style="text-transform:uppercase"')}
             ${fld('first_name', 'First name', '', 'maxlength="60"')}${fld('last_name', 'Last name', '', 'maxlength="60"')}
             ${fld('display_name', 'Display name', 'shown in the message list', 'maxlength="100"')}${fld('nickname', 'Nickname', '', 'maxlength="60"')}
-            ${fld('address', 'BBS address', 'CALL@BBS.#REGION.ST.USA.NOAM (blank = callsign)', 'maxlength="120" style="text-transform:uppercase"')}
+            ${fld('address', 'BBS address', 'CALL@BBS.#REGION.ST.USA.NOAM (blank = callsign); for a bulletin GROUP@AREA, e.g. PKTNET@USA', 'maxlength="120" style="text-transform:uppercase"')}
+            <label>Send as</label><select data-k="msg_type">
+              <option value="" ${!c.msg_type ? 'selected' : ''}>As the Write window says (Personal unless you change it)</option>
+              <option value="P" ${c.msg_type === 'P' ? 'selected' : ''}>Personal (SP)</option>
+              <option value="B" ${c.msg_type === 'B' ? 'selected' : ''}>Bulletin (SB): a bulletin address, e.g. PKTNET@USA</option>
+              <option value="T" ${c.msg_type === 'T' ? 'selected' : ''}>NTS traffic (ST)</option></select>
             ${fld('email', 'Email', 'internet email (for your notes)', 'maxlength="120" type="email"')}
             ${fld('phone', 'Phone', '', 'maxlength="40"')}${fld('grid', 'Grid', 'FM07', 'maxlength="10" style="text-transform:uppercase"')}
             ${fld('location', 'Location', 'City, State', 'maxlength="120"')}
@@ -1776,7 +1802,7 @@ function renderABEdit(host) {
             <label></label><label class="ab-chk"><input type="checkbox" data-k="starred" ${c.starred ? 'checked' : ''}> Starred</label>
           </div>
           <div class="ab-acts" style="padding:8px 16px"><button class="tbtn primary" data-y="save">Save</button><button class="tbtn" data-y="cancel">Cancel</button>
-            <span class="k" style="margin-left:8px">The BBS address is where mail to this contact goes; leave it blank to let the BBS route by callsign.</span></div>`;
+            <span class="k" style="margin-left:8px">The BBS address is where mail to this contact goes; leave it blank to let the BBS route by callsign. For a bulletin address, put the group in Callsign (PKTNET), the whole address in BBS address (PKTNET@USA) and choose Bulletin: Write then sends it as SB.</span></div>`;
         // first/last fill the display name, as Thunderbird does
         const dn = host.querySelector('[data-k="display_name"]');
         let dnTouched = !!c.display_name;

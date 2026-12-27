@@ -56,7 +56,7 @@ CALLSIGN_RE = re.compile(r'^[A-Z0-9]{3,7}$')
 
 MODEMS = ['vara', 'mercury', 'data2g', 'vhf']
 MODEM_LABEL = {'vara': 'VARA HF', 'mercury': 'Mercury', 'data2g': 'Data2G',
-               'vhf': 'VHF packet', 'all': 'All modems'}
+               'vhf': 'VHF packet / VARA FM', 'all': 'All modems'}   # v1.6.1-p5: VARA FM calls are 'vhf' rows
 
 
 def safe_callsign(callsign):
@@ -105,7 +105,7 @@ def fetch_data(callsign, hours, direction='all', modem='all'):
                        session_start, session_end, duration_sec,
                        avg_snr_db, tx_bytes, rx_bytes,
                        tx_max_bps, rx_max_bps,
-                       freq_khz, band
+                       freq_khz, band, link_mode
                 FROM rf_connections
                 WHERE {' AND '.join(where)}
                 ORDER BY session_start DESC
@@ -334,7 +334,7 @@ def build_pdf(callsign, hours, direction, details, summary, freq_stats,
                                   textColor=colors.HexColor('#6b7280'), spaceBefore=3)
             elements.append(Paragraph(
                 "S/N and speeds come from the VARA and Data2G sessions only: "
-                "Mercury and VHF packet don't record them.", note))
+                "Mercury, VHF packet and VARA FM (from the BBS log) don't record them.", note))
         elements.append(Spacer(1, 0.25 * inch))
 
     # By-modem section (v1.5.85), when the report covers more than one modem
@@ -418,7 +418,7 @@ def build_pdf(callsign, hours, direction, details, summary, freq_stats,
             f"No connections to/from {callsign} in the last {hours} hours.",
             styles['Normal']))
     else:
-        show_modem = modem == 'all'
+        show_modem = modem in ('all', 'vhf')   # v1.6.1-p5: VHF mixes packet and VARA FM
         headers = ['Station', 'Start', 'Dir', 'Result', 'Duration', 'SNR',
                    'TX/RX bytes', 'Max bps', 'Avg bps', 'Freq MHz', 'Band']
         if show_modem:
@@ -445,7 +445,9 @@ def build_pdf(callsign, hours, direction, details, summary, freq_stats,
                 row['band'] or '-',
             ]
             if show_modem:
-                cells.insert(1, MODEM_LABEL.get(row.get('modem'), row.get('modem') or '-'))
+                cells.insert(1, 'VARA FM' if row.get('link_mode') == 'VARA FM'
+                             else 'VHF packet' if row.get('modem') == 'vhf'
+                             else MODEM_LABEL.get(row.get('modem'), row.get('modem') or '-'))
             table_data.append(cells)
 
         col_widths = [0.75 * inch, 1.15 * inch, 0.55 * inch, 0.95 * inch,

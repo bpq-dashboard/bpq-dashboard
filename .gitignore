@@ -25,6 +25,11 @@
 # time by scripts/fetch-forms.sh rather than published here.
 /pktnet-forms/
 
+# TPRFN plan feedback add-on: K1AJD's private tool for the TPRFN member
+# review (questions from an unpublished draft); installed separately on
+# ARSSYSTEM only, never part of a release (2026-12-13).
+/tools/tprfn-feedback/
+
 # Runtime data written by the dashboard
 /logs/*
 !/logs/.gitkeep

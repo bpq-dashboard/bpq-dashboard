@@ -105,16 +105,17 @@
 </style>
 </head>
 <body data-nav-page="modems-public">
-<script src="/bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
 
 <header>
-  <h1>📻 BPQ Dashboard <span>//</span> Modems <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.1</span></h1>
+  <h1>📻 BPQ Dashboard <span>//</span> Modems <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.2</span></h1>
   <div class="meta">What this station's modems hear, live<br>Read-only view shared by the sysop</div>
 </header>
 
 <div id="loading" class="loading">Loading…</div>
 <div id="off" class="note" style="display:none"></div>
 <div id="main" style="display:none;">
+  <div class="grid" id="hfgrid" style="margin-bottom:16px"></div>
   <div class="grid" id="grid"></div>
   <p class="muted mono" style="font-size:0.7rem;margin-top:14px">Updates every few seconds while this page is open. Times are UTC. Frames the modem sent are shown in amber with ↑.</p>
 </div>
@@ -171,6 +172,36 @@ function monitor(p) {
     <td>${esc(f.port)}${f.dir === 'tx' ? ' ↑' : ''}</td><td>${esc(f.src)}</td><td>${esc(f.dst)}</td><td>${esc(f.path)}</td><td>${esc(f.type)}</td><td class="i">${esc(f.info)}</td></tr>`).join('')
     || `<tr><td colspan="7" class="muted">${p.frames.length ? 'No frame matches.' : 'Nothing heard yet.'}</td></tr>`;
 }
+// p66: HF modems (VARA HF, Data2G, Mercury): state, stations heard today, the radio and the scan list
+let hfEl = null;
+function hfPanel(hf) {
+  const g = $('hfgrid');
+  if (!hf || !hf.modems || !hf.modems.length) { g.innerHTML = ''; hfEl = null; return; }
+  if (!hfEl) {
+    hfEl = document.createElement('section'); hfEl.className = 'panel wide';
+    hfEl.innerHTML = '<div class="ph"><h2>HF modems<small>VARA HF, Data2G, Mercury</small></h2><span class="hp"></span></div><div class="pb"></div>';
+    g.appendChild(hfEl);
+  }
+  const r = hf.radio;
+  hfEl.querySelector('.hp').innerHTML = r && r.mhz ? `<span class="pill ${r.transmitting ? 'tx' : 'info'}">${r.transmitting ? 'TRANSMITTING · ' : ''}${esc(r.mhz.toFixed(4))} MHz${r.band ? ' · ' + esc(r.band) : ''}</span>` : '';
+  const S = { ready: ['ok', 'ready'], down: ['bad', 'not linked'], unknown: ['', 'status unknown'] };
+  const hhmm = v => v ? esc(String(v).replace('T', ' ').slice(11, 16)) + 'Z' : '';
+  const rows = hf.modems.map(m => {
+    const st = m.session ? ['info', 'in a session with ' + m.session.call] : (S[m.state] || ['', m.state]);
+    const heard = (m.heard || []).map(h => `<span class="pill ${h.connected ? 'ok' : ''}" title="${h.connected ? 'connected' : 'heard'} at ${hhmm(h.at)}">${esc(h.call)} ${hhmm(h.at)}</span>`).join('');
+    return `<div class="stat" style="grid-column:1/-1;padding:8px 10px">
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b class="mono" style="font-size:0.85rem">${esc(m.name)}</b><span class="pill ${st[0]}">${esc(st[1])}</span>
+        <span class="muted mono" style="font-size:0.68rem">last heard: ${m.last ? esc(m.last.call) + ' ' + esc(String(m.last.at).replace('T', ' ').slice(0, 16)) + 'Z' : '--'}</span></div>
+      <div style="margin-top:6px;line-height:1.9"><span class="muted mono" style="font-size:0.62rem;text-transform:uppercase;letter-spacing:.05em">Heard today</span> ${heard || '<span class="muted mono" style="font-size:0.7rem">nobody yet</span>'}</div></div>`;
+  }).join('');
+  const sc = hf.scan && hf.scan.now;
+  const chans = c => (c.channels || []).map(x => `<span class="pill">${esc(x.mhz.toFixed(4))}${x.band ? ' ' + esc(x.band) : ''}</span>`).join('');
+  const scan = sc ? `<div class="stat" style="grid-column:1/-1;padding:8px 10px"><div class="k">Radio scanning now (${esc(sc.from)}${sc.until ? '–' + esc(sc.until) : ''} UTC)</div><div style="margin-top:4px">${chans(sc)}</div>
+      ${hf.scan.next ? `<div class="muted mono" style="font-size:0.66rem;margin-top:4px">from ${esc(hf.scan.next.from)} UTC: ${(hf.scan.next.bands || []).map(esc).join(', ')}</div>` : ''}</div>` : '';
+  hfEl.querySelector('.pb').innerHTML = `<div class="stats" style="margin-top:0">${rows}${scan}</div>
+    <div class="muted mono" style="font-size:0.66rem;margin-top:8px">Green: connected to this station. Grey: heard. From LinBPQ's heard list on each modem's port.</div>`;
+}
+
 let busy = false;
 function load() {
   if (busy || document.hidden) return; busy = true;
@@ -178,7 +209,8 @@ function load() {
     $('loading').style.display = 'none';
     if (!d.ok) { $('off').style.display = 'block'; $('off').textContent = d.error || 'Not available.'; $('main').style.display = 'none'; return; }
     $('off').style.display = 'none'; $('main').style.display = 'block';
-    if (!d.sources.length) { $('off').style.display = 'block'; $('off').textContent = 'No modem is shared at the moment.'; }
+    hfPanel(d.hf);
+    if (!d.sources.length && !(d.hf && d.hf.modems && d.hf.modems.length)) { $('off').style.display = 'block'; $('off').textContent = 'No modem is shared at the moment.'; }
     d.sources.forEach(s => {
       const p = panel(s);
       status(p, s, d.monitor);

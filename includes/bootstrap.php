@@ -32,6 +32,11 @@ $CONFIG = null;
 // Try new config.php first
 if (file_exists($configFile)) {
     $CONFIG = require $configFile;
+    // p57: Admin > Settings changes (data/settings-overrides.json) over config.php
+    if (is_array($CONFIG) && is_file(__DIR__ . '/settings-overrides.php')) {
+        require_once __DIR__ . '/settings-overrides.php';
+        $CONFIG = bpq_overrides_apply($CONFIG);
+    }
 }
 // Fall back to old bbs-config.php format
 elseif (file_exists($oldConfigFile)) {

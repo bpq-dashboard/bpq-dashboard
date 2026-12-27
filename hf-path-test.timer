@@ -1,0 +1,10 @@
+[Unit]
+Description=BPQ Dashboard: look for HF path tests due, every 15 minutes
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*-*-* *:04,19,34,49:00
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

@@ -18,6 +18,7 @@
  *   ?action=network_history&days=N          - N-day merged overview (unlimited with MySQL)
  *   ?action=hub_history&id=X&days=N         - N-day hub history (unlimited with MySQL)
  *   ?action=syslog                          - Raw syslog text (backward compat)
+ *   ?action=today                           - Today since 0000 UTC: sessions, hubs active, last hub-to-hub session (public, CORS per config)
  */
 
 // Configuration
@@ -913,6 +914,50 @@ switch ($action) {
                 'month_label' => gmdate('F Y')
             ]
         ]);
+        break;
+
+    case 'today':
+        // v1.6.1-p51: a short public summary of today's network (since 0000 UTC)
+        // for a station web site's TPRFN section: sessions logged, hubs active
+        // out of the hubs configured, and the most recent completed hub-to-hub
+        // session. Callsigns, counts and times only. Readable from another site
+        // when that site is in config.php 'cors' => 'allowed_origins'.
+        header('Content-Type: application/json');
+        header('Cache-Control: public, max-age=60');
+        bpq_cors_headers('GET');
+        if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') { http_response_code(204); exit; }
+        requireSyslog($SYSLOG_PATH);
+        $hubs = getHubsFull($HUBS_CONFIG);
+        $hubIds = array_map('strtoupper', array_keys($hubs));
+        $hubSet = array_flip($hubIds);
+        $parsed = getParsedSyslog($SYSLOG_PATH, array_keys($hubs), $CACHE_DIR, $CACHE_TTL, $BBS_LOG_DIR, $BBS_LOG_HUB);
+        if (!$parsed) { echo json_encode(['ok' => false, 'error' => 'Failed to parse log data']); exit; }
+        $sessions = 0; $active = [];
+        foreach ((array)$parsed['hubConnections'] as $hub => $stations) {
+            $n = array_sum(array_map(fn($x) => (int)($x['count'] ?? 0), (array)$stations));
+            $sessions += $n;
+            if ($n > 0 && isset($hubSet[strtoupper($hub)])) $active[] = strtoupper($hub);
+        }
+        // a hub that does not feed the syslog itself still counts when an active hub had a session with it
+        foreach (array_keys((array)$parsed['hubToHub']) as $k) {
+            foreach (explode('|', (string)$k) as $h) if (isset($hubSet[$h]) && (int)($parsed['hubToHub'][$k]['count'] ?? 0) > 0) $active[] = $h;
+        }
+        $active = array_values(array_unique($active));
+        sort($active);
+        $last = null; $lastSec = -1;
+        foreach ((array)$parsed['stationSessions'] as $key => $list) {
+            [$a, $b] = array_pad(explode('|', (string)$key, 2), 2, '');
+            if (!isset($hubSet[$a], $hubSet[$b])) continue;   // hub-to-hub only
+            foreach ((array)$list as $se) {
+                $sec = syslogTimeToSeconds((string)($se['time'] ?? ''));
+                if ($sec !== null && $sec > $lastSec) { $lastSec = $sec; $last = ['a' => $a, 'b' => $b, 'duration' => $se['duration'] ?? null]; }
+            }
+        }
+        if ($last) $last['at'] = gmdate('Y-m-d') . 'T' . sprintf('%02d:%02d:%02d', intdiv($lastSec, 3600), intdiv($lastSec % 3600, 60), $lastSec % 60) . 'Z';
+        echo json_encode(['ok' => true, 'date' => gmdate('Y-m-d'), 'since' => gmdate('Y-m-d') . 'T00:00:00Z',
+            'sessions' => $sessions, 'hubs_active' => count($active), 'hubs_total' => count($hubIds), 'active_hubs' => $active,
+            'est_messages' => (int)($parsed['estMessages'] ?? 0),   // p52: the map's own estimate (sessions of 446+ bytes, hub-to-hub mirror pairs counted once)
+            'last_hub_session' => $last, 'generated_at' => gmdate('c', (int)($parsed['parsed_at'] ?? time()))]);
         break;
 
     case 'hubs':

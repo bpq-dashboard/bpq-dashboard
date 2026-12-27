@@ -628,7 +628,10 @@
                 ${field('Pause length (hours, 1–168)',             'wd_hours', v('pause_hours', 6), 'number', '6')}
                 ${field('Share restarts within (minutes, 0 = off)', 'wd_batch', v('batch_mins', 90), 'number', '90')}
                 ${field('Never pause (calls, comma-separated)',    'wd_excl',  (v('exclude', []) || []).join(', '), 'text', 'e.g. K7EK, N3MEL')}
+                ${field('Hold after this many pauses in a row (0 = off)', 'wd_hold', v('hold_after', 2), 'number', '2')}
+                ${field('Longest hold (days, 1–30)',               'wd_holdmax', v('hold_max_days', 7), 'number', '7')}
             </div>
+            <div class="stn-note" style="margin-top:8px;"><strong>Hold until heard from:</strong> a partner paused again with no contact since its last pause (2 pauses in a row by default) stays paused until it contacts your BBS: any good session, RF or internet, usually the partner calling you. After the longest hold it is tried again. Saves airtime on a partner that is off the air.</div>
             <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
                 <input type="checkbox" id="wd_notify" ${v('notify', true) ? 'checked' : ''}>
                 <span class="stn-label" style="margin:0">BBS message to the station on every pause and resume</span>
@@ -648,6 +651,8 @@
             batch_mins:  Math.max(0, parseInt(val('wd_batch')) || 0),
             notify:      document.getElementById('wd_notify')?.checked ?? true,
             exclude:     String(val('wd_excl') || '').split(/[\s,;]+/).map(s => s.trim().toUpperCase()).filter(Boolean),
+            hold_after:  Math.max(0, Math.min(10, parseInt(val('wd_hold')) || 0)),
+            hold_max_days: Math.max(1, Math.min(30, parseInt(val('wd_holdmax')) || 7)),
         };
         // Not saved here before and left as shown: send nothing, so config.php stays in charge
         if (!_settings.watchdog && JSON.stringify(w) === _wdInitial) return {};

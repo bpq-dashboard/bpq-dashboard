@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 bpq-vara-daemon.py — WebSocket to BPQ Telnet proxy for VARA HF terminal
-BPQ Dashboard v1.6.1
+BPQ Dashboard v1.6.2
 
 Bridges browser WebSocket connections to BPQ telnet (config.php 'bbs'),
 logging in and attaching to the VARA HF port for keyboard-to-keyboard
@@ -162,8 +162,19 @@ if BPQ_VARA_PORT <= 0:
     BPQ_VARA_PORT = find_vara_port(BPQ32_CFG) or 0
     VARA_PORT_SOURCE = BPQ32_CFG
 if BPQ_VARA_PORT <= 0:
-    _fatal(f"no VARA HF port found in {BPQ32_CFG} (unreadable, or no PORT block "
-           f"with DRIVER=VARA). Set it in config.php: 'vara' => ['bpq_port' => N],")
+    # v1.6.1-p25: a station without VARA HF (VARA FM only, KE4QCM) restarted this
+    # daemon every 10 s for weeks, filling the journal. Say it once and wait for
+    # bpq32.cfg to gain a VARA HF port instead of exiting.
+    sys.stderr.write(f"bpq-vara: no VARA HF port found in {BPQ32_CFG} (unreadable, or no PORT block "
+                     f"with DRIVER=VARA). The VARA HF Terminal is only for VARA HF. Waiting; bpq32.cfg is "
+                     f"checked every 10 minutes. If this station has no VARA HF: sudo systemctl disable --now bpq-vara. "
+                     f"Or set config.php 'vara' => ['bpq_port' => N],\n")
+    sys.stderr.flush()
+    import time as _t
+    while True:
+        _t.sleep(600)
+        if find_vara_port(BPQ32_CFG):
+            os.execv(sys.executable, [sys.executable] + sys.argv)
 
 MAX_SESSIONS = 3
 SESSION_TIMEOUT = 7200       # 2 hour idle timeout

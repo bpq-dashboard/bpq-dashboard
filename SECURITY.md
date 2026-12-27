@@ -101,7 +101,11 @@ internet without both.** In detail:
    you switch on *Also transmit*, which needs the admin login and a
    control-operator confirmation, sends only what the dashboard builds
    (messages, acks, auto-reply, beacon) under the station's APRS callsign,
-   at most 8 frames a minute, and never digipeats or relays.
+   at most 8 frames a minute. It digipeats only if the 🔁 digipeater is
+   switched on (patch 1.6.1-p3; a second confirmation): fill-in WIDE1-1,
+   or WIDE1-1 + WIDE2-N, traced with the station's call, at most 20 a
+   minute, never its own packets, loops, third-party packets or
+   TRACE / RELAY / WIDE3+ paths.
 10. **The public Modems view is off by default** (v1.6.1). Turned on
     (Station → Modems, 🌐 Public view), visitors get the AGW panels' status
     and packet monitors only, through `modems-public-api.php`: no modem
@@ -110,7 +114,42 @@ internet without both.** In detail:
     (`AGWPORT`) can transmit when an application asks, so keep it on the
     station (no firewall opening, no router forward); the dashboard only
     reads it.
-11. **Use different passwords** for the admin login, the BBS sysop account,
+11. **The live status for your own web site is off by default**
+    (patch 1.6.1-p19). Turned on (`config.php 'public_status'`),
+    `public-status.php` answers anyone with: node up or down, modem names
+    with ready / not ready, the scan list's frequencies and bands, the
+    radio's current frequency and whether it is transmitting, and the last
+    few RF sessions (time, call, modem, band, OK / failed). No addresses,
+    ports, passwords, file paths, error texts, message contents, S/N or
+    byte counts. It is built at most once a minute. Other sites may read it
+    from visitors' browsers only if listed in `cors.allowed_origins`.
+    Since patches 1.6.1-p53/p54 it also gives counts only: messages by
+    medium (24 h, 7 days), RF sessions per band, HF airtime hours, when
+    LinBPQ last started, and the number of NWS alerts in force in the
+    states you post for, with when the last weather bulletin went out
+    (never subjects). `network-api.php?action=today` (p51) gives the
+    network map's public summary for the day under the same CORS rule.
+12. **Phone alerts are off by default** (patch 1.6.1-p21). Turned on
+    (`config.php 'notify'`), station-watch sends short messages (names and
+    times, never addresses, ports or passwords) to an ntfy topic. On a
+    public ntfy server the topic name is the only protection: choose one
+    nobody could guess, or use a protected topic with `ntfy_token`. The
+    Maintenance page shows the topic with its middle hidden.
+13. **Admin → Settings never writes config.php** (patch 1.6.1-p57).
+    Changes go to `data/settings-overrides.json` (blocked on the web like
+    all of `data/`; System Audit checks it). Every config reader applies
+    only the settings listed in `includes/settings-schema.php`, and only
+    values that pass their checks, so that file can't set passwords,
+    tokens, the ntfy topic, the database or BBS login, hosts, ports, paths,
+    `security_mode`, `require_web_login` or `cors`. Saving needs the admin
+    login, a same-site request and the page's own header; each save is
+    logged with the admin user name.
+14. **The HF path test transmits only when you say so** (patch 1.6.1-p55).
+    It runs as root (to read linmail.cfg, only its BBSForwarding section),
+    logs in to the node with `bbs.user`/`bbs.pass` and never prints the
+    password. It does nothing until `hf_path_test.enabled`, and only says
+    what it would send until `hf_path_test.live`.
+15. **Use different passwords** for the admin login, the BBS sysop account,
    the database and anything else on the network (Wi-Fi, router). LinBPQ's
    own Telnet logs record login lines; keep them out of the web root.
 

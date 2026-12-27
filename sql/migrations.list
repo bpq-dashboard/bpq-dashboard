@@ -24,3 +24,5 @@ sql/2026-11-18-contacts.sql
 sql/2026-11-18-mail-filters.sql
 sql/2026-11-18-mail-prefs.sql
 sql/2026-11-23-messages-bbs-status.sql
+sql/2026-12-01-contacts-msg-type.sql
+sql/2026-12-15-messages-bbs-at.sql

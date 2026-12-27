@@ -87,6 +87,8 @@ try {
         exit(0);
     }
 
+    // v1.6.1-p14: leave tombstones, so the next full listing doesn't archive them again as new
+    $tombs = msgdb_tombstone_purge($pdo, $where);
     $delStmt = $pdo->prepare(
         "DELETE m FROM bpq_messages m
          LEFT JOIN bpq_msg_folders f ON f.id = m.folder_id
@@ -96,7 +98,7 @@ try {
     $deleted = $delStmt->rowCount();
 
     $finishedAt = date('Y-m-d H:i:s');
-    echo "[$finishedAt] Purged $deleted bulletin(s) ($days-day policy).\n";
+    echo "[$finishedAt] Purged $deleted bulletin(s) ($days-day policy); $tombs tombstone(s) kept so they are not archived again.\n";
     exit(0);
 
 } catch (Throwable $e) {

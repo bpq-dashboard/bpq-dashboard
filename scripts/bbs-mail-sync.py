@@ -275,6 +275,51 @@ def build(row, has_text):
     return msg
 
 
+def same_bid_original(cur, row):
+    """v1.6.1-p13: a message whose BID (in its Message-ID) was already copied
+    in for another archive row with the same sender, recipient, type and
+    subject is that message under a new BBS number. Returns the original's
+    bpq_messages row, or None."""
+    if not READ_COLS[0] or not row['has_text']:
+        return None
+    hdr = split_bbs_text(row['body'] or '')[0]
+    if not re.sub(r'[^A-Za-z0-9_.-]', '', hdr.get('bid', '') or ''):
+        return None
+    cur.execute("SELECT m.id, m.bbs_number FROM bpq_mail_sync s JOIN bpq_messages m ON m.id = s.message_id "
+                "WHERE s.msgid = %s AND s.message_id <> %s AND m.msg_type = %s AND m.from_call = %s "
+                "AND m.to_call = %s AND m.subject = %s ORDER BY m.id LIMIT 1",
+                (message_id(row, hdr), row['id'], row['msg_type'], row['from_call'], row['to_call'], row['subject']))
+    return cur.fetchone()
+
+
+def delivered_before(cur, row):
+    """v1.6.1-p14: this BID was already copied into the mail store for a
+    message whose archive row is gone (removed by the bulletin purge while
+    the BBS still listed it, then archived again as new). Returns True."""
+    if not READ_COLS[0] or not row['has_text']:
+        return False
+    hdr = split_bbs_text(row['body'] or '')[0]
+    if not re.sub(r'[^A-Za-z0-9_.-]', '', hdr.get('bid', '') or ''):
+        return False
+    cur.execute("SELECT 1 FROM bpq_mail_sync s LEFT JOIN bpq_messages m ON m.id = s.message_id "
+                "WHERE s.msgid = %s AND s.message_id <> %s AND m.id IS NULL LIMIT 1",
+                (message_id(row, hdr), row['id']))
+    return cur.fetchone() is not None
+
+
+def merge_into(cur, row, orig):
+    """Fold the new archive row into the original (the same as the dashboard's
+    msgdb_merge_same_bid): the original takes the new number and keeps its
+    copy and state; a kill queued for it is queued again under the new number."""
+    if KILL_TABLE[0]:
+        cur.execute("DELETE FROM bpq_bbs_kills WHERE message_id = %s", (row['id'],))
+    cur.execute("DELETE FROM bpq_messages WHERE id = %s", (row['id'],))
+    cur.execute("UPDATE bpq_messages SET bbs_number = %s WHERE id = %s", (row['bbs_number'], orig['id']))
+    if KILL_TABLE[0]:
+        cur.execute("UPDATE bpq_bbs_kills SET bbs_number = %s, done_at = NULL, result = NULL, tries = 0 "
+                    "WHERE message_id = %s", (row['bbs_number'], orig['id']))
+
+
 def connect():
     if pymysql is None:
         sys.exit('ERROR: python3-pymysql is not installed (apt install python3-pymysql)')
@@ -722,7 +767,7 @@ def main():
     LOG_TO_FILE[0] = True
     st = load_state()
     now = dt.datetime.now()          # first_seen_at is the database's local time
-    done = skipped = waiting = filtered = 0
+    done = skipped = waiting = filtered = same = 0
     hits = {}
     err = None
     filters = load_filters(conn)
@@ -739,6 +784,31 @@ def main():
             has_text = bool(row['has_text'])
             if not has_text and row['first_seen_at'] and (now - row['first_seen_at']).total_seconds() < WAIT_HOURS * 3600:
                 waiting += 1
+                continue
+            orig = same_bid_original(cur, row)
+            if orig:
+                same += 1
+                if args.dry_run:
+                    log(f'would not copy #{row["bbs_number"]} {row["msg_type"]} {row["from_call"]}: same BID as '
+                        f'#{orig["bbs_number"]} already copied in (the BBS renumbered it)')
+                else:
+                    try:
+                        conn.begin()
+                        merge_into(cur, row, orig)
+                        conn.commit()
+                    except Exception as e:
+                        conn.rollback()
+                        err = err or f'#{row["bbs_number"]} same BID merge: {e}'
+                continue
+            if delivered_before(cur, row):
+                same += 1
+                if args.dry_run:
+                    log(f'would not copy #{row["bbs_number"]} {row["msg_type"]} {row["from_call"]}: already copied in '
+                        f'before (purged from the archive, listed again by the BBS)')
+                else:
+                    cur.execute("INSERT IGNORE INTO bpq_mail_sync (message_id, mailbox, msgid, had_text) VALUES (%s, '-', %s, 1)",
+                                (row['id'], message_id(row)))
+                    cur.execute("UPDATE bpq_messages SET is_read = 1 WHERE id = %s", (row['id'],))
                 continue
             box, f_read, f_star, f_hit = apply_filters(filters, row, box)
             if f_hit:
@@ -767,9 +837,10 @@ def main():
                             (row['id'], box, int(has_text)))
             done += 1
 
-    if done or err or args.dry_run:
+    if done or err or same or args.dry_run:
         log(f'{"would copy" if args.dry_run else "copied"} {done}, skipped {skipped} (not to or from {STATION}{" or " + ", ".join(sorted(ACCOUNTS)) if ACCOUNTS else ""}), '
             f'{waiting} waiting for their text' + (f', {filtered} sorted by filters' if filtered else '')
+            + (f', {same} not copied again (same BID as a message already in)' if same else '')
             + (f'; ERROR {err}' if err else ''))
     if hits and not args.dry_run:
         with conn.cursor() as cur:
@@ -797,6 +868,8 @@ def main():
                    'last_error': err, 'user': MAIL_USER})
         if done:
             st['last_copy'] = st['last_run']
+        if same:
+            st['last_same_bid'] = {'at': now.strftime('%Y-%m-%d %H:%M'), 'n': same}
         save_state(st)
     if err:
         sys.exit(1)

@@ -1,6 +1,6 @@
 # BPQ Dashboard
 
-**Version 1.6.1** · A modern web interface for amateur radio packet nodes running LinBPQ / BPQ32
+**Version 1.6.2** · A modern web interface for amateur radio packet nodes running LinBPQ / BPQ32
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 [![Platform: Debian / Ubuntu / Raspberry Pi](https://img.shields.io/badge/platform-Linux-orange.svg)]()
@@ -57,8 +57,9 @@ To get started, download the latest release from this repository's **Releases** 
 - **Database-backed pages** — RF Connections, Traffic and System Logs load 10-15× faster from MariaDB (set up automatically by the installer)
 - **Browser-based file transfer** via YAPP — including a Browse Files mode for clickable downloads
 - **Day/night theme toggle** with light mode on every page
-- **NWS Weather alerts** with nationwide severe weather coverage, and optional automatic bulletins: new Warnings and Watches for your state posted to the BBS (e.g. `WX@GA`) every 5 minutes
+- **NWS Weather alerts** with nationwide severe weather coverage (fetched by the server since p50, so browser blockers can't break it), and optional automatic bulletins: new Warnings and Watches posted to the BBS every 5 minutes, for one state (e.g. `WX@GA`) or by call area (`WX@RN4BBS`, p45), urgent kinds at once and the rest in a twice-daily digest grouped by state (p48) with an hourly changes bulletin between (p46); tornado bulletins withdrawn from your BBS once NWS says they are over, so a late copy is never forwarded (p49)
 - **APRS map** with messaging (inbox kept until deleted, automatic acks, delivery status, optional auto-reply), weather popups, Winlink gateways, your station's info, and an optional beacon that puts the station on aprs.fi
+- **HF APRS over VARA HF** (v1.6.1-p24 to p72, optional) — APRS heard on HF on the map; transmit acks, beacon and messages only on the APRS frequency; *HF reach*: who you heard and which iGates heard you, with the hours 30 m works; phone alerts when the HF beacon isn't going out or isn't heard; messages from the internet passed on to stations heard only on HF; APRS messages to BBS users when mail is waiting for them
 - **Sound modem on AGW** (v1.6.1): stations heard on the radio on the APRS map, a live modem panel and packet monitor, and optional rate-limited sending on RF (messages, acks, auto-reply, beacon)
 - **RF Connections analytics** — band activity heatmaps, propagation scoring, station map
 - **Full BBS message client** with NTS folder, address book, custom folders
@@ -67,6 +68,8 @@ To get started, download the latest release from this repository's **Releases** 
 - **Safe sending** (v1.5.76) — a send interrupted by a dropped connection (an iPad locking its screen) is checked with the server instead of failing, and can't post twice
 - **System Audit** — automated health checks for daemons, certs, security, resources
 - **Connect Watchdog** — pauses a forwarding partner that stops answering; shares LinBPQ restarts and never restarts during a radio session (v1.5.81). System Audit also flags forwarding scripts whose `TIMES` bands leave hours with no forwarding (v1.5.82). Pause length, attempts before a pause and the never-pause list are set in ⚙ Dashboard Settings → Watchdog (v1.5.90)
+- **Phone alerts (optional, v1.6.1-p21/p22)** — the free ntfy app on your phone gets a message when LinBPQ, a modem, the radio, a forwarding partner, the disk or the database has a problem for 10 minutes, and another when it clears. The installer asks; `tools/phone-alerts-setup.sh` turns it on later
+- **Live status for your own web site (optional, v1.6.1-p19, p53, p54)** — `public-status.php` gives your station's home page a short, public-safe summary: node on the air and since when, modems ready, what the radio is scanning, the latest RF sessions, bands worked today, messages sent and received by medium and over the last 7 days, HF airtime this week, and NWS alerts in force where you post weather bulletins. The network map adds `network-api.php?action=today` (p51): today's sessions, estimated messages, hubs active and the latest hub-to-hub session
 - **Nightly station backups (optional, recommended)** — `scripts/bpq-backup-setup.sh` backs up LinBPQ, the databases, the dashboard and the system settings to a separate drive every night (encrypted, with restic) and shows the result on the Maintenance page
 - **RF Connections, redesigned (v1.5.44)** — status strip, headline numbers, partner rows with a 7-day strip, modems and conditions side by side, details in tabs, light and dark
 - **Messages, Traffic, Connects and System Logs, redesigned (v1.5.86–1.5.88)** — the same layout as RF Connections: a status strip, headline cards, partner or station tables with day blocks, tabs and a detail panel for any callsign. Messages counts only messages that really moved, shows the forwarding queue and flags stuck partners, and loads in seconds
@@ -83,19 +86,33 @@ To get started, download the latest release from this repository's **Releases** 
 - **Audio Map** (v1.5.57) — Admin page that draws, from the running system, how each LinBPQ radio port reaches its radio: modem program, shared ALSA device (dmix/dsnoop), sound card with mixer levels, and what keys the transmitter
 - **LinBPQ Status** (v1.5.94) — Admin page: is LinBPQ running and how (systemd, screen), its starts, stops and crashes (segfaults, core dumps) over 30 days, and a live view of its console
 - **Node Debug** (v1.5.95–1.5.96) — Admin page that reads LinBPQ's `NodeDebuglog` for you: restarts and *why* each happened (Connect Watchdog, a backup or other job, a user or root login, a reboot or a crash, with troubleshooting for unknown ones), neighbour links dropped, internet and Winlink server outages, Winlink channel reports, known problems explained, and a live view of today's log
-- **Modems** (v1.5.97; Station menu since v1.6.1, admin login) — each modem's own display without opening the station's desktop, watch-only: VARA HF, flrig and other modem windows as live pictures, Mercury's spectrum and waterfall, Data2G's waterfall, constellation, link and bursts
+- **Modems** (v1.5.97; Station menu since v1.6.1, admin login) — each modem's own display without opening the station's desktop, watch-only: VARA HF, flrig and other modem windows as live pictures, Mercury's spectrum and waterfall, Data2G's waterfall, constellation, link and bursts; since patch 1.6.1-p24–p29 also panels for APRS over VARA HF, each ARDOP port and the open-hf-2800 beta modem
+- **Forwarding Review** (v1.6.1-p15, 7/30/60 days since p28) — Admin page showing what each BBS partner brings: messages each way, how often a connect works, and suggestions for the forwarding
+- **Winlink by RF** (v1.6.1-p30/p32) — an RF Connections tab with the stations that reached Winlink through your gateway over the air: sessions, bytes to and from Winlink, how each came in
+- **VarAC Gateway** (v1.6.1-p35, optional) — N3MEL's BPQ ↔ VarAC VMail Gateway bundled in `tools/varac-gateway` (MIT), with an Admin page for its status, traffic and setup, a Windows package and a Linux service installer
+- **Stalled Mail** (v1.6.1-p36, p37) — Admin page listing personal and NTS messages still undelivered after 15–30 days (waiting to forward, waiting for pickup, held) and why each is stuck: offers to partners and their answers from the BBS logs, the partner linmail.cfg routes it to, the user's last connect; a count on Forwarding Review, and a daily summary by BBS message and phone
+- **White Pages Check** (v1.6.1-p38) — Admin page listing White Pages records that look wrong (a home BBS that is a whole mail address, malformed hierarchy, odd callsigns), those going out in tonight's WP update first; System Audit warns before a bad record is sent
+- **Forwarding Check** (v1.6.1-p42, p50) — Admin page finding routing-list mistakes, connect-script channels outside the automatic-control segments, TIMES gaps when a script has nothing to do, partners that never call in, and a "where would this message go" tracer
+- **Daily sysop report** (v1.6.1-p45) — one private BBS message a day with what needs attention
+- **Bulletin Rejects** (v1.6.1-p47) — Admin page showing which partners already have what you offer them, which route sends it and what to trim, so HF time isn't spent offering duplicates
+- **HF Airtime** (v1.6.1-p50) — Admin page with hours on the air each week, how much moved nothing, and who used it
+- **Partner Link Health** (v1.6.1-p50) — Admin page showing, day by day, whether each forwarding link really gets through, with one-way RF links and failing calls flagged
+- **HF path test** (v1.6.1-p55, optional, transmits) — every 24–36 hours, partners whose connect scripts use NET/ROM or AXIP first get a short HF test connect from the HF part of their own script, inside their TIMES window and the automatic-control segments; results on Partner Link Health, a phone alert after two failures
+- **Visitors** (v1.6.1-p61) — Admin page with page views per day, pages, visitors' towns and countries on a map, and referring sites, from nginx's logs; no IP addresses kept (offline DB-IP location database); can also count a web site hosted elsewhere
+- **Admin → Settings** (v1.6.1-p57) — change 113 dashboard options from the browser, each with a line of plain help, with checks and a log of changes; saved apart from config.php, which (with its passwords) is never written
+- **Station tools** — `tools/support-report.sh` (a masked report to send when asking for help), `tools/modem-compare.py` (VARA HF against Data2G, read-only), `tools/bpq-apps` (optional node commands PROP, HUBS, WX, HEARD and TODAY for Telnet and RF visitors)
 - **HF Channel Quality per modem** (v1.5.96) — RF Connections cards per band for VARA, Data2G and Mercury
 - **White Pages addresses** (v1.5.96) — the To field in BBS Mail and the Email Client suggests any station your BBS knows from LinBPQ's White Pages, with its home BBS
 - **Radio settings for the Yaesu FTdx-3000** (v1.5.60) — on Rig Status, through flrig: live ALC / power / SWR / compression meters, and width, roofing filter, IPO, attenuator, AGC, noise blanker, noise reduction and notch, each with a hint for data use; changes need the sysop password and wait while a modem is transmitting. The card appears only when flrig reports an FTdx-3000
 
-See the [User Guide](BPQ-Dashboard-v1.6.1-User-Guide.pdf) for detailed feature walkthroughs.
+See the [User Guide](BPQ-Dashboard-v1.6.2-User-Guide.pdf) for detailed feature walkthroughs.
 
 ## Quick links
 
 | Document | What it covers |
 |---|---|
-| 📖 **[User Guide](BPQ-Dashboard-v1.6.1-User-Guide.pdf)** | How to use every feature — for sysops, operators, visitors |
-| 🔧 **[Installation & Troubleshooting Manual](BPQ-Dashboard-v1.6.1-Manual.pdf)** | Setting up the dashboard from scratch + diagnosing issues |
+| 📖 **[User Guide](BPQ-Dashboard-v1.6.2-User-Guide.pdf)** | How to use every feature — for sysops, operators, visitors |
+| 🔧 **[Installation & Troubleshooting Manual](BPQ-Dashboard-v1.6.2-Manual.pdf)** | Setting up the dashboard from scratch + diagnosing issues |
 | 🧭 **[Installation guide](USER-MANUAL.md#4-installation--step-by-step)** | Step-by-step install for newcomers, plus manual install and updating |
 | ⚡ **[Phase 1 Deployment Guide](docs/PHASE-1-DEPLOYMENT.md)** | Background on the DB-backed RF Connections (done automatically by `install.sh`) |
 | ⚡ **[Traffic Report Deployment Guide](docs/TRAFFIC-STATS-DEPLOYMENT.md)** | Background on the DB-backed Traffic Report (done automatically by `install.sh`) |
@@ -110,8 +127,8 @@ On the computer that already runs LinBPQ:
 ```bash
 sudo apt update && sudo apt install -y wget unzip
 cd ~
-wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.1.zip
-unzip bpq-dashboard.zip && cd bpq-dashboard-1.6.1
+wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.2.zip
+unzip bpq-dashboard.zip && cd bpq-dashboard-1.6.2
 sudo bash install.sh
 ```
 

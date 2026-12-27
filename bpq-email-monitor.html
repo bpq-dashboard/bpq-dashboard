@@ -21,14 +21,14 @@
   list adds RF Connections' saved partners (station-storage.php).
 -->
 <body data-nav-page="messages">
-<script src="bpq-nav-loader.js?v=2026-11-29-3"></script>
+<script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
 
 <header class="rf-head">
     <div class="rf-wrap rf-head-row">
         <div class="rf-title">
             <div class="rf-title-line">
                 <h1>Messages</h1>
-                <span class="rf-ver">v1.6.1</span>
+                <span class="rf-ver">v1.6.2</span>
             </div>
             <div class="rf-sub">
                 <span id="dateRange">Loading…</span>
@@ -549,7 +549,7 @@
         }
         $('queueRows').innerHTML = qList.length ? qList.map(q => { const p = pmap[q.call] || {}; return '<tr><td><button type="button" class="rf-call" data-partner="' + esc(q.call) + '">' + esc(q.call) + '</button></td><td class="num"><span class="rf-q ' + (p.st === 'bad' ? 'bad' : p.st === 'warn' ? 'warn' : 'on') + '">' + q.msgs + '</span></td><td>' + (p.lastMoved ? esc(fmtTime(p.lastMoved, true)) + ' <span class="rf-muted rf-small">' + ago(p.lastMoved) + '</span>' : '<span class="rf-muted">none in the logs</span>') + '</td><td><span class="rf-note ' + (p.st || '') + '">' + esc(p.note || '') + '</span></td></tr>'; }).join('')
             : '<tr><td colspan="4" class="rf-empty">Nothing waiting: every partner is up to date.</td></tr>';
-        $('queueMore').textContent = 'From the BBS\'s FWD QUEUE command, checked ' + fmtTime(queue.at, true) + ' (asked at most once a minute).';
+        $('queueMore').textContent = 'From the BBS\'s FWD QUEUE command, checked ' + fmtTime(queue.at, true) + ' (this page checks every minute; the BBS is asked at most once a minute).';
     }
 
     function renderClients(tcp) {
@@ -654,6 +654,16 @@
     new MutationObserver(themeLabel).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     loadAll();
     setInterval(loadAll, 5 * 60 * 1000);
+    // p73: the forwarding queue on its own, every minute while the page is in view
+    // (the server asks the BBS at most once a minute, everyone else gets that copy)
+    let qBusy = false;
+    function refreshQueue() {
+        if (qBusy || loading || document.hidden) return;
+        qBusy = true;
+        loadQueue().then(q => { if (!q.error || !queue || queue.error) queue = q; if (data) render(); }).finally(() => { qBusy = false; });
+    }
+    setInterval(refreshQueue, 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshQueue(); });
 })();
 </script>
 </body>

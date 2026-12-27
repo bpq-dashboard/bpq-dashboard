@@ -241,6 +241,10 @@ ANSWER = re.compile(r'(Connected to\s+\S+|Failure with\s+\S+|Busy from\s+\S+|Por
                     r'Error\s*-\s*[^\r\n]+|Invalid (?:port|call)[^\r\n]*|Sorry[^\r\n]*|Not connected[^\r\n]*)', re.I)
 
 
+# v1.6.1-p38: marker the RF Connections path history looks for
+DROPPED = 'dropped by the far end at once'
+
+
 def probe(call, port, show=False):
     """One test connect. Returns (result, seconds or None, detail)."""
     node = Node(show)
@@ -248,14 +252,26 @@ def probe(call, port, show=False):
         node.login()
         node.send(f'C {port} {call}')
         t0 = time.time()
-        txt = node.read(ANSWER.pattern, TIMEOUT)
+        try:
+            txt = node.read(ANSWER.pattern, TIMEOUT)
+        except OSError:
+            # v1.6.1-p38: the far end can answer and hang up at once (KP2L-10,
+            # Dec 2026: its gateway program was down), and LinBPQ then closes
+            # our session. The RF connect worked: say so, not "error".
+            m = re.search(r'Connected to\s+\S+', node.seen, re.I)
+            if m:
+                return 'connected', time.time() - t0, (m.group(0) + ' · ' + DROPPED)[:160]
+            raise
         secs = time.time() - t0
         m = ANSWER.search(txt)
         if not m:
             return 'error', None, f'no answer from the node in {TIMEOUT} s'
         ans = re.sub(r'\s+', ' ', m.group(1)).strip()
         if ans.lower().startswith('connected to'):
-            banner = txt[m.end():] + node.read(None, 5, 2)   # the far end's greeting, for the record
+            try:
+                banner = txt[m.end():] + node.read(None, 5, 2)   # the far end's greeting, for the record
+            except OSError:                                       # p38: hung up straight away
+                return 'connected', secs, (ans + ' · ' + DROPPED)[:160]
             first = next((l.strip() for l in banner.splitlines() if l.strip()), '')
             return 'connected', secs, (ans + (' · ' + first if first else ''))[:160]
         if ans.lower().startswith('failure with'):

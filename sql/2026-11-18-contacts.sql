@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS bpq_contacts (
     last_name     VARCHAR(60)   NOT NULL DEFAULT '',
     nickname      VARCHAR(60)   NOT NULL DEFAULT '',
     address       VARCHAR(120)  NOT NULL DEFAULT '',
+    msg_type      CHAR(1)       NOT NULL DEFAULT '',             -- v1.6.1-p10: P | B | T | '' (as Write says)
     email         VARCHAR(120)  NOT NULL DEFAULT '',
     phone         VARCHAR(40)   NOT NULL DEFAULT '',
     grid          VARCHAR(10)   NOT NULL DEFAULT '',

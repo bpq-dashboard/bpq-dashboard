@@ -23,6 +23,19 @@ function bpq_ab_ready(PDO $pdo): bool
     return (int)$pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bpq_contacts'")->fetchColumn() > 0;
 }
 
+/** v1.6.1-p10 (asked by N3MEL): a contact's message type (P / B / T, '' = as the
+ *  Write window says). Adds the column when it's missing (the patch does too). */
+function bpq_ab_has_type(PDO $pdo): bool
+{
+    static $has = null;
+    if ($has !== null) return $has;
+    $q = "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'bpq_contacts' AND COLUMN_NAME = 'msg_type'";
+    if ((int)$pdo->query($q)->fetchColumn() > 0) return $has = true;
+    try { $pdo->exec("ALTER TABLE bpq_contacts ADD COLUMN msg_type CHAR(1) NOT NULL DEFAULT '' AFTER address"); }
+    catch (Throwable $e) { return $has = false; }
+    return $has = (int)$pdo->query($q)->fetchColumn() > 0;
+}
+
 function bpq_ab_clean(array $c): array
 {
     $out = [];
@@ -37,12 +50,18 @@ function bpq_ab_clean(array $c): array
     $out['starred'] = !empty($c['starred']) ? 1 : 0;
     $out['kind'] = ($c['kind'] ?? 'contact') === 'list' ? 'list' : 'contact';
     $out['book'] = ($c['book'] ?? 'personal') === 'collected' ? 'collected' : 'personal';
+    $t = strtoupper(substr((string)($c['msg_type'] ?? ''), 0, 1));
+    $out['msg_type'] = in_array($t, ['P', 'B', 'T'], true) ? $t : '';
     $m = array_values(array_unique(array_filter(array_map('intval', (array)($c['members'] ?? [])), fn($x) => $x > 0)));
     $out['members'] = $out['kind'] === 'list' ? json_encode($m) : null;
     if ($out['kind'] === 'contact') {
         if ($out['callsign'] === '' && preg_match('/^([A-Z0-9\/-]+)@/', $out['address'], $mm)) $out['callsign'] = $mm[1];
-        if ($out['callsign'] === '') throw new RuntimeException('A contact needs a callsign');
-        if (!preg_match('/^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}(-\d{1,2})?$|^[A-Z0-9\/-]{3,12}$/', $out['callsign'])) throw new RuntimeException('That doesn\'t look like a callsign');
+        if ($out['callsign'] === '') throw new RuntimeException($out['msg_type'] === 'B' ? 'A bulletin address needs its group, e.g. PKTNET (as in PKTNET@USA)' : 'A contact needs a callsign');
+        if ($out['msg_type'] === 'B') {
+            // a bulletin address: group@area (PKTNET@USA, WX@ALLUS); the group is 1-6 letters/digits
+            if (!preg_match('/^[A-Z0-9]{1,6}$/', $out['callsign'])) throw new RuntimeException('A bulletin group is 1 to 6 letters or digits, e.g. PKTNET or WX');
+            if (!preg_match('/^[A-Z0-9]{1,6}@[A-Z0-9.#-]+$/', $out['address'] === '' ? '' : $out['address'])) throw new RuntimeException('A bulletin address is GROUP@AREA, e.g. PKTNET@USA or WX@ALLUS');
+        } elseif (!preg_match('/^[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,4}(-\d{1,2})?$|^[A-Z0-9\/-]{3,12}$/', $out['callsign'])) throw new RuntimeException('That doesn\'t look like a callsign');
         if ($out['address'] === '') $out['address'] = $out['callsign'];
         if (!preg_match('/^[A-Z0-9\/-]+(@[A-Z0-9.#-]+)?$/', $out['address'])) throw new RuntimeException('BBS address: CALL or CALL@BBS.#REGION.ST.USA.NOAM');
         if ($out['email'] !== '' && !filter_var($out['email'], FILTER_VALIDATE_EMAIL)) throw new RuntimeException('That email address isn\'t valid');
@@ -60,6 +79,7 @@ function bpq_ab_row(array $r): array
         'nickname' => $r['nickname'], 'address' => $r['address'], 'email' => $r['email'], 'phone' => $r['phone'],
         'grid' => $r['grid'], 'location' => $r['location'], 'notes' => (string)$r['notes'],
         'members' => $r['kind'] === 'list' ? (json_decode((string)$r['members'], true) ?: []) : [],
+        'msg_type' => (string)($r['msg_type'] ?? ''),
         'starred' => (bool)$r['starred'], 'use_count' => (int)$r['use_count'],
         'last_used_at' => $r['last_used_at'], 'created_at' => $r['created_at'],
     ];
@@ -97,6 +117,7 @@ function bpq_contacts_action(string $method, string $action, ?array $input): boo
             $c = bpq_ab_clean((array)($input['contact'] ?? []));
             $id = (int)($input['contact']['id'] ?? 0);
             $cols = array_merge(array_keys(BPQ_AB_FIELDS), ['notes', 'starred', 'kind', 'book', 'members']);
+            if (bpq_ab_has_type($pdo)) $cols[] = 'msg_type';
             if ($id > 0) {
                 $set = implode(', ', array_map(fn($k) => "`$k` = ?", $cols));
                 tprfn_execute($pdo, "UPDATE bpq_contacts SET $set WHERE id = ?", array_merge(array_map(fn($k) => $c[$k], $cols), [$id]));

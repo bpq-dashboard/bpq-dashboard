@@ -49,9 +49,14 @@ if (is_file(__DIR__ . '/tprfn-db.php')) {
         $accounts = array_values(array_unique(array_diff($accounts, $mine)));
         if ($has('bpq_messages')) {
             // base call of to_call (before any @, without -SSID)
-            $rows = $pdo->query("SELECT UPPER(SUBSTRING_INDEX(to_call, '@', 1)) AS t, COUNT(*) AS n
-                                   FROM bpq_messages
-                                  WHERE msg_type = 'P' AND is_read = 0 AND killed_on_bbs_at IS NULL
+            // v1.6.1-p9: mail deleted in BBS Mail (in Trash, or Trash emptied and
+            // waiting to be killed on the BBS) or soft-deleted here isn't counted
+            $sync = $has('bpq_mail_sync');
+            $rows = $pdo->query("SELECT UPPER(SUBSTRING_INDEX(m.to_call, '@', 1)) AS t, COUNT(*) AS n
+                                   FROM bpq_messages m"
+                               . ($sync ? " LEFT JOIN bpq_mail_sync s ON s.message_id = m.id" : "") . "
+                                  WHERE m.msg_type = 'P' AND m.is_read = 0 AND m.killed_on_bbs_at IS NULL AND m.is_archived = 1"
+                               . ($sync ? " AND (s.mailbox IS NULL OR s.mailbox NOT IN ('Trash', '(killed)', '(gone)'))" : "") . "
                                GROUP BY t")->fetchAll(PDO::FETCH_ASSOC);
             $mineN = 0; $acc = [];
             foreach ($rows as $r) {

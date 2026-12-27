@@ -2,7 +2,7 @@
 # =============================================================================
 # bpq-modem-relay.py — watch-only relay for the modems' own monitors (v1.5.97)
 #
-# Admin > Modems shows Mercury's waterfall and Data2G's monitor without
+# Station > Modems shows Mercury's waterfall and Data2G's monitor without
 # opening the station's desktop. Both modems serve their monitor over a
 # WebSocket that ALSO takes commands (Mercury: audio, PTT, TX level; Data2G:
 # abort, monitor, settings), so the browser is never connected to them.

@@ -6,6 +6,8 @@
  *   GET  ?action=whoami           the admin login name of this request
  *   GET  ?action=version_status   installed dashboard version vs the newest GitHub release
  *   GET  ?action=forms_status     installed PKTNET forms vs the author's latest
+ *   GET  ?action=notify_status    phone alerts (ntfy): settings (topic hidden) and the last checks (p21)
+ *   POST ?action=notify_test      send a test message to the phone (p21)
  *   POST ?action=forms_update     download the latest forms and swap them in
  *   POST ?action=forms_undo       put the previous copy back
  *   POST ?action=admin_password   change the logged-in admin's password
@@ -255,6 +257,31 @@ case 'admin_password':
     }
     if (function_exists('dashboardLog')) dashboardLog('info', "admin password changed for $user");
     out(['ok' => true, 'message' => "Password changed for $user. Your browser will ask you to log in again with the new password."]);
+
+case 'notify_status':   // v1.6.1-p21: phone alerts (ntfy) settings and the last checks
+    require_once dirname(__DIR__) . '/includes/notify.php';
+    $ns = bpq_notify_settings();
+    $sf = dirname(__DIR__) . '/cache/station-watch.json';
+    $st = is_readable($sf) ? (json_decode((string)@file_get_contents($sf), true) ?: []) : [];
+    $timer = trim((string)@shell_exec('systemctl is-active station-watch.timer 2>/dev/null')) ?: 'unknown';
+    $rows = [];
+    foreach ((array)($st['checks'] ?? []) as $k => $c) {
+        $rows[] = ['check' => (string)$k, 'bad' => $c['bad'] ?? null, 'title' => (string)($c['title'] ?? ''),
+                   'detail' => (string)($c['detail'] ?? ''), 'since' => isset($c['since']) ? gmdate('Y-m-d\TH:i:s\Z', (int)$c['since']) : null,
+                   'notified' => !empty($c['notified'])];
+    }
+    out(['ok' => true, 'enabled' => $ns['enabled'], 'server' => $ns['server'],
+         'topic' => $ns['topic'] !== '' ? bpq_notify_topic_hint($ns['topic']) : '', 'token' => $ns['token'] !== '',
+         'watch' => $ns['watch'], 'grace' => $ns['grace'], 'timer' => $timer,
+         'updated_at' => $st['updated_at'] ?? null, 'checks' => $rows]);
+
+case 'notify_test':     // v1.6.1-p21: send a test message to the phone
+    if ($method !== 'POST') fail('POST only', 405);
+    require_once dirname(__DIR__) . '/includes/notify.php';
+    $call = strtoupper(trim((string)(bpq_config_section('station')['callsign'] ?? ''))) ?: 'Station';
+    $r = bpq_notify_send("$call: test from BPQ Dashboard", 'Phone alerts work. Sent from the Maintenance page by ' . (bpq_web_login_user() ?: 'the admin') . '.', 3, ['white_check_mark']);
+    if (function_exists('dashboardLog')) dashboardLog('info', 'phone alert test: ' . ($r['ok'] ? 'sent' : $r['error']));
+    out($r['ok'] ? ['ok' => true, 'message' => 'Sent. It should reach your phone within a few seconds.'] : ['ok' => false, 'error' => $r['error']]);
 
 case 'backup_status':   // v1.5.42
     require_once dirname(__DIR__) . '/includes/station-config.php';

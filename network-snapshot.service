@@ -1,0 +1,13 @@
+[Unit]
+Description=BPQ Dashboard: picture of the TPRFN network map for a home page
+After=network.target
+
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php /var/www/bpq-dashboard/scripts/network-snapshot.php --quiet
+TimeoutStartSec=600
+Nice=10
+StandardOutput=journal
+StandardError=journal

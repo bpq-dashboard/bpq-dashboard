@@ -241,7 +241,7 @@ if ($host !== '' && preg_match('/^[A-Za-z0-9.-]+$/', $host) && trim(sh_quiet('co
     $port = $https ? 443 : 80;
     $base = ($https ? 'https' : 'http') . "://$host";
     $mustLogin = ['/admin/system-audit-api.php', '/install-check.php', '/health-check.php'];
-    $mustDeny  = ['/config.php', '/db-config.php', '/data/partners.json', '/includes/bootstrap.php'];
+    $mustDeny  = ['/config.php', '/db-config.php', '/data/partners.json', '/data/settings-overrides.json', '/data/visitors.json', '/includes/bootstrap.php'];   // p57: Settings overrides; p61: visitors
     $open = []; $leak = []; $tested = 0;
     foreach (array_merge($mustLogin, $mustDeny) as $path) {
         if (in_array($path, $mustDeny, true) && !file_exists($WEB_ROOT . $path)) continue;
@@ -815,6 +815,12 @@ foreach ($daemons as [$u, $what, $hb, $maxAge, $optional]) {
         }
         continue;
     }
+    // v1.6.1-p29: running now but not enabled = gone after the next reboot (N3MEL's bpq-aprs, 2026-12-10)
+    if ($en !== 'enabled' && $en !== 'static' && $en !== 'alias') {
+        $findings[] = finding("svc-$u-boot",'application','warn',"$u won't start after a reboot",
+            "$u.service is running now but $en, so after the computer restarts $what stays off until someone starts it by hand.",
+            "sudo systemctl enable $u");
+    }
     if ($hb === null) {
         $findings[] = finding("svc-$u",'application','ok',"$u is running", 'Runs ' . $what . '.');
         continue;
@@ -879,24 +885,48 @@ if (!empty($agwSet['enabled'])) {
     }
 }
 
-// v1.5.98: Admin > Modems' relay is started on request by its socket unit;
+// v1.6.1-p24: VARA HF's KISS port (Station > Modems > VARA HF APRS), read and
+// optionally transmitted through by bpq-aprs (scripts/kiss_listener.py -> cache/kiss-hf)
+$hfSet = bpq_config_section('kiss_hf');
+$hfPage = json_decode((string)@file_get_contents($WEB_ROOT . '/data/kiss-hf-settings.json'), true);
+if (is_array($hfPage)) foreach (['enabled', 'host', 'port', 'tx'] as $k) if (array_key_exists($k, $hfPage)) $hfSet[$k] = $hfPage[$k];
+if (!empty($hfSet['enabled'])) {
+    $hs = json_decode((string)@file_get_contents("$CACHE_DIR/kiss-hf/status.json"), true);
+    $where = ($hfSet['host'] ?? '127.0.0.1') . ':' . (int)($hfSet['port'] ?? 8100);
+    if (!is_array($hs) || ($hs['ts'] ?? 0) < time() - 120) {
+        $findings[] = finding('kiss-hf','application','warn','VARA HF APRS (KISS): no status',
+            "The VARA HF KISS link is switched on ($where) but the APRS service hasn't reported on it for a while; it runs the link.",
+            'sudo systemctl restart bpq-aprs; sudo journalctl -u bpq-aprs -n 20 --no-pager | grep "VARA HF"');
+    } elseif (($hs['state'] ?? '') !== 'connected') {
+        $findings[] = finding('kiss-hf','application','warn','VARA HF APRS (KISS) not connected',
+            "Can't reach VARA HF's KISS port at $where: " . ($hs['error'] ?? 'not connected') . '.',
+            'VARA HF: Settings > VARA Setup > KISS Interface ticked, same port; close PinPoint / APRSIS32 (one program at a time); Installation Manual §10.25.');
+    } else {
+        $txOn = !empty($hfSet['tx']['enabled']);
+        $findings[] = finding('kiss-hf','application', (int)($hs['held_dropped'] ?? 0) > 10 ? 'warn' : 'ok', 'VARA HF APRS (KISS) connected',
+            "Connected to $where, " . (int)($hs['frames'] ?? 0) . ' frames heard since ' . (isset($hs['since']) ? gmdate('H:i', (int)$hs['since']) . 'Z' : '?') . '. '
+            . ($txOn ? 'Transmit ON as ' . ($hs['tx']['call'] ?? '?') . ', ' . (int)($hs['tx_sent'] ?? 0) . ' sent, held for LinBPQ ' . (int)($hs['held'] ?? 0) . ' times, ' . (int)($hs['held_dropped'] ?? 0) . ' dropped as too late.' : 'Listen only.'));
+    }
+}
+
+// v1.5.98: Station > Modems' relay is started on request by its socket unit;
 // the service being stopped is normal (it exits after 10 idle minutes).
 [$sInst, $sAct, $sEn] = unit_state('bpq-modem-relay.socket');
 [$rInst, $rAct] = unit_state('bpq-modem-relay.service');
 if (!$sInst) {
     $findings[] = finding('svc-bpq-modem-relay','application','info','bpq-modem-relay.socket not installed',
-        "Admin > Modems can't show Mercury's or Data2G's monitor without it (modem window pictures still work). update.sh installs it.",
+        "Station > Modems can't show Mercury's or Data2G's monitor without it (modem window pictures still work). update.sh installs it.",
         "sudo sed 's|/var/www/bpq-dashboard|$WEB_ROOT|g' $WEB_ROOT/bpq-modem-relay.service | sudo tee /etc/systemd/system/bpq-modem-relay.service >/dev/null && sudo cp $WEB_ROOT/bpq-modem-relay.socket /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now bpq-modem-relay.socket");
 } elseif ($sAct !== 'active') {
     $findings[] = finding('svc-bpq-modem-relay','application', $sEn === 'enabled' ? 'warn' : 'info', "bpq-modem-relay.socket is $sAct",
-        "Nothing is listening on 127.0.0.1:8769, so Admin > Modems can't show Mercury's or Data2G's monitor.",
+        "Nothing is listening on 127.0.0.1:8769, so Station > Modems can't show Mercury's or Data2G's monitor.",
         'sudo systemctl enable --now bpq-modem-relay.socket; sudo journalctl -u bpq-modem-relay -n 20 --no-pager');
 } else {
     $findings[] = finding('svc-bpq-modem-relay','application','ok','bpq-modem-relay ready',
-        'Listening on 127.0.0.1:8769 for Admin > Modems; the relay itself is ' . ($rAct === 'active' ? 'running (the page is or was just open).' : 'stopped until the page is opened.'));
+        'Listening on 127.0.0.1:8769 for Station > Modems; the relay itself is ' . ($rAct === 'active' ? 'running (the page is or was just open).' : 'stopped until the page is opened.'));
 }
 
-// v1.5.99: Admin > Modems' window pictures, on a station with a desktop
+// v1.5.99: Station > Modems' window pictures, on a station with a desktop
 $xDesk = false;
 foreach ((array)@scandir('/proc') as $pid) {
     if (ctype_digit((string)$pid) && in_array(trim((string)@file_get_contents("/proc/$pid/comm")), ['Xtigervnc', 'Xvnc', 'Xorg'], true)) { $xDesk = true; break; }
@@ -964,6 +994,67 @@ if (!empty($nwsAuto['enabled'])) {
             $findings[] = finding('timer-nws-auto-post','application','ok','nws-auto-post.timer active', ucfirst($what) . '. Last run: ' . ($last ?: 'not yet') . '.');
         }
     }
+}
+
+// v1.6.1-p21: phone alerts (config.php notify): the timer must run, and the topic be usable
+$notifyCfg = (array)($cfg['notify'] ?? []);
+if (!empty($notifyCfg['enabled'])) {
+    $topic = trim((string)($notifyCfg['ntfy_topic'] ?? ''));
+    [$inst, $act] = unit_state('station-watch.timer');
+    if (!preg_match('/^[A-Za-z0-9_-]{1,64}$/', $topic)) {
+        $findings[] = finding('timer-station-watch','application','warn','Phone alerts: no usable ntfy topic',
+            "config.php notify is enabled but 'ntfy_topic' is empty or holds characters other than letters, digits, - and _, so nothing can be sent.",
+            "Set 'ntfy_topic' => 'BPQ-Dashboard-YOURCALL-x7f3q9' (a name nobody could guess) in config.php 'notify'.");
+    } elseif (!$inst) {
+        $findings[] = finding('timer-station-watch','application','warn','station-watch.timer not installed',
+            'Phone alerts are switched on in config.php, but nothing checks the station.',
+            "sudo sed 's|/var/www/bpq-dashboard|$WEB_ROOT|g' $WEB_ROOT/station-watch.service | sudo tee /etc/systemd/system/station-watch.service >/dev/null && sudo cp $WEB_ROOT/station-watch.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now station-watch.timer");
+    } elseif ($act !== 'active') {
+        $findings[] = finding('timer-station-watch','application','warn',"station-watch.timer is $act", 'Installed but not running: no phone alerts are sent.', 'sudo systemctl enable --now station-watch.timer');
+    } else {
+        $res = sh_quiet('systemctl show station-watch.service -p Result --value');
+        $findings[] = $res !== '' && $res !== 'success'
+            ? finding('timer-station-watch','application','warn',"station-watch: last run failed ($res)", 'Phone alerts may not be sent.', 'sudo journalctl -u station-watch.service -n 20 --no-pager')
+            : finding('timer-station-watch','application','ok','Phone alerts on (station-watch.timer active)', 'Checks the station every 2 minutes; Maintenance → Phone alerts shows the checks and sends a test.');
+    }
+}
+
+// p61: visitor counting (Admin > Visitors): its timer must run
+if (((array)($cfg['visitor_stats'] ?? []))['enabled'] ?? true) {
+    [$inst, $act] = unit_state('visitor-stats.timer');
+    if (!$inst) {
+        $findings[] = finding('timer-visitor-stats','application','info','visitor-stats.timer not installed',
+            'Admin → Visitors stays empty until it runs (it reads nginx\'s logs every 10 minutes; no IP addresses are kept).',
+            "sudo sed 's|/var/www/bpq-dashboard|$WEB_ROOT|g' $WEB_ROOT/visitor-stats.service | sudo tee /etc/systemd/system/visitor-stats.service >/dev/null && sudo cp $WEB_ROOT/visitor-stats.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now visitor-stats.timer");
+    } elseif ($act !== 'active') {
+        $findings[] = finding('timer-visitor-stats','application','warn',"visitor-stats.timer is $act", 'Installed but not running: Admin → Visitors is not being updated.', 'sudo systemctl enable --now visitor-stats.timer');
+    } else {
+        $findings[] = finding('timer-visitor-stats','application','ok','Visitor counting on (visitor-stats.timer active)', 'Admin → Visitors; status: sudo python3 ' . $WEB_ROOT . '/scripts/visitor-stats.py --status');
+    }
+}
+
+// p58: HF path test (config.php or Admin > Settings hf_path_test): its timer must run
+$hptCfg = (array)($cfg['hf_path_test'] ?? []);
+if (!empty($hptCfg['enabled'])) {
+    [$inst, $act] = unit_state('hf-path-test.timer');
+    $mode = !empty($hptCfg['live']) ? 'live (transmits)' : 'watch only';
+    if (!$inst) {
+        $findings[] = finding('timer-hf-path-test','application','warn','hf-path-test.timer not installed',
+            "The HF path test is switched on ($mode), but nothing runs it.",
+            "sudo sed 's|/var/www/bpq-dashboard|$WEB_ROOT|g' $WEB_ROOT/hf-path-test.service | sudo tee /etc/systemd/system/hf-path-test.service >/dev/null && sudo cp $WEB_ROOT/hf-path-test.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now hf-path-test.timer");
+    } elseif ($act !== 'active') {
+        $findings[] = finding('timer-hf-path-test','application','warn',"hf-path-test.timer is $act", "Installed but not running: no HF path tests ($mode).", 'sudo systemctl enable --now hf-path-test.timer');
+    } else {
+        $findings[] = finding('timer-hf-path-test','application','ok',"HF path test on, $mode (hf-path-test.timer active)", 'Results on Admin → Partner Link Health; plan: sudo python3 ' . $WEB_ROOT . '/scripts/hf-path-test.py --list');
+    }
+}
+
+// p58: Admin > Settings saves into data/; the web server must be able to write there
+if (is_file("$WEB_ROOT/admin/settings.php") && !is_writable("$WEB_ROOT/data")) {
+    $who = function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? 'www-data') : 'www-data';
+    $findings[] = finding('settings-data-writable','application','warn','Admin → Settings cannot save',
+        "The web server ($who) can't write to $WEB_ROOT/data, where Settings keeps its changes (settings-overrides.json).",
+        "sudo chown $who $WEB_ROOT/data");
 }
 
 // v1.5.19: VARA HF log downloaded from the TPRFN server (config.php vara_remote)
@@ -1078,7 +1169,7 @@ if (is_readable($wdFile) && is_array($wd = json_decode((string)@file_get_content
     $age = time() - (strtotime((string)($wd['updated_at'] ?? '')) ?: 0);
     $paused = $missing = [];
     foreach ((array)$wd['partners'] as $blk => $p) {
-        if (!empty($p['paused'])) $paused[] = $blk . ' until ' . str_replace('T', ' ', substr((string)($p['resume_at'] ?? ''), 0, 16)) . ' UTC';
+        if (!empty($p['paused'])) $paused[] = $blk . (!empty($p['held']) ? ' until it calls in' : ' until ' . str_replace('T', ' ', substr((string)($p['resume_at'] ?? ''), 0, 16)) . ' UTC');
         if (($p['status'] ?? '') === 'not_in_linmail') $missing[] = (string)($p['call'] ?? $blk);
     }
     if ($age > 1800) {
@@ -1308,6 +1399,36 @@ if (!empty($dst['enabled'])) {
 
 // v1.5.67: BBS mail store for mail apps (optional, tools/bbs-mail-setup.sh)
 $bmConf = '/etc/dovecot/conf.d/99-bpq-dashboard.conf';
+// v1.6.1-p38: White Pages records that look wrong, above all those going out tonight
+if (is_file($WEB_ROOT . '/includes/wp-check.php')) {
+    require_once $WEB_ROOT . '/includes/wp-check.php';
+    $wp = wp_check();
+    if ($wp['ok']) {
+        $wc = $wp['counts'];
+        $bad = $wc['error'] + $wc['warn'];
+        $findings[] = finding('wp-records', 'application', $wc['pending_bad'] ? 'warn' : ($bad ? 'info' : 'ok'),
+            $bad ? "White Pages: $bad record" . ($bad === 1 ? '' : 's') . ' look wrong' . ($wc['pending_bad'] ? ', ' . $wc['pending_bad'] . ' going out in the next WP update' : '')
+                 : 'White Pages records look right',
+            $wp['total'] . ' records checked (' . $wp['pending'] . ' changed, to go out in the next nightly WP update): '
+            . $wc['error'] . ' errors, ' . $wc['warn'] . ' warnings. A bad record your BBS sends is passed on to every forwarding partner.',
+            $bad ? 'Admin → White Pages Check lists them; fix them in BPQ\'s web Mail Mgmt → White Pages.' : '');
+    }
+}
+// v1.6.1-p42: the forwarding set-up (routing-list typos, out-of-segment channels, partners that never call in)
+if (is_file($WEB_ROOT . '/includes/forwarding-check.php')) {
+    require_once $WEB_ROOT . '/includes/forwarding-check.php';
+    $fc = fc_check();
+    if ($fc['ok']) {
+        $fcc = $fc['counts'];
+        $errs = array_values(array_filter($fc['findings'], fn($x) => $x['level'] === 'error'));
+        $findings[] = finding('forwarding-config', 'application', $fcc['error'] ? 'warn' : ($fcc['warn'] ? 'info' : 'ok'),
+            $fcc['error'] ? 'Forwarding set-up: ' . $fcc['error'] . ' error' . ($fcc['error'] === 1 ? '' : 's')
+                : ($fcc['warn'] ? 'Forwarding set-up: ' . $fcc['warn'] . ' warning' . ($fcc['warn'] === 1 ? '' : 's') : 'Forwarding set-up looks right'),
+            'From the Forwarding Review of ' . $fc['generated_at'] . ': ' . $fcc['error'] . ' errors, ' . $fcc['warn'] . ' warnings, ' . $fcc['info'] . ' notes.'
+            . ($errs ? ' First: ' . $errs[0]['partner'] . ': ' . $errs[0]['what'] : ''),
+            ($fcc['error'] || $fcc['warn']) ? 'Admin → Forwarding Check lists them with what to do.' : '');
+    }
+}
 if (@file_exists($bmConf)) {
     $bmSetup = "sudo bash $WEB_ROOT/tools/bbs-mail-setup.sh";
     $dvUp = sh_quiet('systemctl is-active dovecot') === 'active';
@@ -1327,6 +1448,19 @@ if (@file_exists($bmConf)) {
         . ($secOk ? '; Email Client can read it' : "; the Email Client's Mail store view has no login yet (run $bmSetup again)") . '.',
         $okAll ? '' : (!$dvUp ? 'sudo systemctl restart dovecot; sudo journalctl -u dovecot -n 30'
                      : "$bmSetup --status; journalctl -u bbs-mail-sync -n 20"));
+    // v1.6.1-p13: the BBS renumbered its messages (matched to the originals, not delivered again)
+    $lsRn = (json_decode((string)@file_get_contents($CACHE_DIR . '/message-bodies-listing.json'), true) ?: [])['last_renumber'] ?? null;
+    $bmRn = $bmSt['last_same_bid'] ?? null;
+    $rnAt = max((string)($lsRn['at'] ?? ''), (string)($bmRn['at'] ?? ''));
+    if ($rnAt !== '' && strtotime($rnAt) > time() - 14 * 86400) {
+        $findings[] = finding('bbs-renumber', 'application', 'info',
+            'BBS renumbered its messages (' . $rnAt . ')',
+            'BPQ\'s housekeeping gave messages new numbers (it does this when numbers reach MaxMsgno in linmail.cfg). '
+            . (int)($lsRn['total'] ?? $lsRn['n'] ?? 0) . ' matched to the messages already here by the dashboard'
+            . ($bmRn ? ', ' . (int)$bmRn['n'] . ' held back by the mail store copier' : '')
+            . ': nothing was delivered again, read and deleted mail stays that way.',
+            'Nothing to do. If old mail did come back as new, run: sudo python3 ' . $WEB_ROOT . '/tools/fix-renumbered-mail.py');
+    }
     // v1.5.70: kills waiting from the mail store's Trash (message-bodies.timer does them)
     if (!empty($pdo)) {
         try {

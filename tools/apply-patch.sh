@@ -5,7 +5,8 @@
 #  A patch folder holds:
 #     PATCH            NAME=..., FOR=<version it applies to>, ABOUT=..., AFTER=...
 #     files/...        the corrected files, at their place in the dashboard folder
-#                      (JavaScript as NAME.js.txt, so mail services accept the zip)
+#                      (JavaScript as NAME.js.txt and Windows batch files as NAME.bat.txt,
+#                       so mail services accept the zip)
 #     MD5SUMS          md5 of every file under files/
 #     apply-patch.sh   this script
 #
@@ -47,7 +48,9 @@ source "$HERE/PATCH"
 
 if [[ -z "$WEB_ROOT" ]]; then
     CANDS=()
-    for d in /var/www/*/; do d=${d%/}; [[ -f "$d/VERSION" && -f "$d/bpq-nav-loader.js" ]] && CANDS+=("$d"); done
+    for d in /var/www/*/; do d=${d%/}
+        case "${d##*/}" in *.backup-*|*.bak|*.bak-*|*.old|*.orig) continue ;; esac   # update.sh's backups
+        [[ -f "$d/VERSION" && -f "$d/bpq-nav-loader.js" ]] && CANDS+=("$d"); done
     (( ${#CANDS[@]} == 1 )) || die "found ${#CANDS[@]} dashboards (${CANDS[*]:-none}); choose one with --web-root DIR"
     WEB_ROOT=${CANDS[0]}
 fi
@@ -79,6 +82,8 @@ mapfile -t FILES < <(cd "$HERE/files" && find . -type f | sed 's#^\./##' | sort)
 for src in "${FILES[@]}"; do
     # JavaScript travels as NAME.js.txt: Gmail refuses a .zip holding .js files
     f=${src%.js.txt}; [[ "$f" != "$src" ]] && f="$f.js"
+    # likewise Windows batch files travel as NAME.bat.txt
+    [[ "$f" == "$src" ]] && { f=${src%.bat.txt}; [[ "$f" != "$src" ]] && f="$f.bat"; }
     live="$WEB_ROOT/$f"
     if [[ -e "$live" ]]; then
         mkdir -p "$BK/files/$(dirname "$f")"; cp -p "$live" "$BK/files/$f"
@@ -100,6 +105,33 @@ for src in "${FILES[@]}"; do
         fi
     fi
 done
+# The VarAC Gateway Windows package is not shipped inside patches (mail filters
+# refuse a zip inside a zip holding .bat files); build it here from the files.
+GW="$WEB_ROOT/tools/varac-gateway"
+if [[ -d "$GW/gateway" && ! -f "$HERE/files/tools/varac-gateway/BPQ_VarAC-Gateway-windows.zip" ]] \
+   && ls "$HERE/files/tools/varac-gateway/gateway" >/dev/null 2>&1; then
+    [[ -f "$GW/BPQ_VarAC-Gateway-windows.zip" ]] || echo "rm -f '$GW/BPQ_VarAC-Gateway-windows.zip'" >> "$BK/restore.sh"
+    if python3 - "$GW" <<'PYZIP'
+import os, sys, zipfile
+gw = sys.argv[1]; src = os.path.join(gw, "gateway"); out = os.path.join(gw, "BPQ_VarAC-Gateway-windows.zip")
+names = ["setup-gateway.bat", "start-gateway.bat", "bpqvmail.py", "README.md", "gwconfig.ini",
+         "setup_gui.py", "CHANGES-1.0.4.md", "LICENSE.md"]
+with zipfile.ZipFile(out + ".tmp", "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr("BPQ_VarAC-Gateway/", "")
+    for n in names:
+        p = os.path.join(src, n)
+        if os.path.isfile(p):
+            z.write(p, "BPQ_VarAC-Gateway/" + n)
+os.replace(out + ".tmp", out)
+PYZIP
+    then
+        chown "$WEB_USER:$WEB_GROUP" "$GW/BPQ_VarAC-Gateway-windows.zip"; chmod 644 "$GW/BPQ_VarAC-Gateway-windows.zip"
+        say "built tools/varac-gateway/BPQ_VarAC-Gateway-windows.zip"
+    else
+        echo "  (could not build the VarAC Gateway Windows package; the rest of the patch is in place)"
+    fi
+fi
+
 {
     echo "[ -f '$BK/MANIFEST.md5' ] && cp -p '$BK/MANIFEST.md5' '$WEB_ROOT/MANIFEST.md5'"
     echo "sed -i '/^$NAME /d' /etc/bpq-dashboard/patches.log 2>/dev/null"

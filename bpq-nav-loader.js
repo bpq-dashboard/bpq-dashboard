@@ -18,11 +18,11 @@
     'use strict';
 
     // Cache-busting query param — bump when _nav.html changes.
-    var NAV_VERSION = '2026-11-29-3';   // 1.5.57: must equal the ?v= on every page's script tag (System Audit checks it)
+    var NAV_VERSION = '2026-12-27-1';   // 1.5.57: must equal the ?v= on every page's script tag (System Audit checks it)
 
     // Page keys that live inside the Admin dropdown — used to also light up
     // the Admin button when one of these pages is active.
-    var ADMIN_KEYS = ['maint', 'firewall', 'logs', 'audit', 'audio', 'linbpq', 'nodedebug'];   // v1.6.1: Modems moved to Station
+    var ADMIN_KEYS = ['maint', 'firewall', 'logs', 'audit', 'audio', 'linbpq', 'nodedebug', 'fwdreview', 'tprfnfb', 'varacgw', 'stalled', 'wpcheck', 'fwdcheck', 'rejects', 'hfair', 'linkhealth', 'cfgsettings', 'visitors'];   // p61: Visitors   // p57: Settings   // p47: Bulletin Rejects; p50: HF Airtime, Partner Link Health   // p42: Forwarding Check   // p36: Stalled Mail   // p31: TPRFN plan feedback (add-on)   // p15: Forwarding Review   // v1.6.1: Modems moved to Station
 
     // station-info.php (public-safe): the station line under the logo
     // (v1.5.100: node callsign, plus "affiliated with <network>" when the

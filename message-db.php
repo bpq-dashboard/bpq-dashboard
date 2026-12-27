@@ -375,19 +375,215 @@ function msgdb_file_messages($items) {
  * here immediately, so the archive outlives BPQ's own mailbox retention.
  * Never overwrites a message the user has already filed/edited.
  */
-function msgdb_archive_messages($messages) {
+/**
+ * v1.6.1-p14: tombstones. The daily bulletin purge (14 days by first seen)
+ * deletes rows while the BBS still lists the bulletins (BPQ keeps them
+ * about a month), so the next full LB archived them again as NEW and the
+ * mail store got them again: old bulletins came back every evening. A
+ * purged message leaves a small tombstone (number, type, from, subject,
+ * BID) for 180 days: the archive skips a listed message that matches one,
+ * and a message whose text shows a tombstoned BID (an old bulletin
+ * forwarded to the BBS again once BPQ forgot its BID) is dropped too.
+ */
+function msgdb_tombstones_ready($pdo) {
+    static $ok = null;
+    if ($ok !== null) return $ok;
+    try {
+        $pdo->exec("CREATE TABLE IF NOT EXISTS bpq_msg_tombstones (
+            id          BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+            bbs_number  VARCHAR(20)  NOT NULL,
+            msg_type    CHAR(1)      NOT NULL DEFAULT 'B',
+            from_call   VARCHAR(64)  NOT NULL DEFAULT '',
+            to_call     VARCHAR(64)  NOT NULL DEFAULT '',
+            subject     VARCHAR(500) NOT NULL DEFAULT '',
+            bid         VARCHAR(40)  NULL,
+            purged_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY uq_key (bbs_number, msg_type, from_call),
+            KEY idx_bid (bid)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4");
+        $ok = true;
+    } catch (Throwable $e) {
+        $ok = false;
+    }
+    return $ok;
+}
+
+/** Record tombstones for the rows a purge is about to delete ($where uses aliases m and f). */
+function msgdb_tombstone_purge($pdo, $where) {
+    if (!msgdb_tombstones_ready($pdo)) return 0;
+    try {
+        $n = $pdo->exec("INSERT IGNORE INTO bpq_msg_tombstones (bbs_number, msg_type, from_call, to_call, subject, bid)
+            SELECT m.bbs_number, m.msg_type, m.from_call, LEFT(m.to_call, 64), LEFT(m.subject, 500),
+                   NULLIF(UPPER(LEFT(TRIM(SUBSTRING(REGEXP_SUBSTR(m.body, '(?i)bid:[ ]*[A-Za-z0-9_.$-]+'), 5)), 40)), '')
+              FROM bpq_messages m LEFT JOIN bpq_msg_folders f ON f.id = m.folder_id
+             WHERE m.bbs_number IS NOT NULL AND ($where)");
+        $pdo->exec("DELETE FROM bpq_msg_tombstones WHERE purged_at < NOW() - INTERVAL 180 DAY");
+        return (int)$n;
+    } catch (Throwable $e) {
+        if (function_exists('dashboardLog')) dashboardLog('warning', 'Tombstones before purge failed', ['error' => $e->getMessage()]);
+        return 0;
+    }
+}
+
+/** The BID (BPQ's message ID) from a message's text ("Bid: 1234_N0CALL"), or ''. */
+function msgdb_bid_from_text($text) {
+    foreach (array_slice(preg_split('/\r?\n|\r/', (string)$text), 0, 25) as $line) {
+        if (preg_match('/^[\s>|]*bid:\s*([A-Za-z0-9_.\-$]+)/i', $line, $m)) return $m[1];
+    }
+    return '';
+}
+
+/**
+ * v1.6.1-p13: a message whose text has just been saved is checked against
+ * the archive by its BID. BPQ keeps a message's BID when it renumbers and
+ * refuses a second message with the same BID, so the same BID, sender,
+ * recipient, type and subject on an older row is the same message under a
+ * new number (a renumbering of any kind, or a bulletin forwarded twice).
+ * The new row is folded into the original: the original takes the new
+ * number and keeps its read / filed / deleted state and its mail-store copy
+ * (nothing is delivered again); a kill queued for it is queued again under
+ * the new number. Returns the original's id, or 0 when nothing matched.
+ */
+function msgdb_merge_same_bid($pdo, $newId, $text = null) {
+    try {
+        $st = $pdo->prepare("SELECT id, bbs_number, msg_type, from_call, to_call, subject, body FROM bpq_messages WHERE id = ?");
+        $st->execute([(int)$newId]);
+        $n = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$n) return 0;
+        $bid = msgdb_bid_from_text($text ?? $n['body']);
+        if (strlen($bid) < 3) return 0;
+        $like = '%' . addcslashes($bid, '%_\\') . '%';
+        $st = $pdo->prepare("SELECT id, bbs_number, body FROM bpq_messages
+            WHERE id <> ? AND msg_type = ? AND from_call = ? AND to_call = ? AND subject = ?
+              AND body LIKE ? ORDER BY id LIMIT 5");
+        $st->execute([$n['id'], $n['msg_type'], $n['from_call'], $n['to_call'], $n['subject'], $like]);
+        $o = null;
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) {
+            if (strcasecmp(msgdb_bid_from_text($c['body']), $bid) === 0) { $o = $c; break; }
+        }
+        if (!$o) {
+            // v1.6.1-p14: purged here before (tombstone with this BID): an old
+            // message the BBS took in again. Drop it, with a tombstone for its
+            // new number so the listing doesn't archive it again.
+            if (!msgdb_tombstones_ready($pdo)) return 0;
+            $st = $pdo->prepare("SELECT id FROM bpq_msg_tombstones WHERE bid = ? AND msg_type = ? AND from_call = ? AND subject = ? LIMIT 1");
+            $st->execute([strtoupper($bid), $n['msg_type'], $n['from_call'], $n['subject']]);
+            $tid = (int)$st->fetchColumn();
+            if (!$tid) return 0;
+            $pdo->beginTransaction();
+            try {
+                foreach (['bpq_mail_sync', 'bpq_bbs_kills'] as $t) {
+                    try { $pdo->prepare("DELETE FROM $t WHERE message_id = ?")->execute([$n['id']]); } catch (Throwable $e) { /* table not there */ }
+                }
+                $pdo->prepare("DELETE FROM bpq_messages WHERE id = ?")->execute([$n['id']]);
+                // a tombstone for the new number too (the old one may still be listed)
+                $pdo->prepare("INSERT IGNORE INTO bpq_msg_tombstones (bbs_number, msg_type, from_call, to_call, subject, bid)
+                               VALUES (?, ?, ?, LEFT(?, 64), LEFT(?, 500), ?)")
+                    ->execute([$n['bbs_number'], $n['msg_type'], $n['from_call'], $n['to_call'], $n['subject'], strtoupper($bid)]);
+                $pdo->commit();
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                throw $e;
+            }
+            return -$tid;
+        }
+        $has = function ($t) use ($pdo) {
+            return (bool)$pdo->query("SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = " . $pdo->quote($t))->fetchColumn();
+        };
+        $pdo->beginTransaction();
+        try {
+            if ($has('bpq_mail_sync')) $pdo->prepare("DELETE FROM bpq_mail_sync WHERE message_id = ?")->execute([$n['id']]);
+            $kills = $has('bpq_bbs_kills');
+            if ($kills) $pdo->prepare("DELETE FROM bpq_bbs_kills WHERE message_id = ?")->execute([$n['id']]);
+            $pdo->prepare("DELETE FROM bpq_messages WHERE id = ?")->execute([$n['id']]);
+            $pdo->prepare("UPDATE bpq_messages SET bbs_number = ? WHERE id = ?")->execute([$n['bbs_number'], $o['id']]);
+            if ($kills) {
+                // Deleted before (a kill was queued): kill it under its new number
+                $pdo->prepare("UPDATE bpq_bbs_kills SET bbs_number = ?, done_at = NULL, result = NULL, tries = 0
+                               WHERE message_id = ?")->execute([$n['bbs_number'], $o['id']]);
+            }
+            $pdo->commit();
+        } catch (Throwable $e) {
+            $pdo->rollBack();
+            throw $e;
+        }
+        return (int)$o['id'];
+    } catch (Throwable $e) {
+        if (function_exists('dashboardLog')) dashboardLog('warning', 'BID check failed', ['id' => $newId, 'error' => $e->getMessage()]);
+        return 0;
+    }
+}
+
+function msgdb_archive_messages($messages, $listMax = 0) {
     if (!is_array($messages) || empty($messages)) {
         return ['success' => true, 'archived' => 0];
     }
     $pdo = tprfn_db();
     $archived = 0;
+    $renumbered = 0;
     $bulletinKeys = [];   // (dedupeKey, from) of every bulletin in this batch
 
+    // v1.6.1-p7: BPQ's BBS can renumber its messages (housekeeping, when the
+    // numbers get high): same message, new, lower number. Known only by
+    // number, every one was archived again as new and the mail store got a
+    // second copy (deleted mail came back). Newest first, so each message
+    // takes the highest-numbered identical original still above every
+    // number in this listing (originals renumbered away; one moved here is
+    // then inside the range and can't be taken twice).
+    $maxNum = (int)$listMax;      // the whole listing's highest number, when the caller sends it in chunks
+    foreach ($messages as $m) {
+        if (is_array($m) && ctype_digit((string)($m['number'] ?? ''))) $maxNum = max($maxNum, (int)$m['number']);
+    }
+    usort($messages, fn($a, $b) => (int)(is_array($b) ? ($b['number'] ?? 0) : 0) <=> (int)(is_array($a) ? ($a['number'] ?? 0) : 0));
+    $exists = $pdo->prepare("SELECT id FROM bpq_messages WHERE bbs_number = ? AND msg_type = ? AND from_call = ? LIMIT 1");
+    $orig = $pdo->prepare("SELECT id, bbs_number FROM bpq_messages
+        WHERE msg_type = ? AND from_call = ? AND to_call = ? AND subject = ? AND msg_date = ? AND size_bytes = ?
+          AND bbs_number REGEXP '^[0-9]+$' AND CAST(bbs_number AS UNSIGNED) > ?
+          AND first_seen_at > NOW() - INTERVAL 200 DAY
+        ORDER BY CAST(bbs_number AS UNSIGNED) DESC LIMIT 1");
+
+    $skippedPurged = 0;
+    $tomb = msgdb_tombstones_ready($pdo)
+        ? $pdo->prepare("SELECT 1 FROM bpq_msg_tombstones WHERE bbs_number = ? AND msg_type = ? AND from_call = ? AND subject = ? LIMIT 1")
+        : null;
     foreach ($messages as $m) {
         if (!is_array($m)) continue;
         $type      = substr($m['type'] ?? 'P', 0, 1);
         $from      = msgdb_sanitize($m['from'] ?? 'Unknown') ?: 'Unknown';
         $dedupeKey = $m['number'] ?? msgdb_fallback_number($m);
+
+        if ($maxNum && ctype_digit((string)($m['number'] ?? ''))) {
+            try {
+                $exists->execute([$dedupeKey, $type, $from]);
+                if (!$exists->fetchColumn()) {
+                    $orig->execute([$type, $from, msgdb_sanitize($m['to'] ?? ''), msgdb_sanitize($m['subject'] ?? 'No Subject'),
+                                    $m['date'] ?? date('d-M'), (int)($m['size'] ?? 0), $maxNum]);
+                    $o = $orig->fetch(PDO::FETCH_ASSOC);
+                    if ($o) {
+                        // the same message under its new number: keep its row
+                        // (folder, read mark, text, mail-store copy)
+                        tprfn_execute($pdo, 'UPDATE bpq_messages SET bbs_number = ? WHERE id = ?', [$dedupeKey, $o['id']]);
+                        try {     // a kill queued or lost under the old number goes to the new one
+                            tprfn_execute($pdo, "UPDATE bpq_bbs_kills SET bbs_number = ?, done_at = NULL, result = NULL, tries = 0
+                                WHERE message_id = ? AND (done_at IS NULL OR result IN ('gone', 'other'))", [$dedupeKey, $o['id']]);
+                        } catch (Throwable $e) { /* no kill table before v1.5.70 */ }
+                        $renumbered++;
+                        if ($type === 'B') $bulletinKeys[] = [$dedupeKey, $from];
+                        continue;
+                    }
+                }
+            } catch (Throwable $e) {
+                if (function_exists('dashboardLog')) dashboardLog('warning', 'Renumber check failed', ['error' => $e->getMessage()]);
+            }
+        }
+
+        // v1.6.1-p14: purged here already (the BBS still lists it): not new
+        if ($tomb) {
+            try {
+                $tomb->execute([$dedupeKey, $type, $from, msgdb_sanitize($m['subject'] ?? 'No Subject')]);
+                if ($tomb->fetchColumn()) { $skippedPurged++; continue; }
+            } catch (Throwable $e) { $tomb = null; }
+        }
 
         // INSERT IGNORE: if this (bbs_number, msg_type, from_call) already
         // exists — whether archive-only or already filed by the user —
@@ -441,7 +637,9 @@ function msgdb_archive_messages($messages) {
         }
     }
 
-    return ['success' => true, 'archived' => $archived, 'filed' => $filed, 'received' => count($messages)];
+    if ($renumbered && function_exists('dashboardLog')) dashboardLog('info', 'BBS renumbered messages: moved to their new numbers', ['count' => $renumbered]);
+    return ['success' => true, 'archived' => $archived, 'renumbered' => $renumbered, 'filed' => $filed,
+            'skipped_purged' => $skippedPurged, 'received' => count($messages)];
 }
 
 /**
@@ -659,6 +857,7 @@ function msgdb_purge_expired_bulletins($days = MSGDB_BULLETIN_RETENTION_DAYS) {
     if (!isFeatureEnabled('bbs_write')) apiError('Write operations disabled', 403);
     $pdo = tprfn_db();
     $days = max(1, min(3650, (int)$days));
+    msgdb_tombstone_purge($pdo, msgdb_bulletin_purge_where($days));
     $affected = tprfn_execute($pdo,
         "DELETE m FROM bpq_messages m
          LEFT JOIN bpq_msg_folders f ON f.id = m.folder_id

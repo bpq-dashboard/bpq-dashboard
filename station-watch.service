@@ -1,0 +1,13 @@
+[Unit]
+Description=BPQ Dashboard: problem alerts to the sysop's phone (ntfy)
+Documentation=file:///var/www/bpq-dashboard/USER-MANUAL.md
+After=network-online.target
+
+[Service]
+Type=oneshot
+# v1.6.1-p21. Settings: config.php 'notify'. State: cache/station-watch.json.
+# Does nothing while notify.enabled is false or has no ntfy_topic.
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php /var/www/bpq-dashboard/scripts/station-watch.php
+Nice=10
