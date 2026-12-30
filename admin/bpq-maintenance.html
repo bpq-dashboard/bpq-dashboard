@@ -524,7 +524,7 @@
 <body data-nav-page="maint">
 <!-- Shared navigation (loaded from /_nav.html via /bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 
 <!--
   Maintenance reference — v1.5.19 (rebuilt 2026-10-03, checked against the code 2026-10-25)
@@ -579,7 +579,7 @@
     <button type="button" class="editor-btn reload" id="installReset">Reset to defaults</button></p>
 </details>
 
-<nav class="toc" aria-label="Sections"><a href="#health">Health check</a><a href="#protection">Admin login</a><a href="#optional-pages">Optional pages</a><a href="#firewall-setup">Firewall setup</a><a href="#homefolder">LinBPQ in a home folder</a><a href="#sudo">Firewall &amp; Audit sudo rules</a><a href="#database">Database &amp; credentials</a><a href="#parsers">Log parsers</a><a href="#watch">Watched stations</a><a href="#messages">Email Client</a><a href="#retention">Bulletin retention</a><a href="#nwsauto">NWS auto-post</a><a href="#nts">NTS forwarding report</a><a href="#fwdqueue">RF forwarding queue</a><a href="#rig">Rig Status &amp; RF Power Monitor</a><a href="#vara">VARA HF Terminal</a><a href="#validator">VARA callsign validator</a><a href="#mercury">Mercury HF modem</a><a href="#data2g">Data2G HF modem</a><a href="#syscheck">System check</a><a href="#modems">Modems page</a><a href="#bbsmail">BBS mail in a mail app</a><a href="#winlink">Winlink mail</a><a href="#wp">Winlink White Pages clean-up</a><a href="#watchdog">Connect Watchdog</a><a href="#fwdtimes">Forwarding schedule gaps</a><a href="#prop">Propagation scheduler &amp; storm monitor</a><a href="#partners-editor">Partners editor</a><a href="#geomag">Geomagnetic data proxy</a><a href="#chat">Chat</a><a href="#aprs">APRS map &amp; beacon</a><a href="#hf-aprs">HF APRS</a><a href="#visitors">Visitors &amp; map picture</a><a href="#lookups">Callsign lookups</a><a href="#yapp">YAPP file transfer</a><a href="#linbpq">LinBPQ &amp; sysop commands</a><a href="#tools">Station tools</a><a href="#web">Web server &amp; PHP</a><a href="#perms">Permissions</a><a href="#phonealerts">Phone alerts</a><a href="#backup">Backups</a><a href="#update">Install check, updates &amp; backups</a><a href="#disk">Logs, disk &amp; archives</a><a href="#nav">Shared navigation bar</a><a href="#harmless">Messages you can ignore</a><a href="#paths">Key paths</a></nav>
+<nav class="toc" aria-label="Sections"><a href="#health">Health check</a><a href="#protection">Admin login</a><a href="#optional-pages">Optional pages</a><a href="#firewall-setup">Firewall setup</a><a href="#homefolder">LinBPQ in a home folder</a><a href="#sudo">Firewall &amp; Audit sudo rules</a><a href="#database">Database &amp; credentials</a><a href="#parsers">Log parsers</a><a href="#watch">Watched stations</a><a href="#messages">Email Client</a><a href="#retention">Bulletin retention</a><a href="#nwsauto">NWS auto-post</a><a href="#nts">NTS forwarding report</a><a href="#fwdqueue">RF forwarding queue</a><a href="#rig">Rig Status &amp; RF Power Monitor</a><a href="#vara">VARA HF Terminal</a><a href="#validator">VARA callsign validator</a><a href="#mercury">Mercury HF modem</a><a href="#data2g">Data2G HF modem</a><a href="#syscheck">System check</a><a href="#modems">Modems page</a><a href="#bbsmail">BBS mail in a mail app</a><a href="#winlink">Winlink mail</a><a href="#wp">Winlink White Pages clean-up</a><a href="#watchdog">Connect Watchdog</a><a href="#fwdtimes">Forwarding schedule gaps</a><a href="#prop">Propagation scheduler &amp; storm monitor</a><a href="#partners-editor">Partners editor</a><a href="#geomag">Geomagnetic data proxy</a><a href="#chat">Chat</a><a href="#aprs">APRS map &amp; beacon</a><a href="#hf-aprs">HF APRS</a><a href="#netrom">NET/ROM</a><a href="#visitors">Visitors &amp; map picture</a><a href="#lookups">Callsign lookups</a><a href="#yapp">YAPP file transfer</a><a href="#linbpq">LinBPQ &amp; sysop commands</a><a href="#tools">Station tools</a><a href="#web">Web server &amp; PHP</a><a href="#perms">Permissions</a><a href="#phonealerts">Phone alerts</a><a href="#backup">Backups</a><a href="#update">Install check, updates &amp; backups</a><a href="#disk">Logs, disk &amp; archives</a><a href="#nav">Shared navigation bar</a><a href="#harmless">Messages you can ignore</a><a href="#paths">Key paths</a></nav>
 
 <div class="section" id="health">
   <h2 class="section-title green">Health check — is everything running?</h2>
@@ -1445,6 +1445,25 @@ curl <span class="flag">-s</span> <var data-v="site">https://bpq.example.com</va
     <div class="cmd note"><div class="cmd-inner">
       <div class="note-head">A partner shows "off" or "no slot in segment"</div>
       <div class="cmd-label"><i>off</i>: Enable Forwarding is not ticked for it in BPQ's Forwarding settings (<span class="kw">Enabled = 0</span>). <i>no slot in segment</i>: every HF line in its script is outside the automatic-control segments (e.g. 7.115), so it is never called automatically. A slot with no <span class="kw">RADIO</span> line (e.g. <span class="kw">c 3 CALL</span>) can't be tested either.</div>
+    </div><div class="cmd-tag amber">know this</div></div>
+  </div>
+</div>
+
+<div class="section" id="netrom">
+  <h2 class="section-title green">NET/ROM neighbours and destinations</h2>
+  <p class="intro">Patch 1.6.2-p3. <a href="/admin/netrom.php">Admin → NET/ROM</a> shows the node's own <span class="kw">ROUTES</span> and <span class="kw">NODES</span> (every neighbour, linked or not, and every destination) with a week of history kept by <span class="kw">netrom-history.timer</span> (every 10 minutes, one short telnet login with config.php's bbs login, read-only). The Telnet page's NetROM list and this page share a 2-minute copy of the node's answer. Phone alert for neighbours that should stay linked: Admin → Settings → Phone alerts → <i>NET/ROM neighbours to watch</i> (off while empty).</p>
+  <div class="cmd-group">
+    <div class="cmd"><div class="cmd-inner">
+      <code><span class="sudo">sudo</span> -u www-data php <var data-v="root">/var/www/bpq-dashboard</var>/scripts/netrom-history.php <span class="flag">--show</span></code>
+      <div class="cmd-label">The latest check (neighbours, how many linked, destinations) and the last changes. Run it as the web user: run as root without <span class="kw">--show</span>, it would leave files the timer cannot write.</div>
+    </div><div class="cmd-tag blue">status</div></div>
+    <div class="cmd"><div class="cmd-inner">
+      <code>systemctl list-timers netrom-history.timer; <span class="sudo">sudo</span> journalctl -u netrom-history.service -n 10 <span class="flag">--no-pager</span></code>
+      <div class="cmd-label">When it runs next and what the last runs said (<i>17 neighbours (8 linked), 62 destinations</i>, or why the node did not answer).</div>
+    </div><div class="cmd-tag blue">timer</div></div>
+    <div class="cmd note"><div class="cmd-inner">
+      <div class="note-head">The page says "Login failed" or shows no neighbours</div>
+      <div class="cmd-label">It logs in like the Telnet page's NetROM list: <span class="kw">bbs.user</span>, <span class="kw">bbs.pass</span> and <span class="kw">station.node</span> in config.php. A neighbour shown as <i>Known</i> is not a fault: NET/ROM links many neighbours only when traffic needs them.</div>
     </div><div class="cmd-tag amber">know this</div></div>
   </div>
 </div>
@@ -2565,7 +2584,7 @@ document.querySelectorAll('.cmd').forEach(function (cmd) {
   wsLoad();
 })();
 </script>
-<script src="/shared/settings-modal.js?v=1.6.2"></script>   <!-- 2026-10-25: Dashboard Settings (⚙) on the admin pages only -->
+<script src="/shared/settings-modal.js?v=1.6.3"></script>   <!-- 2026-10-25: Dashboard Settings (⚙) on the admin pages only -->
 <script>
 // v1.5.77: Winlink mail the dashboard has seen
 (function () {

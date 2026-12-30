@@ -105,14 +105,14 @@ To get started, download the latest release from this repository's **Releases** 
 - **White Pages addresses** (v1.5.96) — the To field in BBS Mail and the Email Client suggests any station your BBS knows from LinBPQ's White Pages, with its home BBS
 - **Radio settings for the Yaesu FTdx-3000** (v1.5.60) — on Rig Status, through flrig: live ALC / power / SWR / compression meters, and width, roofing filter, IPO, attenuator, AGC, noise blanker, noise reduction and notch, each with a hint for data use; changes need the sysop password and wait while a modem is transmitting. The card appears only when flrig reports an FTdx-3000
 
-See the [User Guide](BPQ-Dashboard-v1.6.2-User-Guide.pdf) for detailed feature walkthroughs.
+See the [User Guide](BPQ-Dashboard-v1.6.3-User-Guide.pdf) for detailed feature walkthroughs.
 
 ## Quick links
 
 | Document | What it covers |
 |---|---|
-| 📖 **[User Guide](BPQ-Dashboard-v1.6.2-User-Guide.pdf)** | How to use every feature — for sysops, operators, visitors |
-| 🔧 **[Installation & Troubleshooting Manual](BPQ-Dashboard-v1.6.2-Manual.pdf)** | Setting up the dashboard from scratch + diagnosing issues |
+| 📖 **[User Guide](BPQ-Dashboard-v1.6.3-User-Guide.pdf)** | How to use every feature — for sysops, operators, visitors |
+| 🔧 **[Installation & Troubleshooting Manual](BPQ-Dashboard-v1.6.3-Manual.pdf)** | Setting up the dashboard from scratch + diagnosing issues |
 | 🧭 **[Installation guide](USER-MANUAL.md#4-installation--step-by-step)** | Step-by-step install for newcomers, plus manual install and updating |
 | ⚡ **[Phase 1 Deployment Guide](docs/PHASE-1-DEPLOYMENT.md)** | Background on the DB-backed RF Connections (done automatically by `install.sh`) |
 | ⚡ **[Traffic Report Deployment Guide](docs/TRAFFIC-STATS-DEPLOYMENT.md)** | Background on the DB-backed Traffic Report (done automatically by `install.sh`) |
@@ -127,8 +127,8 @@ On the computer that already runs LinBPQ:
 ```bash
 sudo apt update && sudo apt install -y wget unzip
 cd ~
-wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.2.zip
-unzip bpq-dashboard.zip && cd bpq-dashboard-1.6.2
+wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.3.zip
+unzip bpq-dashboard.zip && cd bpq-dashboard-1.6.3
 sudo bash install.sh
 ```
 

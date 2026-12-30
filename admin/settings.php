@@ -91,7 +91,7 @@ button.reset{font:inherit;font-size:12px;border:1px solid var(--line);background
 [hidden]{display:none!important}
 @media (max-width:760px){.row{grid-template-columns:1fr}}
 </style></head><body data-nav-page="cfgsettings">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>Settings</h1>
 <p class="muted" style="margin:0 0 6px">Change the dashboard's options here instead of editing config.php. Changes are saved in their own file (<code>data/settings-overrides.json</code>) and take priority over config.php, which is never written. Passwords, tokens, the ntfy topic, addresses, ports, paths and the login settings are not on this page: they stay in config.php.</p>

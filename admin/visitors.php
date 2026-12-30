@@ -85,11 +85,11 @@ td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}td.n,th.n{
 .chart .d{flex:1;display:flex;flex-direction:column-reverse;min-width:3px;height:100%}.chart .d i{display:block;width:100%}
 .axis{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-top:4px}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:8px}.legend i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
-#map{height:340px;border-radius:8px}.site{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:0 8px;color:#fff;white-space:nowrap}
+#map{height:340px;border-radius:8px}.leaflet-container{z-index:0}/* 1.6.2-p2 (N3MEL): keep the map's layers inside the map, so the menu's dropdowns open over it */.site{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:0 8px;color:#fff;white-space:nowrap}
 .empty{background:var(--wsoft);color:var(--warn);border-radius:8px;padding:12px 14px}
 code{font-size:13px}.foot{font-size:13px;color:var(--muted)}a{color:var(--ok)}
 </style></head><body data-nav-page="visitors">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>Visitors</h1>
 <div class="muted">Page views on your web sites, from nginx's logs. Robots, API calls and your own LAN are left out.<?= $gen ? ' Updated ' . $h($gen) . '.' : '' ?></div>

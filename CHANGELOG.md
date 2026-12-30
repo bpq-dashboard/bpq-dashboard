@@ -4,6 +4,105 @@ All notable changes to BPQ Dashboard will be documented in this file.
 
 ## [Unreleased]
 
+## [1.6.3] - 2026-12-30
+
+Everything from patches 1.6.2-p1 to p9 (listed below, newest first).
+Stations on 1.6.2, with or without patches, update with `sudo bash update.sh`
+as usual. New features that change anything are off until switched on.
+
+Highlights:
+- **Installing:** lessons from real installs (WA5GM, KE4QCM). The installer
+  checks disk and memory first; gets into a database whose root has a
+  password (through MariaDB's own system user); counts the tables; offers to
+  switch off a web server that only shows its welcome page, or an older
+  dashboard site; only asks the "127.0.0.1 only" question where it applies,
+  and confirms it; and at the end checks the address it prints, the firewall,
+  the BPQ login and the services (p7, p8, p9).
+- **Admin > NET/ROM:** every neighbour and destination, how steady each link
+  is, what changed; a tile on LinBPQ Status (p3).
+- **White Pages:** the check catches R: line pollution (QTHs that are notes,
+  region names as callsigns, addresses written backwards), and a guard
+  (off by default) corrects the safe cases before the nightly WP update (p5, p6).
+- **NWS digests** longer than the partners' 5000-byte bulletin limit go out in
+  parts instead of sticking in the forward queue (p4).
+- **APRS:** the HF reach panel opens from a button; menus no longer hide
+  behind the Visitors map (p1, p2).
+
+### Fixed (patch 1.6.2-p9, 2026-12-30, from KE4QCM's installs)
+- **install.sh:** checks free disk and memory before starting; says why when the database server
+  won't start; logs in to the database as its own system user (`mysql`) when root has a password,
+  before asking for it; counts the dashboard's tables after loading them and points to
+  `tools/db-setup.sh` when they are missing; offers to switch off an older nginx site serving the same
+  folder, and shows nginx's own error when its config test fails; at the end tests the BPQ login in
+  config.php and lists dashboard services that failed to start.
+- **update.sh:** the same `mysql` system-user route for the database updates; when it can't log in
+  at all, points to `tools/db-setup.sh`.
+
+### Fixed (patch 1.6.2-p8, 2026-12-30, from WA5GM's install)
+- **install.sh, web server:** an Apache (or nginx) that runs but serves nothing but its welcome page
+  (often left from an earlier attempt) no longer makes the machine "shared": the installer offers to
+  switch it off and give the dashboard port 80, and doesn't suggest Apache because of it. The
+  "reverse proxy, 127.0.0.1 only" question is asked only when the machine has other sites, in plain
+  words, and a Yes is confirmed. The end of the install checks its printed address from the network
+  side, warns when the dashboard is local-only (with the one-line command to open it) or when a
+  firewall that was already on doesn't list the port (with the `ufw allow` line for your network), and
+  says when it switched the other web server off.
+
+### Fixed (patch 1.6.2-p7, 2026-12-30, found on KE4QCM's Raspberry Pi)
+- `tools/db-setup.sh` stopped at "root without a password" on systems where the database's root
+  has a password. It now also tries the database's own system user (`mysql`, which MariaDB 10.4 and
+  later let in through the socket without a password, as on Debian and Raspberry Pi OS) before asking
+  for the root password.
+
+### Added (patch 1.6.2-p6, 2026-12-28, asked by K1AJD)
+- **White Pages guard:** every 15 minutes (`wp-guard.timer`), safe corrections to bad White Pages
+  records through BPQ's own editor before the nightly WP update sends them: delete records named
+  after a region (#NNJ), clear QTHs that are notes, mend home BBS addresses that are whole mail
+  addresses, written backwards or have spaces. Corrections go out as user-entered and replace the bad
+  copies downstream. Off by default (`wp_guard.enabled`); a preview, **Run now**, the last changes and
+  *Keep coming back* on Admin > White Pages Check. System Audit checks the timer when it is on.
+- White Pages Check: **Delete** button for region-name records; a home BBS correction now fixes
+  both copies when they hold the same bad address.
+
+### Added (patch 1.6.2-p5, 2026-12-28, reported by K5DAT)
+- **White Pages Check: R: line pollution.** A QTH that is a note, not a place (`[via AREDN Mesh]`
+  on an R: line becomes the BBS's QTH in BPQ), a web address or version number: flagged, with
+  **Clear** (both copies). A "callsign" that is a region name (`#NNJ`, from an R: line address written
+  in the wrong order): an error, *delete it in BPQ*. A home BBS written backwards
+  (`#NNJ.N0CALL.NJ.USA.NOAM`): the fix puts the call first. The Name column shows the QTH.
+
+### Fixed (patch 1.6.2-p4, 2026-12-28, found by K1AJD)
+- **NWS digests over 5000 bytes never forwarded.** A digest could reach 5000 bytes of text; with
+  BPQ's own lines it was just over the partners' bulletin limit (`MSGTYPES ... B5000` in their connect
+  scripts), so BPQ never offered it but kept it counted ("1 to forward" for days). Digests now go in
+  parts of at most `nws.auto_post.digest_max_bytes` (default 4500, Admin > Settings), split between
+  states, each marked PART i OF n; nothing is left out.
+
+### Added (patch 1.6.2-p3, 2026-12-27, asked by K1AJD)
+- **Admin > NET/ROM:** the node's NET/ROM neighbours (every line of ROUTES, linked or not: port,
+  quality, locked, destinations through each, linked 24 h / 7 d and an hour-by-hour strip), every
+  destination from NODES (search, new this week, this station; click for the node's `N CALL` routes),
+  a 7-day chart and what changed (linked, unlinked, new, gone, quality). Read-only.
+- `netrom-history.timer` (every 10 minutes) keeps the history; System Audit checks it.
+- A *NET/ROM* tile on Admin > LinBPQ Status; a link under the Telnet page's NetROM list.
+- Phone alert when a listed NET/ROM neighbour has not been linked for 30 minutes
+  (`notify.netrom_watch`, `notify.netrom_down_minutes`; off while the list is empty).
+
+### Changed (patch 1.6.2-p3)
+- The Telnet page's NetROM list uses a copy of the node's answer up to two minutes old
+  (`includes/netrom.php`, shared with Admin > NET/ROM) instead of logging in to the node every
+  30 seconds. Its output is unchanged.
+
+### Fixed (patch 1.6.2-p2, 2026-12-27, reported by N3MEL)
+- Admin > Visitors: the menu's dropdowns opened behind the map. The map now keeps its layers inside itself,
+  as the APRS, RF Connections and Connect Log maps already did.
+
+### Changed (patch 1.6.2-p1, 2026-12-27, asked by K1AJD)
+- APRS map, HF filter: the HF reach panel no longer stays open over the map. A button at the top right
+  (*📡 HF reach · 2 heard · 1 iGate (7 d)*) opens it; ✕ closes it; the lines stay on the map.
+- The map zooms to the HF reach lines once when the HF filter is turned on, instead of on every 2-minute
+  refresh (which pulled the view back after you had moved it).
+
 ## [1.6.2] - 2026-12-27
 
 Everything from patches 1.6.1-p1 to p75 (listed below, newest first).

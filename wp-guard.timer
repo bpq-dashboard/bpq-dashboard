@@ -1,0 +1,10 @@
+[Unit]
+Description=BPQ Dashboard: White Pages guard every 15 minutes
+
+[Timer]
+OnBootSec=6min
+OnCalendar=*-*-* *:05,20,35,50:00
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

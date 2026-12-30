@@ -78,12 +78,12 @@
 </style>
 </head>
 <body data-nav-page="linbpq">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 
 <a href="bpq-maintenance.html" class="nav-back">← BPQ Maintenance Reference</a>
 
 <header>
-  <h1>🩺 BPQ Dashboard <span>//</span> LinBPQ Status <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.2</span></h1>
+  <h1>🩺 BPQ Dashboard <span>//</span> LinBPQ Status <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.3</span></h1>
   <div class="meta">Starts, restarts, crashes and the live console<br>Read-only: nothing is sent to LinBPQ</div>
 </header>
 
@@ -122,6 +122,12 @@
 <script>
 const API = 'linbpq-status-api.php';
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let nrCard = null, lastStrip = null;
+function loadNrCard() {
+  fetch('netrom.php?format=card&t=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.json() : null)
+    .then(d => { nrCard = d; if (lastStrip) renderStrip(lastStrip); }).catch(() => {});
+}
+loadNrCard(); setInterval(loadNrCard, 120000);
 let paused = false, timer = null, events = [], evKind = 'all', lastConsole = [], lastHow = null, lastErr = null;
 
 function get(view) {
@@ -172,6 +178,13 @@ function renderStrip(d) {
     ['Restarts · 30 days', String((s.auto_restarts ?? 0)), s.auto_restarts ? 'warn' : '', (s.starts ?? 0) + ' starts' + (s.unit_restarts != null ? ' · systemd count ' + s.unit_restarts : '')],
     ['Core dumps', String(s.coredumps ?? 0), s.coredumps ? 'warn' : '', s.coredumps ? 'see below' : ''],
   ];
+  // 1.6.2-p3: NET/ROM tile (from the 2-minute cache of Admin > NET/ROM; no login of its own)
+  if (nrCard && nrCard.ok) {
+    const lc = nrCard.last_change, what = { nb_up: 'linked', nb_down: 'unlinked', nb_new: 'new', nb_gone: 'gone' };
+    cards.push(['<a href="netrom.php" style="color:inherit">NET/ROM →</a>', nrCard.linked + ' / ' + nrCard.neighbours, nrCard.linked ? '' : 'warn',
+      'neighbours linked · ' + nrCard.destinations + ' destinations' + (lc ? ' · ' + esc(lc.c) + ' ' + (what[lc.k] || '') + ' ' + ago(Math.max(0, Date.now() / 1000 - lc.t)) + ' ago' : '')]);
+  }
+  lastStrip = d;
   document.getElementById('strip').innerHTML = cards.map(([k, v, c, sub]) =>
     `<div class="card"><div class="k">${k}</div><div class="v ${c}">${esc(v)}</div><div class="s">${sub}</div></div>`).join('');
   document.getElementById('notes').innerHTML = (d.notes || []).map(n => `<div class="note ${n.lvl === 'warn' ? 'warn' : ''}">${esc(n.text)}</div>`).join('');

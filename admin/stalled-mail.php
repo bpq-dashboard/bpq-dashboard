@@ -127,7 +127,7 @@ form.ages button{font:inherit;font-size:14px;font-weight:600;border:0;border-rad
 .hint{font-size:13px;margin:0 0 10px}
 td.why{font-size:13px;min-width:260px;color:var(--fg)}td.nw{white-space:nowrap}
 </style></head><body data-nav-page="stalled">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>Stalled Mail</h1>
 <p class="muted" style="margin:0">Personal and NTS messages still not delivered on <?= $h($S['bbs_call'] ?: 'this BBS') ?> after <?= (int)$min ?>–<?= (int)$max ?> days, so you can find out why before BPQ's housekeeping returns or deletes them. From BPQ's own status letters as last listed by the message-text job.</p>

@@ -40,6 +40,9 @@
  *   'changes_every_minutes' => 60 (p46, with digests): between digests, a short
  *                     bulletin per region of what is NEW, EXTENDED or ENDED,
  *                     at most this often and only when something changed;
+ *   'digest_max_bytes' => 4500: the longest digest message (1.6.2-p4); a longer
+ *                   digest goes in parts. Keep it ~300 below the partners' bulletin
+ *                   limit (MSGTYPES ... B5000 in their connect scripts).
  *   'max_bytes'    => 2500: a longer bulletin keeps WHAT/WHEN/IMPACTS, counts
  *                     the WHERE zones, shortens the instructions, adds the link.
  * With call_areas/routes set, 'area' and 'destination' are not needed.
@@ -149,6 +152,11 @@ $S['immediate'] = array_values(array_filter((array)($ap['immediate'] ?? ['Tornad
 $S['digest_times'] = array_values(array_filter((array)($ap['digest_times'] ?? []), fn($t) => preg_match('/^\d{1,2}:\d{2}$/', (string)$t)));
 $S['max_bytes'] = max(800, (int)($ap['max_bytes'] ?? 2500));
 $S['changes_every'] = max(0, (int)($ap['changes_every_minutes'] ?? 0));
+// 1.6.2-p4: the longest digest message. Partners' connect scripts limit
+// bulletins (MSGTYPES ... B5000 = 5000 bytes) and BPQ adds its own lines when
+// it stores a message (about 130 bytes), so a 5000-byte digest never forwards
+// but stays counted in the partner's queue. A longer digest is sent in parts.
+$S['digest_max'] = max(1000, min(20000, (int)($ap['digest_max_bytes'] ?? 4500)));
 // p49: bulletins of these kinds are killed on this BBS once NWS says the alert
 // is over (ended, cancelled or expired), so a copy still waiting in a
 // forwarding queue is never sent late. [] = never.
@@ -395,6 +403,57 @@ function digestLines(array $items) {
             $out[] = '  ' . implode('; ', array_slice($nm, 0, 12)) . (count($nm) > 12 ? '; +' . (count($nm) - 12) . ' more' : '');
         }
         $out[] = '';
+    }
+    return $out;
+}
+
+/** 1.6.2-p4: size of a bulletin as BPQ will count it (line ends become CR LF). */
+function digestBytes(string $body): int { return strlen($body) + substr_count($body, "\n"); }
+
+/**
+ * 1.6.2-p4: the digest as one or more bulletins, each at most $max bytes as BPQ
+ * counts them. Split between states where it can, else between alerts; the
+ * header goes on every part (with PART i OF n), the footer on the last.
+ * At most 6 parts; anything past that ends with "[more at weather.gov]".
+ */
+function digestParts(array $lines, array $head, array $foot, int $max): array {
+    // blocks: a state heading with its alerts, split again into alert pairs when one state alone is too big
+    $blocks = []; $cur = [];
+    foreach ($lines as $l) { if ($l === '') { if ($cur) { $blocks[] = $cur; $cur = []; } } else $cur[] = $l; }
+    if ($cur) $blocks[] = $cur;
+    $room = $max - digestBytes(wrapText(implode("\n", array_merge($head, ['PART 10 OF 10', ''], $foot)))) - 40;
+    $room = max(300, $room);
+    $units = [];
+    foreach ($blocks as $b) {
+        $t = wrapText(implode("\n", $b));
+        if (digestBytes($t) <= $room) { $units[] = $b; continue; }
+        $title = array_shift($b); $piece = [$title];
+        for ($i = 0; $i < count($b); $i += 2) {
+            $pair = array_slice($b, $i, 2);
+            if (count($piece) > 1 && digestBytes(wrapText(implode("\n", array_merge($piece, $pair)))) > $room) { $units[] = $piece; $piece = [$title . ' (cont.)']; }
+            $piece = array_merge($piece, $pair);
+        }
+        $units[] = $piece;
+    }
+    $groups = []; $g = [];
+    foreach ($units as $u) {
+        $try = array_merge($g, $g ? [''] : [], $u);
+        if ($g && digestBytes(wrapText(implode("\n", $try))) > $room) { $groups[] = $g; $g = $u; } else $g = $try;
+    }
+    if ($g || !$groups) $groups[] = $g;
+    $more = count($groups) > 6;
+    if ($more) $groups = array_slice($groups, 0, 6);
+    $n = count($groups); $out = [];
+    foreach ($groups as $i => $gl) {
+        $L = $head;
+        if ($n > 1) $L[] = 'PART ' . ($i + 1) . " OF $n";
+        $L[] = '';
+        $L = array_merge($L, $gl, ['']);
+        if ($i === $n - 1) { if ($more) $L[] = '[more at weather.gov]'; $L = array_merge($L, $foot); }
+        else $L[] = 'Continued in part ' . ($i + 2) . ' of ' . $n . '.';
+        $body = wrapText(implode("\n", $L));
+        if (digestBytes($body) > $max) $body = rtrim(substr($body, 0, $max - substr_count($body, "\n") - 30)) . "\n[more at weather.gov]";
+        $out[] = $body;
     }
     return $out;
 }
@@ -706,20 +765,23 @@ foreach ($ROUTES as $R) {
     // the full digest, once per slot
     $dk = 'digest|' . $R['destination'] . '|' . ($digestSlot ?? '');
     if ($digestSlot !== null && empty($state['posted'][$dk]) && $items) {
-        $lines = ['NWS WATCHES AND WARNINGS IN FORCE, ' . strtoupper($R['name']), 'FROM: ' . $S['from'], 'AS OF: ' . fmtTime($NOW), ''];
-        foreach (digestLines($items) as $l) $lines[] = $l;   // p48: grouped by state, a blank line after each
-        $lines[] = 'Posted as they are issued, not in this digest: ' . implode(', ', $S['immediate']) . '.';
-        if ($S['changes_every']) $lines[] = 'Between digests: a short changes bulletin when something is new, extended or ended.';
-        $lines[] = 'Details: weather.gov.'; $lines[] = '73 de ' . $S['from'];
-        $body = wrapText(implode("\n", $lines));
-        if (strlen($body) > $S['max_bytes'] * 2) $body = rtrim(substr($body, 0, $S['max_bytes'] * 2 - 30)) . "\n[more at weather.gov]";
-        $subject = 'NWS digest ' . $localNow->format('M j g:iA') . ': ' . count($items) . ' in force';
-        $r = $post($R['destination'], $subject, $body);
-        if (!empty($r['success'])) {
-            if (!$opt['dry']) { $state['posted'][$dk] = ['ids' => [], 'subject' => $subject, 'ends' => $NOW + 86400, 'at' => $NOW]; out("posted digest to {$R['destination']}: $subject"); }
-            $saveSnap(); saveState();
-            $stats['digest']++; $postedThisRun++;
-        } else { $stats['failed']++; out("FAILED digest to {$R['destination']}: " . ($r['error'] ?? '')); $stop = true; }
+        $head = ['NWS WATCHES AND WARNINGS IN FORCE, ' . strtoupper($R['name']), 'FROM: ' . $S['from'], 'AS OF: ' . fmtTime($NOW)];
+        $foot = ['Posted as they are issued, not in this digest: ' . implode(', ', $S['immediate']) . '.'];
+        if ($S['changes_every']) $foot[] = 'Between digests: a short changes bulletin when something is new, extended or ended.';
+        $foot[] = 'Details: weather.gov.'; $foot[] = '73 de ' . $S['from'];
+        $parts = digestParts(digestLines($items), $head, $foot, $S['digest_max']);   // 1.6.2-p4: each part fits the partners' bulletin limit
+        $base = 'NWS digest ' . $localNow->format('M j g:iA') . ': ' . count($items) . ' in force';
+        $n = count($parts); $sent = 0;
+        foreach ($parts as $pi => $body) {
+            $subject = $base . ($n > 1 ? ' (' . ($pi + 1) . "/$n)" : '');
+            $r = $post($R['destination'], $subject, $body);
+            if (empty($r['success'])) { $stats['failed']++; out("FAILED digest to {$R['destination']}: $subject: " . ($r['error'] ?? '')); $stop = true; break; }
+            $sent++; $postedThisRun++;
+            if (!$opt['dry']) out("posted digest to {$R['destination']}: $subject (" . digestBytes($body) . ' bytes)');
+            // marked as posted after the first part: a later failure is logged, never repeats what went out
+            if (!$opt['dry'] && $sent === 1) { $state['posted'][$dk] = ['ids' => [], 'subject' => $base, 'ends' => $NOW + 86400, 'at' => $NOW, 'parts' => $n]; saveState(); }
+        }
+        if ($sent) { if (!$opt['dry']) $state['posted'][$dk]['sent'] = $sent; $saveSnap(); saveState(); $stats['digest']++; }
         continue;
     }
 

@@ -88,8 +88,9 @@ if ! systemctl is-active --quiet "$SVC"; then
 fi
 
 # ── Database, user, password, rights ──
+SQLCMD=(mysql)
 setup_sql() {
-    mysql "$@" 2>/dev/null <<SQL
+    "${SQLCMD[@]}" "$@" 2>/dev/null <<SQL
 CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4;
 CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
 ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
@@ -100,7 +101,12 @@ SQL
 DONE=n
 if setup_sql --protocol=socket -u root; then
     DONE=y
+# 1.6.2-p7 (KE4QCM): root has a password, but MariaDB 10.4+ also lets its own
+# system user 'mysql' in through the socket without one (Debian, Raspberry Pi OS)
+elif id mysql >/dev/null 2>&1 && SQLCMD=(runuser -u mysql -- mysql) && setup_sql --protocol=socket; then
+    DONE=y; ok "Logged in as the database's own system user (mysql); no root password needed"
 else
+    SQLCMD=(mysql)
     warn "The database didn't let this script in as root without a password."
     echo "      It was probably set up earlier with a root password. Type it to continue;"
     echo "      it is used for this run only and not saved. (Enter alone = stop.)"

@@ -71,7 +71,7 @@ form.q button{font:inherit;font-weight:600;border:0;border-radius:7px;padding:7p
 svg text{font-family:inherit}
 .share{display:inline-block;height:8px;border-radius:4px;background:var(--accent);vertical-align:middle;margin-right:6px}
 </style></head><body data-nav-page="hfair">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>HF Airtime</h1>
 <p class="muted" style="margin:0">How much HF time this station uses each week, how much of it moved nothing, and who used it. When the internet is down, HF is the only path, and every minute spent on a failed connect or a message the other side already had is a minute emergency traffic waits. VHF packet is not counted.</p>

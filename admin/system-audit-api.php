@@ -1033,6 +1033,38 @@ if (((array)($cfg['visitor_stats'] ?? []))['enabled'] ?? true) {
     }
 }
 
+// 1.6.2-p6: White Pages guard (only matters when switched on)
+$wpgOn = !empty(bpq_config_section('wp_guard')['enabled']);
+[$inst, $act] = unit_state('wp-guard.timer');
+if ($wpgOn && !$inst) {
+    $findings[] = finding('timer-wp-guard','application','warn','White Pages guard is on but wp-guard.timer is not installed',
+        'Bad White Pages records are not being corrected before the nightly WP update.',
+        "sudo sed 's|/var/www/bpq-dashboard|$WEB_ROOT|g' $WEB_ROOT/wp-guard.service | sudo tee /etc/systemd/system/wp-guard.service >/dev/null && sudo cp $WEB_ROOT/wp-guard.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now wp-guard.timer");
+} elseif ($wpgOn && $act !== 'active') {
+    $findings[] = finding('timer-wp-guard','application','warn',"White Pages guard is on but wp-guard.timer is $act", 'Bad White Pages records are not being corrected.', 'sudo systemctl enable --now wp-guard.timer');
+} elseif ($wpgOn) {
+    $res = sh_quiet('systemctl show wp-guard.service -p Result --value');
+    $findings[] = $res !== '' && $res !== 'success'
+        ? finding('timer-wp-guard','application','warn',"wp-guard: last run failed ($res)", 'See Admin → White Pages Check and the journal.', 'sudo journalctl -u wp-guard.service -n 20 --no-pager')
+        : finding('timer-wp-guard','application','ok','White Pages guard on (wp-guard.timer active)', 'Admin → White Pages Check shows what it corrected.');
+}
+
+// 1.6.2-p3: NET/ROM history (Admin > NET/ROM, NET/ROM neighbour alerts)
+[$inst, $act] = unit_state('netrom-history.timer');
+$wu = function_exists('posix_getpwuid') ? (posix_getpwuid(posix_geteuid())['name'] ?? 'www-data') : 'www-data';   // the web user (this API runs as it)
+if (!$inst) {
+    $findings[] = finding('timer-netrom-history','application','info','netrom-history.timer not installed',
+        'Admin → NET/ROM shows the neighbours now but no history (how steady each link is, what changed), and NET/ROM neighbour alerts cannot work.',
+        "sudo sed 's|/var/www/bpq-dashboard|$WEB_ROOT|g; s|^User=www-data\$|User=$wu|' $WEB_ROOT/netrom-history.service | sudo tee /etc/systemd/system/netrom-history.service >/dev/null && sudo cp $WEB_ROOT/netrom-history.timer /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now netrom-history.timer");
+} elseif ($act !== 'active') {
+    $findings[] = finding('timer-netrom-history','application','warn',"netrom-history.timer is $act", 'Installed but not running: Admin → NET/ROM history is not being updated.', 'sudo systemctl enable --now netrom-history.timer');
+} else {
+    $res = sh_quiet('systemctl show netrom-history.service -p Result --value');
+    $findings[] = $res !== '' && $res !== 'success'
+        ? finding('timer-netrom-history','application','warn',"netrom-history: last run failed ($res)", 'Admin → NET/ROM history is not being updated.', 'sudo journalctl -u netrom-history.service -n 20 --no-pager')
+        : finding('timer-netrom-history','application','ok','NET/ROM history on (netrom-history.timer active)', 'Admin → NET/ROM; latest: sudo -u ' . $wu . ' php ' . $WEB_ROOT . '/scripts/netrom-history.php --show');
+}
+
 // p58: HF path test (config.php or Admin > Settings hf_path_test): its timer must run
 $hptCfg = (array)($cfg['hf_path_test'] ?? []);
 if (!empty($hptCfg['enabled'])) {

@@ -379,12 +379,12 @@ body {
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Sits ABOVE the page's own #topbar, which preserves the per-page
      status (Disconnected/Connected, session info) and tool buttons. -->
-<script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="bpq-nav-loader.js?v=2026-12-30-1"></script>
 
 <!-- Top Bar -->
 <div id="topbar">
     <button class="tb-btn" id="sidebarToggle" onclick="toggleSidebar()" style="display:none" title="Show or hide the list of targets">☰</button>
-    <h1>⚡ BPQ Telnet Client <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.2</span></h1>
+    <h1>⚡ BPQ Telnet Client <span style="font-size:0.45em; vertical-align:middle; padding:2px 8px; background:linear-gradient(90deg,#a855f7 0%,#3b82f6 100%); color:#fff; border-radius:9999px; font-weight:700;">v1.6.3</span></h1>
     <div id="statusDot"></div>
     <span id="statusLabel">Disconnected</span>
     <button class="tb-btn" id="clearBtn" onclick="clearTerminal()">🗑 Clear</button>
@@ -429,6 +429,7 @@ body {
         <div id="nodesList" style="overflow-y:auto;max-height:260px">
             <div style="padding:8px 12px;font-size:11px;color:var(--muted)">Loading…</div>
         </div>
+        <a href="/admin/netrom.php" class="bpq-nav-sysop" style="display:block;padding:4px 12px 8px;font-size:11px;color:var(--accent);text-decoration:none" title="All neighbours, destinations and what changed (admin)">All neighbours and history →</a>   <!-- 1.6.2-p3 -->
 
         <div class="sidebar-section" style="margin-top:4px">Custom</div>
         <div id="customForm">

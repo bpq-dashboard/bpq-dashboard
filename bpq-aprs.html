@@ -112,6 +112,11 @@
         #reachPanel td.n{text-align:right;font-variant-numeric:tabular-nums}
         #reachPanel .rp-k{display:inline-block;width:18px;height:0;border-top:3px solid;vertical-align:middle;margin-right:5px}
         #reachPanel .rp-note{opacity:.7;font-size:10px;margin-top:4px}
+        /* 1.6.2-p1: the panel opens from a button and closes with ✕ */
+        #reachBtn{position:absolute;top:10px;right:10px;z-index:1000;display:none;font-size:11px;padding:5px 10px;border-radius:16px;border:1px solid var(--border);background:var(--surface);color:inherit;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+        #reachBtn:hover{border-color:#2563eb}
+        #reachPanel .rp-close{border:none;background:transparent;color:inherit;font-size:14px;line-height:1;cursor:pointer;opacity:.7;padding:0 2px}
+        #reachPanel .rp-close:hover{opacity:1}
         #detailPanel{position:absolute;bottom:10px;left:10px;z-index:1000;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:12px 14px;max-width:280px;font-size:11px;display:none;box-shadow:0 4px 20px rgba(0,0,0,.4);}
         #detailPanel.visible{display:block;}
         #detailClose{position:absolute;top:6px;right:8px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:14px;}
@@ -348,7 +353,7 @@
 <body data-nav-page="aprs">
 <!-- Shared navigation (loaded from _nav.html via bpq-nav-loader.js).
      Active link is driven by the data-nav-page attribute on <body>. -->
-<script src="bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="bpq-nav-loader.js?v=2026-12-30-1"></script>
 
 
 <div id="app">
@@ -368,7 +373,7 @@
         </div>
     </div>
     <div id="toolbar">
-        <span class="page-title">📍 APRS Map <span class="ver-badge" title="BPQ Dashboard version">v1.6.2</span></span>
+        <span class="page-title">📍 APRS Map <span class="ver-badge" title="BPQ Dashboard version">v1.6.3</span></span>
         <div class="tb-sep"></div>
         <button class="tb-btn active" id="btnAll"     onclick="setFilter('all')">All</button>
         <button class="tb-btn"        id="btnMobile"  onclick="setFilter('mobile')">🚗 Mobile</button>
@@ -419,7 +424,8 @@
         <div id="mapContainer">
             <div id="map"></div>
             <!-- v1.6.1-p68: HF reach (shown with the HF filter) -->
-            <div id="reachPanel" aria-live="polite"></div>
+            <button type="button" id="reachBtn" onclick="reachOpen(true)" title="Open HF reach: who you heard on HF and which iGates heard you">📡 HF reach</button>
+            <div id="reachPanel" aria-live="polite" role="dialog" aria-label="HF reach"></div>
             <!-- Station detail -->
             <div id="detailPanel">
                 <button id="detailClose" onclick="closeDetail()">×</button>
@@ -1930,6 +1936,22 @@ function closeDetail() {
 //  v1.6.1-p68: HF REACH - stations heard on HF, and the HF iGates that heard us
 // ═══════════════════════════════════════════════════════
 let reachLayer = null, reachDays = 7, reachTimer = null, reachLocs = {};
+let reachIsOpen = false, reachFitted = false, reachLast = null;   // 1.6.2-p1
+function reachOpen(on) {
+    reachIsOpen = !!on;
+    const panel = document.getElementById('reachPanel'), btn = document.getElementById('reachBtn');
+    if (filterType !== 'hf') { panel.style.display = 'none'; btn.style.display = 'none'; return; }
+    panel.style.display = reachIsOpen ? 'block' : 'none';
+    btn.style.display = reachIsOpen ? 'none' : 'block';
+    if (reachIsOpen && !reachLast) panel.innerHTML = '<div class="rp-note">Loading HF reach…</div>';
+    if (reachIsOpen) btn.blur();
+}
+function reachBtnLabel(d) {
+    const btn = document.getElementById('reachBtn');
+    if (!btn || !d) return;
+    const per = reachDays === 1 ? '24 h' : reachDays + ' d';
+    btn.textContent = `📡 HF reach · ${d.heard.length} heard · ${d.heard_by.length} iGate${d.heard_by.length === 1 ? '' : 's'} (${per})`;
+}
 function reachKm(lat, lon) {
     const r = Math.PI / 180, a = CENTER[0] * r, b = lat * r;
     const h = Math.sin((b - a) / 2) ** 2 + Math.cos(a) * Math.cos(b) * Math.sin((lon - CENTER[1]) * r / 2) ** 2;
@@ -2002,7 +2024,7 @@ function drawReach(d) {
         : `<tr><td colspan="4" style="opacity:.7">${empty}</td></tr>`;
     const far = l => l.filter(h => h.km != null).reduce((m, h) => Math.max(m, h.km), 0);
     document.getElementById('reachPanel').innerHTML =
-        `<h4><span>📡 HF reach</span><span class="rp-days">${[1, 7, 30].map(n => `<button type="button" class="${n === reachDays ? 'on' : ''}" onclick="reachDays=${n};loadReach()">${n === 1 ? '24 h' : n + ' d'}</button>`).join(' ')}</span></h4>
+        `<h4><span>📡 HF reach</span><span class="rp-days">${[1, 7, 30].map(n => `<button type="button" class="${n === reachDays ? 'on' : ''}" onclick="reachDays=${n};loadReach()">${n === 1 ? '24 h' : n + ' d'}</button>`).join(' ')} <button type="button" class="rp-close" onclick="reachOpen(false)" title="Close (the lines stay on the map)" aria-label="Close">✕</button></span></h4>
         <div><span class="rp-k" style="border-color:#16a34a"></span><b>Heard here on HF</b> (${d.heard.length}${far(d.heard) ? ', farthest ' + mi(far(d.heard)) + ' mi' : ''})</div>
         <table><tr><th>Call</th><th class="n">mi</th><th class="n">×</th><th class="n">last</th></tr>${rows(d.heard, 'Nobody heard on HF in this period.')}</table>
         <div><span class="rp-k" style="border-color:#f59e0b;border-top-style:dashed"></span><b>Heard ${escHtml(d.call || 'this station')}</b>: HF iGates (${d.heard_by.length}${far(d.heard_by) ? ', farthest ' + mi(far(d.heard_by)) + ' mi' : ''})</div>
@@ -2010,15 +2032,19 @@ function drawReach(d) {
         <div style="margin:-4px 0 8px;opacity:.85">📤 ${d.beacons || 0} beacon${d.beacons === 1 ? '' : 's'} sent${d.last_beacon ? ', last ' + reachAgo(d.last_beacon) + ' ago' : ''}${d.beacons && d.heard_by.length ? ' · ' + Math.round(100 * Math.min(1, d.heard_by.reduce((n, h) => n + h.n, 0) / d.beacons)) + '% reached an iGate' : ''}${d.gated ? ' · 🔁 ' + d.gated + ' message' + (d.gated === 1 ? '' : 's') + ' gated to HF' : ''}${d.states_by && d.states_by.length ? ' · iGates in ' + d.states_by.length + ' state' + (d.states_by.length === 1 ? '' : 's') : ''}</div>
         ${reachHours(d)}
         <div class="rp-note">Heard-by comes from your HF call's beacons coming back from APRS-IS with the iGate in the path (APRS-IS passes on the first iGate's copy only). Places without their own beacon here are from QRZ / callook.info and are approximate.</div>`;
-    document.getElementById('reachPanel').style.display = 'block';
-    if (pts.length > 1) map.fitBounds(pts, { padding: [40, 40], maxZoom: 7 });
+    reachLast = d; reachBtnLabel(d);
+    reachOpen(reachIsOpen);
+    // zoom to the lines once when the HF filter is turned on, not on every refresh
+    if (pts.length > 1 && !reachFitted) { map.fitBounds(pts, { padding: [40, 40], maxZoom: 7 }); reachFitted = true; }
 }
 function reachShow(on) {
     reachCallLabel();   // p71
     const panel = document.getElementById('reachPanel');
     clearInterval(reachTimer); reachTimer = null;
-    if (!on) { panel.style.display = 'none'; if (reachLayer) reachLayer.clearLayers(); return; }
-    panel.style.display = 'block'; panel.innerHTML = '<div class="rp-note">Loading HF reach…</div>';
+    if (!on) { reachIsOpen = false; reachOpen(false); if (reachLayer) reachLayer.clearLayers(); return; }
+    reachFitted = false; reachLast = null;
+    document.getElementById('reachBtn').textContent = '📡 HF reach';
+    reachOpen(false);      // closed until clicked (1.6.2-p1)
     loadReach();
     reachTimer = setInterval(() => { if (!document.hidden) loadReach(); }, 120000);
 }

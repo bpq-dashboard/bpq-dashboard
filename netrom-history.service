@@ -1,0 +1,16 @@
+[Unit]
+Description=BPQ Dashboard: NET/ROM neighbours and destinations history (Admin > NET/ROM)
+Documentation=file:///var/www/bpq-dashboard/USER-MANUAL.md
+After=network-online.target bpq.service
+
+[Service]
+Type=oneshot
+# v1.6.2-p3. One short telnet login to the node (ROUTES, NODES); read-only.
+# Writes cache/netrom/history.json (7 days).
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php /var/www/bpq-dashboard/scripts/netrom-history.php
+TimeoutStartSec=120
+Nice=10
+StandardOutput=journal
+StandardError=journal

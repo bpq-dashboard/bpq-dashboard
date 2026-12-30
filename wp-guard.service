@@ -1,0 +1,16 @@
+[Unit]
+Description=BPQ Dashboard: White Pages guard (safe WP corrections before the nightly WP update)
+Documentation=file:///var/www/bpq-dashboard/USER-MANUAL.md
+After=network-online.target bpq.service
+
+[Service]
+Type=oneshot
+# v1.6.2-p6. Off until wp_guard.enabled (Admin > Settings > White Pages): then
+# only a preview is kept. Changes go through BPQ's own White Pages editor.
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/php /var/www/bpq-dashboard/scripts/wp-guard.php
+TimeoutStartSec=300
+Nice=10
+StandardOutput=journal
+StandardError=journal

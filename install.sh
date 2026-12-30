@@ -1,6 +1,6 @@
 #!/bin/bash
 # ============================================================================
-#  BPQ Dashboard v1.6.2 — Guided Installer for Amateur Radio Operators
+#  BPQ Dashboard v1.6.3 — Guided Installer for Amateur Radio Operators
 #  ────────────────────────────────────────────────────────────────────────
 #  For Debian / Ubuntu / Raspberry Pi OS (apt-based systems only)
 #
@@ -92,7 +92,7 @@ clear
 cat << 'BANNER'
 ╔══════════════════════════════════════════════════════════════════════╗
 ║                                                                      ║
-║             BPQ Dashboard v1.6.2 — Guided Installer                  ║
+║             BPQ Dashboard v1.6.3 — Guided Installer                  ║
 ║              for Amateur Radio Packet Node Operators                 ║
 ║                                                                      ║
 ╚══════════════════════════════════════════════════════════════════════╝
@@ -538,6 +538,27 @@ fi
 # ============================================================================
 hdr "STEP 3 — System update"
 # ============================================================================
+# 1.6.2-p9 (KE4QCM): room to work. His Pi ran short of disk, and another
+# program once took the memory MariaDB needed to start.
+_free_mb() { df -Pm "$1" 2>/dev/null | awk 'NR==2 {print $4}'; }
+_root_mb=$(_free_mb /); _var_mb=$(_free_mb /var)
+_low_mb=$(( ${_var_mb:-${_root_mb:-0}} < ${_root_mb:-0} ? ${_var_mb:-0} : ${_root_mb:-0} ))
+if [[ -n "$_root_mb" ]] && (( _low_mb < 1024 )); then
+    err "Only $(( _low_mb ))MB free on the disk. The install needs about 1 GB (packages, PHP, the database)."
+    explain "Make room first (for example: sudo apt clean; sudo journalctl --vacuum-size=100M),"
+    explain "then run the installer again. See what is using it: sudo du -xh / --max-depth=2 | sort -h | tail"
+    yesno "Continue anyway?" N || die "Stopped: not enough free disk space."
+elif [[ -n "$_root_mb" ]] && (( _low_mb < 3072 )); then
+    warn "$(( _low_mb ))MB free on the disk: enough to install, but the logs and database grow. 3 GB or more is better."
+fi
+_mem_mb=$(awk '/^MemAvailable:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null)
+if [[ -n "$_mem_mb" ]] && (( _mem_mb < 300 )); then
+    warn "Only ${_mem_mb}MB of memory is free. The database may fail to start."
+    explain "What is using most of it now:"
+    ps -eo rss=,comm= --sort=-rss 2>/dev/null | head -3 | awk '{printf "      %s  %dMB\n", $2, $1/1024}'
+    explain "Stop anything you don't need on this machine, or add swap, before going on."
+    yesno "Continue anyway?" Y || die "Stopped: not enough free memory."
+fi
 say "Refreshing the package index (apt update). This downloads the list"
 say "of available packages from your distribution's servers — no software"
 say "is installed yet."
@@ -597,9 +618,24 @@ apache_other_sites() {
     echo "${out[*]:-}"
 }
 port_in_use() { ss -Hltn "sport = :$1" 2>/dev/null | grep -q .; }
+# 1.6.2-p8 (WA5GM): a web server with nothing of the owner's on it: no sites
+# but its stock default, and /var/www/html holding only the stock welcome page.
+# (A failed earlier install can leave one running on port 80.)
+webroot_stock() {
+    local f
+    [[ -d /var/www/html ]] || return 0
+    for f in /var/www/html/* /var/www/html/.[!.]*; do
+        [[ -e "$f" ]] || continue
+        case "$(basename "$f")" in index.html|index.nginx-debian.html) ;; *) return 1 ;; esac
+    done
+    return 0
+}
+OTHER_OFF=""   # the other web server, if switched off below
 
 DEF_WS="1"
-if ! nginx_present && apache_present; then DEF_WS="2"; fi
+# Apache becomes the suggestion only when it serves something of yours (1.6.2-p8:
+# an Apache with only its welcome page made WA5GM's first install pick Apache)
+if ! nginx_present && apache_present && { [[ -n "$(apache_other_sites)" ]] || ! webroot_stock; }; then DEF_WS="2"; fi
 HAVE_NGINX=$(nginx_present && echo y || echo n); HAVE_APACHE=$(apache_present && echo y || echo n)
 NGINX_OTHERS=$( [[ "$HAVE_NGINX" == "y" ]] && nginx_other_sites ); APACHE_OTHERS=$( [[ "$HAVE_APACHE" == "y" ]] && apache_other_sites )
 say "Found: nginx $( [[ "$HAVE_NGINX" == "y" ]] && echo "installed${NGINX_OTHERS:+ (other sites: $NGINX_OTHERS)}" || echo "not installed" );" \
@@ -612,6 +648,23 @@ explain "as a reverse proxy), the installer adds the dashboard as a separate sit
 explain "does not change your existing sites."
 read -r -p "  Choose 1 or 2 [$DEF_WS]: " _ws
 [[ "${_ws:-$DEF_WS}" == "2" ]] && WEBSERVER="apache2" || WEBSERVER="nginx"
+
+# 1.6.2-p8 (WA5GM): the other web server is running but serves nothing of
+# yours: offer to switch it off so the dashboard can have port 80, instead of
+# moving the dashboard to 8080 beside a web server doing nothing.
+if [[ "$WEBSERVER" == "nginx" ]]; then OTHER_SVC=apache2; OTHER_NAME=Apache; OTHER_SITES="$APACHE_OTHERS"
+else OTHER_SVC=nginx; OTHER_NAME=nginx; OTHER_SITES="$NGINX_OTHERS"; fi
+if systemctl is-active --quiet "$OTHER_SVC" 2>/dev/null && [[ -z "$OTHER_SITES" ]] && webroot_stock; then
+    explain "$OTHER_NAME is running here but only shows its own welcome page: no web sites"
+    explain "of yours (perhaps left from an earlier install attempt). The dashboard can"
+    explain "have port 80 if $OTHER_NAME is switched off. Nothing of yours is removed;"
+    explain "to bring it back later: sudo systemctl enable --now $OTHER_SVC"
+    if yesno "Switch $OTHER_NAME off and give the dashboard port 80?" Y; then
+        systemctl disable --now "$OTHER_SVC" >/dev/null 2>&1 \
+            && { OTHER_OFF="$OTHER_SVC"; ok "$OTHER_NAME switched off (sudo systemctl enable --now $OTHER_SVC brings it back)"; } \
+            || warn "Couldn't switch $OTHER_NAME off; the dashboard gets its own port instead."
+    fi
+fi
 
 # Shared machine: the chosen server has other sites, or the other server runs
 if [[ "$WEBSERVER" == "nginx" ]]; then
@@ -642,10 +695,23 @@ while true; do
     break
 done
 [[ "$WEB_PORT" != "80" ]] && WEB_SHARED="y"
-if [[ "$WEB_SHARED" == "y" ]]; then
-    if yesno "Reach the dashboard only through your reverse proxy on this machine (listen on 127.0.0.1)?" N; then
-        WEB_BIND="127.0.0.1"
+# 1.6.2-p8 (WA5GM): asked only when this machine really serves other sites
+# (a reverse proxy is one of them), in plain words, and a Yes is confirmed:
+# it makes the dashboard unreachable from every other computer.
+if [[ "$WEB_SHARED" == "y" && -n "$NGINX_OTHERS$APACHE_OTHERS" ]]; then
+    ask "Do you run a reverse proxy on this machine (one of your existing sites forwarding a host name to the dashboard)?"
+    explain "Answer Yes ONLY if so: the dashboard then listens on 127.0.0.1 and other"
+    explain "computers on your network can NOT open it directly, only through that proxy."
+    explain "Not sure? Answer No: the dashboard is then reachable at this machine's address."
+    if yesno "Reverse proxy only (listen on 127.0.0.1)?" N; then
+        if yesno "Sure? Other computers will not be able to open http://$(hostname -I 2>/dev/null | awk '{print $1}'):$WEB_PORT" N; then
+            WEB_BIND="127.0.0.1"
+        else
+            ok "Listening on all addresses: other computers on your network can open it"
+        fi
     fi
+elif [[ "$WEB_SHARED" == "y" ]]; then
+    explain "No other sites here, so no reverse proxy: the dashboard listens on all addresses."
 fi
 ok "Web server: $WEBSERVER, port $WEB_PORT$( [[ -n "$WEB_BIND" ]] && echo " on 127.0.0.1 only" )$( [[ "$WEB_SHARED" == "y" ]] && echo "; existing sites left as they are" )"
 
@@ -839,7 +905,10 @@ if command -v mysql >/dev/null 2>&1 || command -v mariadb >/dev/null 2>&1; then
             if systemctl enable --now "$_dbsvc" >/dev/null 2>&1 && systemctl is-active --quiet "$_dbsvc"; then
                 ok "$_dbsvc started"
             else
-                err "$_dbsvc would not start (see: sudo systemctl status $_dbsvc). Continuing without the database."
+                err "$_dbsvc would not start. Continuing without the database. Its last words:"
+                journalctl -u "$_dbsvc" -n 6 --no-pager -o cat 2>/dev/null | sed 's/^/      /'
+                explain "Often it is short of memory (another program using it: ps -eo rss,comm --sort=-rss | head)"
+                explain "or of disk (df -h /var). Once it starts: sudo bash /var/www/bpq-dashboard/tools/db-setup.sh"
                 INSTALL_DB="n"
             fi
         fi
@@ -885,9 +954,22 @@ if [[ "$INSTALL_DB" == "y" ]]; then
         FLUSH PRIVILEGES;
 SQL
     }
+    db_setup_sql_as_mysql() {   # the same, as the database's own system user
+        runuser -u mysql -- mysql --protocol=socket <<-SQL 2>/dev/null
+        CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4;
+        CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+        ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+        GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'localhost';
+        FLUSH PRIVILEGES;
+SQL
+    }
     DB_OK=n
     if db_setup_sql --protocol=socket -u root; then
         DB_OK=y
+    # 1.6.2-p9 (KE4QCM): root has a password, but MariaDB 10.4+ also lets its own
+    # system user 'mysql' in through the socket without one (Debian, Raspberry Pi OS)
+    elif id mysql >/dev/null 2>&1 && db_setup_sql_as_mysql; then
+        DB_OK=y; ok "Logged in as the database's own system user (mysql); no root password needed"
     else
         # 2026-12-27: a database first installed for something else often has a
         # root password instead of the usual Debian socket login. Ask for it once;
@@ -931,6 +1013,16 @@ SQL
         done
         if [[ "$SCHEMA_OK" -lt "$SCHEMA_TOTAL" ]]; then
             warn "$((SCHEMA_TOTAL - SCHEMA_OK)) of $SCHEMA_TOTAL schema file(s) failed to load — run install-check.php after setup to confirm which tables are missing"
+        fi
+        # 1.6.2-p9 (KE4QCM): his first install left an empty database and every
+        # service that stores data kept failing. Check, as the dashboard will log in.
+        _tables=$(MYSQL_PWD="$DB_PASS" mysql -u "$DB_USER" -N -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$DB_NAME'" 2>/dev/null)
+        if [[ "${_tables:-0}" =~ ^[0-9]+$ ]] && (( _tables >= 20 )); then
+            ok "The dashboard can log in to its database: $_tables tables"
+        else
+            err "The dashboard's database has ${_tables:-no} tables (expected 20 or more), so mail sync and"
+            err "the other services that store data will fail. After the install, run:"
+            err "   sudo bash /var/www/bpq-dashboard/tools/db-setup.sh"
         fi
     else
         err "Could not create the dashboard's database, so it installs without it."
@@ -1635,14 +1727,38 @@ NGINX
         rm -f /etc/nginx/sites-enabled/default && say "Removed default nginx site"
     fi
 
+    # 1.6.2-p9 (KE4QCM): an older dashboard site file (another name, same folder)
+    # left enabled serves the same pages twice, and can stop nginx's config test.
+    _dups=()
+    for _f in /etc/nginx/sites-enabled/* /etc/nginx/conf.d/*.conf; do
+        [[ -e "$_f" ]] || continue
+        case "$(basename "$_f")" in bpq-dashboard) continue ;; esac
+        grep -qE "^[[:space:]]*root[[:space:]]+$WEB_ROOT/?;" "$_f" 2>/dev/null && _dups+=("$_f")
+    done
+    if (( ${#_dups[@]} )); then
+        warn "Another nginx site already serves $WEB_ROOT: ${_dups[*]}"
+        explain "Probably left from an earlier install. Two sites for the same pages can clash"
+        explain "(same port, same name), and nginx then refuses to load either."
+        explain "Nothing is deleted: a link in sites-enabled is removed (its file stays in"
+        explain "sites-available); a file is renamed .disabled-by-bpq-install."
+        if yesno "Switch the older one(s) off?" Y; then
+            for _f in "${_dups[@]}"; do
+                if [[ -L "$_f" ]]; then rm -f "$_f"; else mv "$_f" "$_f.disabled-by-bpq-install"; fi
+                ok "Switched off $_f"
+            done
+        fi
+    fi
+
     # Enable our site
     ln -sf /etc/nginx/sites-available/bpq-dashboard \
            /etc/nginx/sites-enabled/bpq-dashboard
 
-    if nginx -t 2>/dev/null; then
+    if _ngt=$(nginx -t 2>&1); then
         systemctl reload nginx && ok "nginx configured and reloaded (dashboard on port $WEB_PORT)"
     else
         err "nginx config test failed — the dashboard site was taken out again so your other sites keep working."
+        err "nginx said:"
+        grep -E "emerg|error|warn" <<<"$_ngt" | head -4 | sed 's/^/      /'   # 1.6.2-p9: the reason, not just "failed"
         err "See: sudo nginx -t   (the site file stays in /etc/nginx/sites-available/bpq-dashboard)"
         rm -f /etc/nginx/sites-enabled/bpq-dashboard
     fi
@@ -2096,7 +2212,7 @@ CRON
     else
         warn "No Traffic reports loaded yet — BPQ writes one a week (Traffic_*.txt). The Traffic page explains where it looked."
     fi
-    for unit in bulletin-retention.service bulletin-retention.timer message-bodies.service message-bodies.timer forwarding-review.service forwarding-review.timer station-watch.service station-watch.timer stalled-mail.service stalled-mail.timer daily-report.service daily-report.timer hf-path-test.service hf-path-test.timer network-snapshot.service network-snapshot.timer visitor-stats.service visitor-stats.timer; do
+    for unit in bulletin-retention.service bulletin-retention.timer message-bodies.service message-bodies.timer forwarding-review.service forwarding-review.timer station-watch.service station-watch.timer stalled-mail.service stalled-mail.timer daily-report.service daily-report.timer hf-path-test.service hf-path-test.timer network-snapshot.service network-snapshot.timer visitor-stats.service visitor-stats.timer netrom-history.service netrom-history.timer wp-guard.service wp-guard.timer; do
         if [[ -f "$WEB_ROOT/$unit" ]]; then
             sed "s|/var/www/bpq-dashboard|$WEB_ROOT|g; s|^User=www-data$|User=$WEB_USER|; s|^Group=www-data$|Group=$WEB_USER|" "$WEB_ROOT/$unit" > "/etc/systemd/system/$unit"
         fi
@@ -2124,6 +2240,8 @@ CRON
         warn "Could not enable daily-report.timer — run: sudo systemctl enable --now daily-report.timer"
     fi
     systemctl enable --now visitor-stats.timer >/dev/null 2>&1 && ok "Visitor counting timer ready (visitor-stats.timer, every 10 minutes; $( [[ "$VISITORS" == "y" ]] && echo "results on Admin > Visitors" || echo "does nothing until switched on in Admin > Settings" ))"   # p61
+    systemctl enable --now wp-guard.timer >/dev/null 2>&1 && ok "White Pages guard timer ready (wp-guard.timer; off until switched on in Admin > Settings)"   # 1.6.2-p6
+    systemctl enable --now netrom-history.timer >/dev/null 2>&1 && ok "NET/ROM history timer ready (netrom-history.timer, every 10 minutes; Admin > NET/ROM)"   # 1.6.2-p3
     mkdir -p "$WEB_ROOT/img" && chown "$WEB_USER" "$WEB_ROOT/img"   # p60: network-snapshot.webp is written there
     systemctl enable --now network-snapshot.timer >/dev/null 2>&1 && ok "Network map picture timer ready (network-snapshot.timer; only draws where the TPRFN network map runs)"
     if systemctl enable --now hf-path-test.timer >/dev/null 2>&1; then   # p55 (runs as root: reads linmail.cfg)
@@ -2427,12 +2545,67 @@ echo
 [[ "$MAIL_DONE" == "y" ]] || { echo "${BOLD}BBS Mail (optional):${NC} not set up; Email is the older Email Client. For the Thunderbird-style page:"; echo "   sudo bash $WEB_ROOT/tools/bbs-mail-setup.sh   ${DIM}(Installation Manual §10.19)${NC}"; echo; }
 [[ "$BK_DONE" == "y" ]] || { echo "${BOLD}Backups (optional, recommended):${NC} not set up. When you have a backup drive mounted:"; echo "   sudo bash $WEB_ROOT/scripts/bpq-backup-setup.sh   ${DIM}(Installation Manual §10.16)${NC}"; echo; }
 WEB_URL="http://$SERVER_IP$( [[ "$WEB_PORT" != "80" ]] && echo ":$WEB_PORT" )"
-[[ -n "$WEB_BIND" ]] && WEB_URL="http://127.0.0.1:$WEB_PORT  (through your reverse proxy from other machines)"
+[[ -n "$WEB_BIND" ]] && WEB_URL="http://127.0.0.1:$WEB_PORT  (this machine only: you chose a reverse proxy)"
+
+# 1.6.2-p8 (WA5GM): check the address printed below really answers, and say
+# plainly why not when it doesn't (local-only, or a firewall that was already on).
+REACH_NOTE=""
+# 1.6.2-p9 (KE4QCM): his chat page failed for days on a wrong BPQ password, and
+# services that needed the database failed quietly. Check both before saying done.
+_bpq_login=$(cd "$WEB_ROOT" && timeout 40 php -r 'require "includes/netrom.php"; $r = nr_session(["PAGE 0"]); echo $r["ok"] ? "OK" : $r["error"];' 2>/dev/null)
+if [[ "$_bpq_login" == "OK" ]]; then
+    ok "The dashboard logs in to BPQ (telnet port $INPUT_BPQ_PORT) with the sysop login in config.php"
+else
+    warn "The dashboard could not log in to BPQ: ${_bpq_login:-no answer}"
+    explain "Pages that use the node (Telnet, Chat, NET/ROM) need it. Check bbs 'user' and 'pass' in"
+    explain "$WEB_ROOT/config.php against a sysop user in bpq32.cfg (USER= lines), and that LinBPQ runs."
+fi
+_failed=()
+while read -r _u _; do
+    [[ -n "$_u" ]] || continue
+    systemctl cat "$_u" 2>/dev/null | grep -q "$WEB_ROOT" && _failed+=("$_u")
+done < <(systemctl list-units --all --failed --plain --no-legend --type=service 2>/dev/null)
+if (( ${#_failed[@]} )); then
+    warn "These dashboard services failed to start: ${_failed[*]}"
+    explain "Why: sudo journalctl -u ${_failed[0]} -n 20 --no-pager   (then: sudo systemctl restart ${_failed[0]})"
+    explain "If they store data and the database step above reported a problem: sudo bash $WEB_ROOT/tools/db-setup.sh"
+fi
+
+[[ -n "$OTHER_OFF" ]] && REACH_NOTE="${DIM}$OTHER_OFF was switched off for this (it only showed its welcome page). To bring it back: sudo systemctl enable --now $OTHER_OFF${NC}"
+if [[ -n "$WEB_BIND" ]]; then
+    if [[ "$WEBSERVER" == "nginx" ]]; then
+        _open="sudo sed -i -E 's/^(\\s*)listen 127\\.0\\.0\\.1:${WEB_PORT};/\\1listen ${WEB_PORT};/' /etc/nginx/sites-available/bpq-dashboard && sudo nginx -t && sudo systemctl reload nginx"
+    else
+        _open="sudo sed -i -E 's/^Listen 127\\.0\\.0\\.1:${WEB_PORT}/Listen ${WEB_PORT}/' /etc/apache2/ports.conf && sudo sed -i 's/<VirtualHost 127\\.0\\.0\\.1:${WEB_PORT}>/<VirtualHost *:${WEB_PORT}>/' /etc/apache2/sites-available/bpq-dashboard.conf && sudo apachectl configtest && sudo systemctl restart apache2"
+    fi
+    REACH_NOTE="${REACH_NOTE:+$REACH_NOTE
+}${YLW}${BOLD}Note:${NC} other computers can NOT open the dashboard directly (127.0.0.1 only, for
+   a reverse proxy). If that wasn't what you meant, this opens it to your network:
+   ${CYN}${_open}${NC}"
+elif [[ "$SERVER_IP" != "<your-server-ip>" ]] && command -v curl >/dev/null 2>&1; then
+    _lan=$(curl -s -o /dev/null -m 10 -w '%{http_code}' "$WEB_URL/station-info.php" 2>/dev/null)
+    if [[ "$_lan" != "200" ]]; then
+        REACH_NOTE="${REACH_NOTE:+$REACH_NOTE
+}${YLW}${BOLD}Note:${NC} $WEB_URL didn't answer from this machine (got ${_lan:-nothing}).
+   Check: sudo ss -ltnp | grep ':$WEB_PORT'   (it should show 0.0.0.0:$WEB_PORT or *:$WEB_PORT)"
+    fi
+    if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q "^Status: active" \
+       && ! ufw status 2>/dev/null | grep -qE "^$WEB_PORT(/tcp)?[[:space:]].*ALLOW|^$WEB_PORT,|^Anywhere.*ALLOW"; then
+        _net=$(ip -o -4 addr show 2>/dev/null | awk -v ip="$SERVER_IP" '{split($4,a,"/"); if (a[1]==ip) print $4}' | head -1)
+        _net=$(python3 -c "import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).network)" "$_net" 2>/dev/null)
+        REACH_NOTE="${REACH_NOTE:+$REACH_NOTE
+}${YLW}${BOLD}Note:${NC} the firewall (ufw) is on and doesn't list port $WEB_PORT, so other computers may be
+   refused. To let your home network in:
+   ${CYN}sudo ufw allow from ${_net:-192.168.1.0/24} to any port $WEB_PORT proto tcp${NC}"
+    fi
+fi
 
 cat <<EOF
 ${BOLD}Open your dashboard:${NC}
 
-   ${CYN}$WEB_URL${NC}
+   ${CYN}$WEB_URL${NC}${REACH_NOTE:+
+   $REACH_NOTE
+}
    ${DIM}Then add these to the address:${NC}
    ${CYN}/${NC}                           ← home (RF Connections page)
    ${CYN}/bpq-system-logs.html${NC}       ← live BPQ logs

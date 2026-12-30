@@ -55,7 +55,7 @@ form.q button{font:inherit;font-weight:600;border:0;border-radius:7px;padding:7p
 .days i.g{background:var(--ok)}.days i.p{background:#e0a030}.days i.f{background:var(--bad)}
 .why{font-size:13px;color:var(--muted);margin-top:2px}
 </style></head><body data-nav-page="linkhealth">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>Partner Link Health</h1>
 <p class="muted" style="margin:0">For each forwarding partner: how many sessions there were and how many got through (the partner's BBS answered). A link that connects but carries nothing, such as an RF path that works one way only or a connect script with nothing to do at that hour, shows here before mail backs up. Read-only, from the BBS logs.</p>

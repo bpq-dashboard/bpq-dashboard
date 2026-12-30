@@ -77,7 +77,7 @@ form.q button{font:inherit;font-weight:600;border:0;border-radius:7px;padding:7p
 details summary{cursor:pointer;color:var(--info);font-size:14px;margin-top:8px}
 a.pl{color:inherit;font-weight:700;text-decoration:none;border-bottom:1px dotted var(--muted)}
 </style></head><body data-nav-page="rejects">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>Bulletin Rejects</h1>
 <p class="muted" style="margin:0">Which partners turn down what this BBS offers them because they already have it, and which routing box sends it. A rejected offer costs one short line over the internet, and airtime over RF. Routes that are nearly all rejected can be trimmed, unless they are a deliberate backup path (e.g. SITREP over RF for when the internet is down). Read-only: changes are made in BPQ's web Mail Mgmt → Forwarding → partner → Update.</p>

@@ -80,7 +80,7 @@ ol.steps{margin:10px 0 0;padding-left:22px}ol.steps li{margin:4px 0}
 .hrs-bar i{position:absolute;top:0;bottom:0}.hrs-bar i.s0{background:#2563c9}.hrs-bar i.s1{background:#5b8fe0}
 .hrs-bar i.gap{background:repeating-linear-gradient(45deg,#c62828 0 4px,#ef9a9a 4px 8px)}
 </style></head><body data-nav-page="fwdcheck">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>Forwarding Check</h1>
 <p class="muted" style="margin:0">Mistakes in the BBS forwarding set-up that stop mail or break the rules, and where a message would go. Read-only: changes are made in BPQ's web Mail Mgmt → Forwarding. From the Forwarding Review of <?= $h($rep['generated_at'] ?? '—') ?><?= !empty($rep['linmail_changed']) ? ' (linmail.cfg last changed ' . $h($rep['linmail_changed']) . ')' : '' ?>; after a change, run <code>sudo python3 <?= $h(dirname(__DIR__)) ?>/scripts/forwarding-review.py</code> to see it here.</p>

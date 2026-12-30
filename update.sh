@@ -407,6 +407,11 @@ else
     MYSQL=()
     if [[ "${DBH:-localhost}" =~ ^(localhost|127\.0\.0\.1|::1)$ ]] && mysql -e 'SELECT 1' "$DBN" >/dev/null 2>&1; then
         MYSQL=(mysql); say "Database files run as MariaDB root (local socket)."
+    # 1.6.2-p9 (KE4QCM): root has a password, but the database's own system user
+    # 'mysql' gets in through the socket (MariaDB 10.4+, Debian, Raspberry Pi OS)
+    elif [[ "${DBH:-localhost}" =~ ^(localhost|127\.0\.0\.1|::1)$ ]] && id mysql >/dev/null 2>&1 \
+         && runuser -u mysql -- mysql --protocol=socket -e 'SELECT 1' "$DBN" >/dev/null 2>&1; then
+        MYSQL=(runuser -u mysql -- mysql --protocol=socket); say "Database files run as the database's own system user (mysql)."
     elif mysql --defaults-extra-file="$CNF" "$DBN" -e 'SELECT 1' >/dev/null 2>&1; then
         MYSQL=(mysql --defaults-extra-file="$CNF")
     fi
@@ -423,7 +428,10 @@ else
         ok "$n database file(s) applied (all safe to repeat)"
         (( denied )) && say "  $denied file(s) skipped: the dashboard's database user may not create or alter tables. Fine when the tables already exist (System Audit checks them); to apply them, run update.sh with sudo on a MariaDB whose root logs in over the socket."
     else
-        warn "Could not log in to the database '$DBN' as '$DBU' — updates skipped. System Audit lists any it lacks."
+        warn "Could not log in to the database '$DBN' as '$DBU' — updates skipped."
+        # 1.6.2-p9 (KE4QCM): his database or its user was never made; say how to make them
+        warn "If the database or its user is missing, this sets them up and loads the tables:"
+        warn "   sudo bash $WEB_ROOT/tools/db-setup.sh --web-root $WEB_ROOT"
     fi
     rm -f "$CNF"
 fi
@@ -476,6 +484,18 @@ if [[ ! -f /etc/systemd/system/visitor-stats.timer && -f "$WEB_ROOT/visitor-stat
     cp "$WEB_ROOT/visitor-stats.timer" /etc/systemd/system/
     echo visitor-stats.service >> "$BK/units-added.txt"; echo visitor-stats.timer >> "$BK/units-added.txt"
     systemctl daemon-reload; systemctl enable --now visitor-stats.timer >/dev/null 2>&1 && ok "visitor-stats.timer installed (web site visits on Admin > Visitors, Manual §10.43)"
+fi
+if [[ ! -f /etc/systemd/system/wp-guard.timer && -f "$WEB_ROOT/wp-guard.timer" ]]; then   # v1.6.2-p6
+    unit_want "$WEB_ROOT/wp-guard.service" > /etc/systemd/system/wp-guard.service
+    cp "$WEB_ROOT/wp-guard.timer" /etc/systemd/system/
+    echo wp-guard.service >> "$BK/units-added.txt"; echo wp-guard.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now wp-guard.timer >/dev/null 2>&1 && ok "wp-guard.timer installed (White Pages guard; off until switched on in Admin > Settings)"
+fi
+if [[ ! -f /etc/systemd/system/netrom-history.timer && -f "$WEB_ROOT/netrom-history.timer" ]]; then   # v1.6.2-p3
+    unit_want "$WEB_ROOT/netrom-history.service" > /etc/systemd/system/netrom-history.service
+    cp "$WEB_ROOT/netrom-history.timer" /etc/systemd/system/
+    echo netrom-history.service >> "$BK/units-added.txt"; echo netrom-history.timer >> "$BK/units-added.txt"
+    systemctl daemon-reload; systemctl enable --now netrom-history.timer >/dev/null 2>&1 && ok "netrom-history.timer installed (Admin > NET/ROM history, every 10 minutes)"
 fi
 if [[ ! -f /etc/systemd/system/network-snapshot.timer && -f "$WEB_ROOT/network-snapshot.timer" ]]; then   # v1.6.1-p60
     unit_want "$WEB_ROOT/network-snapshot.service" > /etc/systemd/system/network-snapshot.service

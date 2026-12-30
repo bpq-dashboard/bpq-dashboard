@@ -17,6 +17,9 @@
  *             3 beacon periods (held: radio off the APRS frequency, BBS
  *             sessions ...), or beacons went out for notify.hf_unheard_hours
  *             (default 12; 0 = off) and no iGate passed one to APRS-IS
+ *   netrom    (1.6.2-p3) a NET/ROM neighbour listed in notify.netrom_watch has
+ *             not been linked for notify.netrom_down_minutes (default 30), from
+ *             netrom-history.timer's 10-minute checks (empty list = off)
  * A problem has to last config.php notify.grace_minutes (default 10; disk and
  * paused partners at once) before a message is sent, then one more message
  * when it clears. Nothing is repeated while a problem lasts.
@@ -206,6 +209,24 @@ if ($w['hf_aprs']) {
                 . ($lastBy ? ' (last heard by an iGate ' . gmdate('M j H:i', $lastBy) . ' UTC)' : '')
                 . '. Check the transmit audio level, the antenna and tuner, and that the radio is on the APRS frequency; aprs.fi shows the raw packets for ' . $hfc . '.', true, 3];
         }
+    }
+}
+
+if ($S['netrom_watch']) {   // 1.6.2-p3
+    require_once $ROOT . '/includes/netrom.php';
+    $NH = nr_history();
+    $good = array_values(array_filter((array)$NH['samples'], fn($x) => empty($x['err'])));
+    $newest = $good ? (int)end($good)['t'] : 0;
+    $fresh = $newest && time() - $newest < 1800;
+    foreach ($S['netrom_watch'] as $nc) {
+        $lastUp = 0; foreach ($good as $x) if (!empty($x['r'][$nc][0])) $lastUp = (int)$x['t'];
+        $from = $lastUp ?: ($good ? (int)$good[0]['t'] : time());
+        $mins = (int)floor(($newest - $from) / 60);
+        $known = false; foreach (array_reverse($good) as $x) { $known = isset($x['r'][$nc]); break; }
+        $checks['netrom_' . $nc] = [$fresh ? ($mins >= $S['netrom_down_m'] && ($lastUp || $newest - (int)$good[0]['t'] >= $S['netrom_down_m'] * 60)) : null,
+            "NET/ROM neighbour $nc is not connected",
+            ($lastUp ? "Last linked " . gmdate('M j H:i', $lastUp) . ' UTC' : 'Not linked since the NET/ROM history started')
+            . ($known ? '' : "; it is not in the node's ROUTES list at all") . '. Admin > NET/ROM shows the neighbours; check the link (AXIP, radio port) and that the partner node is up.', true, 3];
     }
 }
 

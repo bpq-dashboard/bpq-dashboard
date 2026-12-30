@@ -137,7 +137,7 @@ code,pre{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px}pre{ba
 ol li{margin:4px 0}.err{background:var(--wsoft);color:var(--warn);border-radius:8px;padding:9px 12px;font-weight:600}
 .l-err{color:#c0392b}.l-warn{color:var(--warn)}.l-ok{color:var(--accent)}
 </style></head><body data-nav-page="varacgw">
-<script src="/bpq-nav-loader.js?v=2026-12-27-1"></script>
+<script src="/bpq-nav-loader.js?v=2026-12-30-1"></script>
 <main>
 <h1>VarAC Gateway</h1>
 <p class="muted" style="margin:0">N3MEL's <a href="https://code.frostlabs.me/n3mel/BPQ_VarAC-Gateway" target="_blank" rel="noopener">BPQ ↔ VarAC VMail Gateway</a> (MIT licence) carries personal mail between this BBS and VarAC stations, and VARNET network bulletins between TPRFN gateways. Last <?= $days ?> days.</p>

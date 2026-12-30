@@ -1,0 +1,10 @@
+[Unit]
+Description=BPQ Dashboard: NET/ROM history every 10 minutes
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*-*-* *:07/10:00
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

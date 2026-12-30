@@ -14,6 +14,8 @@
  *                         'hf_aprs' => true],         // p69: HF APRS beacon going out and heard
  *       'vhf_silent_hours' => 12,   // VHF port heard nobody this long (0 = off), p23
  *       'hf_unheard_hours' => 12,   // HF APRS beacons sent this long and no iGate heard one (0 = off), p69
+ *       'netrom_watch' => 'KE4QCM-7 N3MEL-7',   // NET/ROM neighbours that should stay linked (empty = off), 1.6.2-p3
+ *       'netrom_down_minutes' => 30,            // ... alert when one has not been linked this long
  *       'grace_minutes' => 10,      // a problem must last this long before you hear about it
  *       'disk_min_gb'   => 2,
  *   ],
@@ -41,6 +43,9 @@ function bpq_notify_settings(): array {
         'disk_gb' => max(0.1, (float)($c['disk_min_gb'] ?? 2)),
         'vhf_silent_h' => max(0, min(720, (float)($c['vhf_silent_hours'] ?? 12))),   // p23; 0 = off
         'hf_unheard_h' => max(0, min(168, (float)($c['hf_unheard_hours'] ?? 12))),   // p69; 0 = off
+        'netrom_watch' => array_values(array_unique(array_filter(preg_split('/[\s,;]+/', strtoupper(is_array($c['netrom_watch'] ?? null) ? implode(' ', $c['netrom_watch']) : (string)($c['netrom_watch'] ?? ''))),
+                              fn($x) => (bool)preg_match('/^[A-Z0-9]{1,6}(-\d{1,2})?$/', $x)))),   // 1.6.2-p3; empty = off
+        'netrom_down_m' => max(10, min(1440, (int)($c['netrom_down_minutes'] ?? 30))),
     ];
 }
 

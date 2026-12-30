@@ -73,6 +73,8 @@ function bpq_settings_schema(): array {
         ['k' => 'notify.grace_minutes', 't' => 'int', 'l' => 'Grace period (minutes)', 'min' => 0, 'max' => 240, 'd' => 10, 'h' => 'A problem must last this long before an alert.'],
         ['k' => 'notify.vhf_silent_hours', 't' => 'float', 'l' => 'VHF port silent after (hours)', 'min' => 0, 'max' => 720, 'd' => 12, 'h' => '0 = off.'],
         ['k' => 'notify.hf_unheard_hours', 't' => 'float', 'l' => 'HF APRS beacon not heard after (hours)', 'min' => 0, 'max' => 168, 'd' => 12, 'h' => 'Beacons sent this long and no iGate passed one on. 0 = off.'],
+        ['k' => 'notify.netrom_watch', 't' => 'string', 'l' => 'NET/ROM neighbours to watch', 'p' => 'e.g. N0CALL-7 W1AW-7', 'max' => 200, 'd' => '', 'h' => 'Neighbour node calls, with SSID as in ROUTES, separated by spaces. An alert when one has not been linked for the minutes below. Empty = off. Admin > NET/ROM shows how steady each link is.'],
+        ['k' => 'notify.netrom_down_minutes', 't' => 'int', 'l' => 'NET/ROM neighbour not linked after (minutes)', 'min' => 10, 'max' => 1440, 'd' => 30, 'h' => 'Checked every 10 minutes (netrom-history.timer), so use 20 or more.'],
         ['k' => 'notify.disk_min_gb', 't' => 'float', 'l' => 'Alert below free disk (GB)', 'min' => 0.1, 'max' => 10000, 'd' => 2, 'h' => 'Free disk space, in gigabytes, below which the disk alert is sent.'],
       ]],
       ['id' => 'daily', 'title' => 'Daily sysop report', 'when' => 'Next report (06:40).', 'fields' => [
@@ -97,6 +99,7 @@ function bpq_settings_schema(): array {
         ['k' => 'nws.auto_post.watch_hold_minutes', 't' => 'int', 'l' => 'Hold a watch for other offices (minutes)', 'min' => 0, 'max' => 120, 'd' => 10, 'h' => 'When several weather offices each issue part of the same watch, waits this long after the first part so they can be posted as one bulletin. 0 posts at once.'],
         ['k' => 'nws.auto_post.max_per_run', 't' => 'int', 'l' => 'Most bulletins per run', 'min' => 1, 'max' => 100, 'd' => 10, 'h' => 'The most weather bulletins posted in one run (every 5 minutes), so a big outbreak cannot flood the BBS.'],
         ['k' => 'nws.auto_post.max_bytes', 't' => 'int', 'l' => 'Longest bulletin (bytes)', 'min' => 500, 'max' => 20000, 'd' => 2500, 'h' => 'Longest weather bulletin, in bytes. Longer alerts are shortened, with a note saying where to read the rest.'],
+        ['k' => 'nws.auto_post.digest_max_bytes', 't' => 'int', 'l' => 'Longest digest message (bytes)', 'min' => 1000, 'max' => 20000, 'd' => 4500, 'h' => 'A longer digest is sent in parts (1/2, 2/2), nothing left out. Keep it about 300 below the smallest bulletin limit in your partners\' connect scripts (MSGTYPES ... B5000 = 5000 bytes): BPQ never forwards a bulletin over that limit but keeps it counted in the queue.'],
         ['k' => 'nws.auto_post.timezone', 't' => 'choice', 'l' => 'Bulletin time zone', 'o' => ['America/New_York' => 'Eastern', 'America/Chicago' => 'Central', 'America/Denver' => 'Mountain', 'America/Phoenix' => 'Arizona', 'America/Los_Angeles' => 'Pacific', 'America/Anchorage' => 'Alaska', 'Pacific/Honolulu' => 'Hawaii', 'America/Puerto_Rico' => 'Atlantic (Puerto Rico)', 'UTC' => 'UTC'], 'd' => 'America/New_York', 'h' => 'The time zone used for the times written inside weather bulletins.'],
       ]],
       ['id' => 'hfpath', 'title' => 'HF path test', 'when' => 'Next run (every 15 minutes).', 'fields' => [
@@ -133,6 +136,11 @@ function bpq_settings_schema(): array {
         ['k' => 'link_probe.enabled', 't' => 'bool', 'l' => 'Test connects on', 'd' => true, 'h' => 'For watched stations with "Test connect" set.'],
         ['k' => 'link_probe.offset_minutes', 't' => 'int', 'l' => 'Minutes into each slot', 'min' => 0, 'max' => 59, 'd' => 7, 'h' => 'How many minutes after the start of each time slot the VHF test connect is made (7 = 00:07, 04:07 ... UTC), to stay clear of other scheduled jobs.'],
         ['k' => 'link_probe.timeout', 't' => 'int', 'l' => 'Connect timeout (seconds)', 'min' => 30, 'max' => 600, 'd' => 150, 'h' => 'How long a VHF test connect waits for an answer before calling it a failure.'],
+      ]],
+      ['id' => 'wpguard', 'title' => 'White Pages guard', 'when' => 'Next run (every 15 minutes). Admin > White Pages Check shows what it would do.', 'fields' => [
+        ['k' => 'wp_guard.enabled', 't' => 'bool', 'l' => 'Correct bad White Pages records automatically', 'd' => false, 'h' => 'Before your BBS sends its nightly WP update: deletes records named after a region (#NNJ), clears QTHs that are notes (via AREDN Mesh), mends home BBS addresses that are whole mail addresses, written backwards or have spaces. Through BPQ\'s own White Pages editor; the corrections go out to your partners as user-entered. Off: only a preview.'],
+        ['k' => 'wp_guard.lookup_fixes', 't' => 'bool', 'l' => 'Also complete home BBS addresses from other records', 'd' => false, 'h' => 'A home BBS with no continent (N0CALL.#NNJ.NJ) completed with the full address other records give that BBS. Usually right, but a guess: off by default.'],
+        ['k' => 'wp_guard.max_per_run', 't' => 'int', 'l' => 'Most changes a run', 'min' => 1, 'max' => 200, 'd' => 25, 'h' => 'The guard runs every 15 minutes; the rest wait for the next run.'],
       ]],
       ['id' => 'stalled', 'title' => 'Stalled Mail', 'when' => 'Next page load / daily summary.', 'fields' => [
         ['k' => 'stalled_mail.min_days', 't' => 'int', 'l' => 'Count messages older than (days)', 'min' => 1, 'max' => 365, 'd' => 15, 'h' => 'A message waiting to be forwarded or picked up for longer than this is listed as stalled.'],

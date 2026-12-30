@@ -9,7 +9,7 @@
 | Platform | Linux — Debian / Ubuntu / Raspberry Pi |
 | Requirements | LinBPQ running · nginx or Apache · PHP 8.x |
 | Target audience | Amateur radio operators — no prior Linux experience needed |
-| Updated | December 2026 (v1.6.2) |
+| Updated | December 2026 (v1.6.3) |
 | Repository | https://github.com/bpq-dashboard/bpq-dashboard |
 
 ---
@@ -115,12 +115,21 @@ How to use each page is in the **User Guide** (`USER-GUIDE.md`, and the 📖 Gui
 
 ## 2. What's New
 
+### In v1.6.3
+
+Everything from patches 1.6.2-p1 to p9. Stations on 1.6.2, patched or not, update with `sudo bash update.sh`; nothing extra to do. New features that change anything are off until switched on.
+
+- **Installing** (§4): built on real installs. Disk and memory checked first; a database whose root has a password is set up through MariaDB's own system user; the tables are counted; a web server showing only its welcome page, or an older dashboard site, is offered to be switched off; the "127.0.0.1 only" question only where it applies, and confirmed; at the end the printed address, the firewall, the BPQ login and the services are checked. `tools/db-setup.sh` and `update.sh` use the same database route.
+- **Admin > NET/ROM** (§10.47): every neighbour and destination, how steady each link is, what changed.
+- **White Pages** (§10.30): R: line pollution flagged (QTH notes, region names as callsigns, addresses backwards); the White Pages guard (off by default) corrects the safe cases before the nightly WP update.
+- **NWS digests** longer than the partners' bulletin limit go out in parts (`nws.auto_post.digest_max_bytes`).
+
 ### In v1.6.2
 
 Everything from patches 1.6.1-p1 to p75. Stations on 1.6.1, patched or not, update with `sudo bash update.sh`; nothing extra to do. New features are off, or watch-only, until switched on. The main additions:
 
 - **Station and modems:** APRS over VARA HF's KISS port (§10.25), ARDOP and open-hf-2800 panels on Station → Modems, phone alerts by ntfy (§10.24), live status for your own web site (§10.23, extended in §10.38–10.39), node commands for visitors (§10.26), VARA HF against Data2G report (§10.27).
-- **Forwarding tools (Admin menu):** Forwarding Review, Stalled Mail (§10.29), White Pages Check (§10.30), Forwarding Check with segment and TIMES-gap checks (§10.31, §10.36), the daily sysop report (§10.32), Bulletin Rejects (§10.33), HF Airtime (§10.34), Partner Link Health (§10.35) and the HF path test to partners whose scripts use NET/ROM first (§10.40).
+- **Forwarding tools (Admin menu):** Forwarding Review, Stalled Mail (§10.29), White Pages Check (§10.30), Forwarding Check with segment and TIMES-gap checks (§10.31, §10.36), the daily sysop report (§10.32), Bulletin Rejects (§10.33), HF Airtime (§10.34), Partner Link Health (§10.35), NET/ROM neighbours and destinations (§10.47) and the HF path test to partners whose scripts use NET/ROM first (§10.40).
 - **NWS weather posting** (§10.4): regions by call area, extra copies, urgent alerts at once and the rest in twice-daily digests grouped by state, an hourly changes bulletin, tornado bulletins withdrawn once over, and the Weather page fetched by the server.
 - **Network map:** `network-api.php?action=today` for a web site's live TPRFN figures (§10.37).
 - **Admin → Settings** (§10.41): change about 100 options from the browser; config.php is never written.
@@ -778,6 +787,10 @@ The installer asks these questions. Having the answers ready makes it quick.
 | Admin username / password | **Invent them.** This is the *admin login*: it protects the admin pages and everything that acts as your station (Email Client, Chat, posting, sending) | — | `admin` / something strong |
 | flrig *(if you use it)* | Whether flrig runs on this computer (then the radio's serial port) or another one (its address and port, default 12345) | flrig's Config → Setup → XML-RPC | `/dev/ttyUSB0` or `192.168.1.20` |
 
+**Web server checks (patch 1.6.2-p8, from WA5GM's install).** Apache is suggested only when it serves something of yours (another site, or more than the welcome page in /var/www/html); otherwise nginx. At the end the installer fetches its own address from the network side (`http://<this machine's address>:<port>/station-info.php`) and says so when it doesn't answer, and when a firewall (ufw) that was already on doesn't list the dashboard's port it prints the `ufw allow from <your network> to any port <port> proto tcp` line for your network.
+
+**More install checks (patch 1.6.2-p9, from KE4QCM's installs).** Before installing, the free disk (under 1 GB: stop unless you say so; under 3 GB: a warning) and free memory (under 300 MB: a warning naming the three programs using most). If the database server won't start, its last log lines and the usual causes (memory, disk). The database step logs in as root through the socket, then as the database's own system user `mysql` (MariaDB 10.4 and later, Debian, Raspberry Pi OS: no password), and only then asks for root's password; afterwards it logs in as the dashboard and counts the tables (20 or more expected), pointing to `tools/db-setup.sh` when not. `update.sh` uses the same system-user route and points to `tools/db-setup.sh` when it can't log in at all. nginx: another enabled site serving the same folder (an older dashboard site) is offered to be switched off (a link removed, a file renamed `.disabled-by-bpq-install`), and a failed config test shows nginx's own error. At the end: a live login to BPQ with config.php's sysop login (as the Telnet, Chat and NET/ROM pages use it), and any dashboard service that failed to start, with the command that shows why.
+
 Your map position on public pages is shown as the **centre of your grid square** (about 5 × 2.5 km), never your exact coordinates.
 
 #### Step 3 — Download the dashboard
@@ -788,14 +801,14 @@ Open a terminal on the LinBPQ computer and run these four lines:
 sudo apt update
 sudo apt install -y wget unzip
 cd ~
-wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.2.zip
+wget -O bpq-dashboard.zip https://github.com/bpq-dashboard/bpq-dashboard/archive/refs/tags/v1.6.3.zip
 ```
 
 Then unpack it and go into the new folder:
 
 ```bash
 unzip bpq-dashboard.zip
-cd bpq-dashboard-1.6.2
+cd bpq-dashboard-1.6.3
 ```
 
 > If you downloaded the zip with a web browser instead, it is probably in your Downloads folder. Use `cd ~/Downloads` before the `unzip` line.
@@ -849,7 +862,8 @@ Some questions are **yes/no**. The capital letter is the default:
 | Choose 1, 2 or 3 *(only if the dashboard is already installed)* | **1** (Update) |
 | Back it up and reinstall fresh? *(only after choosing 2, a fresh install)* | **Y** |
 | Which web server should run the dashboard? / Port | See Step 2. If the machine already serves other sites, the installer says so and leaves them alone |
-| Reach the dashboard only through your reverse proxy (listen on 127.0.0.1)? *(only when sharing the machine)* | **y** if you will forward to it from your own nginx; **n** to open it on that port from your network too |
+| Do you run a reverse proxy on this machine? *(1.6.2-p8: only when one of your own sites is there; before, on any machine where the other web server was running)* | **No** unless one of your existing sites forwards a host name to the dashboard. **Yes** makes it listen on 127.0.0.1, so other computers on your network can NOT open it directly; a second question confirms that. The end of the install says so and prints the one-line command that opens it to your network. |
+| Switch Apache (or nginx) off and give the dashboard port 80? *(1.6.2-p8: only when the other web server is running but shows nothing but its own welcome page: no site files of yours, nothing but index.html in /var/www/html)* | **Yes** (the default) for a station machine: often it is left from an earlier install attempt. Nothing is removed; `sudo systemctl enable --now apache2` brings it back. **No** keeps it and gives the dashboard 8080. |
 | Use the Telnet Client / Chat / APRS map / VARA HF Terminal / VARA callsign check page? | **Y** for the pages you use. **N** hides a page and skips its helper; add it later (Maintenance → *Optional pages*) |
 | Set up flrig now (for Rig Status / RF Power Monitor)? | **Y** if you use flrig, then answer whether it runs on this server. **n** hides the Rig Status and RF Power Monitor pages (both need flrig); everything else, including BPQ's own CAT control of the radio, works without it |
 | Apply that fix now (setfacl)? *(only if the web server can't reach your LinBPQ folder)* | **Y** — gives the web server read access to the LinBPQ folder and its logs only (§12, *LinBPQ in a home folder*) |
@@ -1593,6 +1607,7 @@ Log: `logs/nws-auto-post.log` (Log Viewer → *NWS auto-post*).
 | `changes_every_minutes` | p48: digests list alerts under a heading per state (an alert spanning states appears under each, with that state's areas only; zone names take their state from the UGC codes, which NWS lists in the same order; states outside the region are left out); alerts with the same event and end in a state share a line, identical ones are counted ("2 alerts"); changes bulletins prefix areas with the state (`NC: Cherokee; Clay`). p46, with `digest_times`: between digests, a short bulletin per region listing what is NEW, has a CHANGED END TIME or ENDED/CANCELLED since the last bulletin, at most this often (e.g. `60`) and only when something changed. Nothing is re-sent while it stays the same. `0` (default) = off. |
 | `withdraw_when_over` | p49. Default `['Tornado']` (event words; `[]` = off). When such a bulletin is posted, the BBS message number from BPQ's reply (`Message: 4907 Bid: …`) is kept in the state file; each run, once NWS no longer has that weather event in force (by VTEC number: cancelled, expired, past its end, or no longer listed 10 minutes after posting when every state was read), the script kills the message (`K n`), so BPQ never forwards a copy still queued for a partner. Extensions are followed (a watch extended stays). Copies already forwarded are not recalled. Log lines: `withdrawn (NWS says it is over): #n to …`; `--dry-run` shows `WOULD WITHDRAW`. |
 | `max_bytes` | Default 2500. A longer bulletin keeps the event, office, times, headline and the description's WHAT, WHEN and IMPACTS paragraphs, replaces WHERE with the zone count, lists at most 25 areas, shortens the instructions to 400 characters and ends with the alert's api.weather.gov link. |
+| `digest_max_bytes` | 1.6.2-p4. Default 4500. The longest digest message, counted as BPQ counts it (CR LF line ends). A longer digest is sent in parts, `NWS digest … (1/2)`, `(2/2)`, split between states (or between alerts when one state is too long), each with the header and `PART i OF n`, the footer on the last; nothing is left out (at most 6 parts). Before 1.6.2-p4 a digest could reach 2 × `max_bytes` (5000): with BPQ's own lines that is just over a partner's `MSGTYPES … B5000` limit, so BPQ never offered it but kept it counted in the partner's forward queue ("1 to forward" that never goes). Keep this about 300 below your smallest bulletin limit. |
 
 Since p46 the fetch includes NWS updates (not only first issues): individual bulletins are still first issues only, but digests and changes follow each weather event through its updates (by its VTEC number), so an extended warning shows its new end and a cancelled one shows as ended. Each state is fetched once a run. An alert goes to every region whose states it covers (from its UGC zone codes), listing only that region's areas; state keys are per destination, and a single-`area` setup keeps its old keys, so nothing is reposted after updating. `php scripts/nws-auto-post.php --dry-run` shows what each region would get.
 
@@ -2700,6 +2715,25 @@ A home BBS that is just a call (no hierarchy) is not flagged. Records with `ch =
 
 **Suggested fix (p43):** `wpc_suggest()` mends plain slips only (keeps what follows the last `@`, removes spaces, capitals, collapses empty parts) and, for a hierarchy with no continent, takes the full address that other error-free records give the same BBS call (the most common one). It suggests nothing unless the result passes the error checks. The page links to BPQ's web pages on the HTTP port (config.php `bbs.http_port`, else `HTTPPORT` in bpq32.cfg, else 8008) at the dashboard's own host name. WP.cfg is never written: LinBPQ holds the White Pages in memory and would overwrite it.
 
+**R: line checks (patch 1.6.2-p5, from K5DAT's report).** BPQ makes a /I record for every BBS on every R: line it receives: the text up to the first dot after `@:` becomes the callsign, the text in `[ ]` the QTH, with no check of either, and its nightly WP update sends guessed (/G, /I) records along with user-entered (/U) ones. So one malformed R: line spreads. Added:
+
+| Level | Check |
+| --- | --- |
+| error | a "callsign" starting with `#` (a region, e.g. `#NNJ`): made from an R: line whose address is in the wrong order (`@:#NNJ.N0CALL.NJ.USA.NOAM` instead of `@:N0CALL.#NNJ.NJ.USA.NOAM`). Fix column: *Delete it in BPQ's White Pages* (no automatic fix) |
+| warn | a QTH (`q`, `sq`) that is a note, not a place (`wpc_qth_problem()`): a web or mail address; the words MESH, AREDN, HAMNET, 44NET, AMPRNET, INTERNET, INET, TELNET, AXIP, AXUDP, TCP, UDP, VARA, ARDOP, PACTOR, PACKET, BPQ, LINBPQ, BPQ32, JNOS, XFBB, FBB, WINLINK, GATEWAY, NODE, BBS, TEST, TESTING, VERSION (whole words, so *Testville* passes; *via* is not one, Italian addresses start with it); a bare version number; a bare callsign. *Clear* (which 3/4) empties it through BPQ's editor, both copies when they are the same, so BPQ doesn't copy the second back after 30 days |
+
+`wpc_reorder()`: a home BBS that doesn't start with a call but has exactly one callsign part further along is suggested with that call moved to the front (`#NNJ.N2MH.NJ.USA.NOAM` → `N2MH.#NNJ.NJ.USA.NOAM`), then the usual known-address lookup applies. The Name column also shows the QTH.
+
+**White Pages guard (patch 1.6.2-p6).** Bad records can't be stopped on the way in: LinBPQ makes /I and /G records from the R: lines of every message as it arrives, before any filter, and applies an incoming WP update only while the message is still new (a held WP update is never applied, even when released). So the guard works on the way out instead. `scripts/wp-guard.php` (`wp-guard.timer`, at :05, :20, :35 and :50, as the web user; `includes/wp-guard.php`) reads WP.cfg (LinBPQ rewrites it on every change) and makes the safe corrections through BPQ's own editor, before the nightly WP update:
+
+| Change | When | How |
+| --- | --- | --- |
+| delete | a "callsign" starting with `#` | `wp_delete()`: `POST /Mail/WPDetails` CALL selects the record (a call BPQ doesn't know selects nothing), the call BPQ returns is checked, then `POST /Mail/WPSave` `Delete`; read back |
+| home | the suggested home BBS is of kind *mailaddr* (CALL@BBS), *reorder* (written backwards) or *slip* (spaces, small letters, empty parts) (`wpc_suggest_kind()`); *lookup* (completed from other records) only with `wp_guard.lookup_fixes` | `wp_fix()` which 1/2; when both copies hold the same bad address both are corrected |
+| qth | a QTH that is not a place | `wp_fix()` which 3/4; both copies when the same |
+
+Anything else stays on the page for the sysop. BPQ's editor saves a record as Type U with *changed* set, so each correction goes out in tonight's update as user-entered and replaces the bad copy on partners' BBSes; that is also why only certain fixes are made automatically. Settings (Admin → Settings → White Pages guard, config.php `wp_guard`): `enabled` (default false: the run only stores a preview), `lookup_fixes` (false), `max_per_run` (25). `cache/wp-guard.json` keeps the preview, the last 300 changes and records corrected more than once (*Keep coming back*: the source still sends them; forgotten after 30 days). Every change is also in `wp-fix.log` (actor `wp-guard`, or `wp-guard(user)` for **Run now**). CLI: `sudo -u www-data php …/scripts/wp-guard.php --preview` lists what it would do; `--apply` makes the changes once while the guard is off. The **Delete** button on `#` records uses `wp_delete()` too. System Audit checks the timer when the guard is on. For a BBS whose WP updates keep bringing bad records, BPQ's Reject filters (From = that BBS, To = WP) refuse them.
+
 ### 10.31 Forwarding Check (patch 1.6.1-p42)
 
 Admin → Forwarding Check (`admin/forwarding-check.php`, rules in `includes/forwarding-check.php`) reads `data/forwarding-review.json`, which `scripts/forwarding-review.py` (root, daily 04:20) writes from linmail.cfg: each partner's TOCalls, ATCalls, HRoutes, HRoutesP and Enabled (`routes`), the TIMES windows and RADIO frequencies of its ConnectScript (`radio`, p41), and from the main section the BBS name, HRoute and Aliases (`bbs`, p42). Never BBSUsers, passwords or the rest of a script.
@@ -2878,6 +2912,11 @@ shows the same help under each setting. *Takes effect* says when a change starts
 | **Grace period (minutes)** · `notify.grace_minutes` | A problem must last this long before an alert. | 10 | 0–240 |
 | **VHF port silent after (hours)** · `notify.vhf_silent_hours` | 0 = off. | 12 | 0–720 |
 | **HF APRS beacon not heard after (hours)** · `notify.hf_unheard_hours` | Beacons sent this long and no iGate passed one on. 0 = off. | 12 | 0–168 |
+| **Correct bad White Pages records automatically** · `wp_guard.enabled` | Before your BBS sends its nightly WP update: deletes records named after a region (#NNJ), clears QTHs that are notes (via AREDN Mesh), mends home BBS addresses that are whole mail addresses, written backwards or have spaces. Through BPQ's own White Pages editor; the corrections go out to your partners as user-entered. Off: only a preview. | off | on/off |
+| **Also complete home BBS addresses from other records** · `wp_guard.lookup_fixes` | A home BBS with no continent completed with the full address other records give that BBS. Usually right, but a guess: off by default. | off | on/off |
+| **Most changes a run** · `wp_guard.max_per_run` | The guard runs every 15 minutes; the rest wait for the next run. | 25 | 1–200 |
+| **NET/ROM neighbours to watch** · `notify.netrom_watch` | Neighbour node calls, with SSID as in ROUTES, separated by spaces. An alert when one has not been linked for the minutes below. Empty = off. Admin > NET/ROM shows how steady each link is. | (empty) | up to 200 characters |
+| **NET/ROM neighbour not linked after (minutes)** · `notify.netrom_down_minutes` | Checked every 10 minutes (netrom-history.timer), so use 20 or more. | 30 | 10–1440 |
 | **Alert below free disk (GB)** · `notify.disk_min_gb` | Free disk space, in gigabytes, below which the disk alert is sent. | 2 | 0.1–10000 |
 
 **Daily sysop report** — takes effect: Next report (06:40).
@@ -2908,6 +2947,7 @@ shows the same help under each setting. *Takes effect* says when a change starts
 | **Hold a watch for other offices (minutes)** · `nws.auto_post.watch_hold_minutes` | When several weather offices each issue part of the same watch, waits this long after the first part so they can be posted as one bulletin. 0 posts at once. | 10 | 0–120 |
 | **Most bulletins per run** · `nws.auto_post.max_per_run` | The most weather bulletins posted in one run (every 5 minutes), so a big outbreak cannot flood the BBS. | 10 | 1–100 |
 | **Longest bulletin (bytes)** · `nws.auto_post.max_bytes` | Longest weather bulletin, in bytes. Longer alerts are shortened, with a note saying where to read the rest. | 2500 | 500–20000 |
+| **Longest digest message (bytes)** · `nws.auto_post.digest_max_bytes` | A longer digest is sent in parts (1/2, 2/2), nothing left out. Keep it about 300 below the smallest bulletin limit in your partners' connect scripts (MSGTYPES ... B5000 = 5000 bytes): BPQ never forwards a bulletin over that limit but keeps it counted in the queue. | 4500 | 1000–20000 |
 | **Bulletin time zone** · `nws.auto_post.timezone` | The time zone used for the times written inside weather bulletins. | America/New_York | Eastern / Central / Mountain / Arizona / Pacific / Alaska … |
 
 **HF path test** — takes effect: Next run (every 15 minutes).
@@ -3057,7 +3097,9 @@ When personal mail is waiting on your BBS for a station on your list, the APRS s
 ### 10.45 HF reach on the APRS map (patch 1.6.1-p68)
 
 Turn on the **📡 HF** filter on the APRS map (it shows when VARA HF APRS is set up on Station > Modems).
-A panel opens at the top right and lines are drawn from your station:
+Lines are drawn from your station, and a button at the top right (*📡 HF reach · N heard · N iGates*) opens
+the panel; ✕ closes it and leaves the lines (patch 1.6.2-p1). The map zooms to the lines once, when the filter
+is turned on:
 
 | Line | What it is |
 |------|------------|
@@ -3114,6 +3156,50 @@ beacon, for example `BBS K1AJD-4 msgs ok 10.1482 USB`. Empty = the comment from 
 **Reports.** The daily sysop report has an *HF APRS (24 h)* section. `public-status.php` (live status for
 your web site) has `hf_aprs` for 7 days: stations heard, iGates that heard you (call, miles, US state) and
 the farthest of each. All of it is public on APRS-IS already.
+
+### 10.47 NET/ROM neighbours and destinations (patch 1.6.2-p3)
+
+**Admin > NET/ROM** (`admin/netrom.php`, admin login) shows what the node's own `ROUTES` and `NODES`
+commands say, with a week of history:
+
+- **Tiles:** neighbours linked now out of all known, destinations, the last neighbour change, and when
+  the node was read.
+- **Neighbours** (every line of `ROUTES`, not only the linked ones): port, *Linked* (the `>` in
+  ROUTES) or *Known*, quality 0–255 with the lowest–highest of the week, `!` locked (quality set by
+  hand), destinations through it, the share of 10-minute checks that found it linked over 24 hours
+  and 7 days, an hour-by-hour strip of the last 24 hours (green linked all hour, amber part of it, grey
+  not linked), and when it was last linked. Click a heading to sort. A neighbour that is not linked
+  is not a fault in itself: many NET/ROM links come up only when traffic or a NODES broadcast needs them.
+- **Destinations over 7 days:** a chart of the number of destinations and of linked neighbours.
+- **Destinations:** every `ALIAS:CALL` in NODES, searchable, with filters *New this week* and *This
+  station* (your own applications, same base call). Click one to see the node's `N CALL` answer: the
+  routes it would use to reach it (cached 5 minutes, at most one lookup a minute). Destinations no
+  longer listed are kept for 30 days with when they were last seen.
+- **What changed:** neighbours linked, unlinked, new or gone from ROUTES, quality changes of 10 or
+  more, destinations new, gone and back, and the node not answering; 7 days.
+
+**How it reads the node.** `includes/netrom.php` logs in to LinBPQ's telnet port once with `bbs.user` /
+`bbs.pass` from config.php (as the Telnet page's NetROM list always has), goes to the node prompt,
+sends `PAGE 0`, `NODES`, `ROUTES` and `BYE`. Nothing is changed in LinBPQ. The answer is kept in
+`cache/netrom/latest.json` for two minutes and shared, so the Telnet page's list (every 30 seconds) and
+this page log in at most once every two minutes between them (before, the Telnet page logged in every
+30 seconds while it was open). **⟳ Read the node now** skips the cache.
+
+**History.** `scripts/netrom-history.php` runs every 10 minutes (`netrom-history.timer`, as the web
+user) and writes `cache/netrom/history.json` (samples and events 7 days, destinations seen 30 days).
+`sudo -u www-data php /var/www/bpq-dashboard/scripts/netrom-history.php --show` prints the latest
+sample and changes. System Audit checks the timer.
+
+**Card.** Admin > LinBPQ Status has a *NET/ROM* tile (neighbours linked / known, destinations, last
+change) that links to the page; it reads the cache only. The Telnet page's NetROM list has a link
+*All neighbours and history →* in a browser that has opened an admin page.
+
+**Phone alert** (Station Watch, §10.24; off until neighbours are listed). Admin > Settings > Phone
+alerts: *NET/ROM neighbours to watch* (`notify.netrom_watch`, calls with SSID as in ROUTES, separated by
+spaces, e.g. `N0CALL-7 W1AW-7`) and *NET/ROM neighbour not linked after (minutes)*
+(`notify.netrom_down_minutes`, default 30). One message when a listed neighbour has not been linked
+that long (*NET/ROM neighbour N0CALL-7 is not connected*), one when it is linked again. List only
+neighbours whose link should stay up (an AXIP partner your node keeps linked), not on-demand ones.
 
 ### Admin login (required) and LAN-only (optional)
 
@@ -3669,10 +3755,10 @@ Replace `YOUR_SERVER_IP` with your server's actual IP or hostname.
 | Install Check | `http://YOUR_SERVER_IP/install-check.php` (admin login) |
 | Health Check | `http://YOUR_SERVER_IP/health-check.php` (admin login) |
 | NTS Report | `http://YOUR_SERVER_IP/nts-forwarding-report.php` (admin login) |
-| User Guide (PDF) | `http://YOUR_SERVER_IP/BPQ-Dashboard-v1.6.2-User-Guide.pdf` |
+| User Guide (PDF) | `http://YOUR_SERVER_IP/BPQ-Dashboard-v1.6.3-User-Guide.pdf` |
 
 ---
 
-**73 — BPQ Dashboard v1.6.2 — Amateur Radio Packet Node Operations Suite**
+**73 — BPQ Dashboard v1.6.3 — Amateur Radio Packet Node Operations Suite**
 
 *Open source · https://github.com/bpq-dashboard/bpq-dashboard*

@@ -8,7 +8,7 @@
 |---|---|
 | Companion document | See *User Manual & Installation Guide* (`USER-MANUAL.md`) for setup and troubleshooting |
 | Audience | Sysops, operators, visitors |
-| Updated | December 2026 (v1.6.2) |
+| Updated | December 2026 (v1.6.3) |
 | Repository | https://github.com/bpq-dashboard/bpq-dashboard |
 
 ---
@@ -241,7 +241,7 @@ A terminal on your BPQ node in the browser: connect to the node, BBS or chat, ru
 - **iPad / iPhone** (patch 1.6.1-p5, reported by N3MEL): the page now fits the visible screen, so the input box stays above Safari's toolbar and, while typing, above the on-screen keyboard; it uses a 16-point font so Safari doesn't zoom in, and the buttons are bigger. On a narrow screen (an iPad in split view, a phone) the target list becomes a drawer: ☰ shows or hides it, and it closes by itself once you're connected. Since patch 1.6.1-p18 the on-screen keyboard closes after each command so you can read the reply (it stays open after a user name, for the password); tap the input box to type again, or tap the terminal output to close the keyboard yourself. The **⌨** button beside Send (touch screens only) switches this: **⌨↓** closes after each command, **⌨** keeps the keyboard open; the browser remembers the choice.
 - **Left sidebar:**
   - **Local** quick-connect buttons — *BPQ Node*, *BPQ BBS* and *BPQ Chat* (all on this server's BPQ telnet port: `bbs.port` in `config.php`, 8010 by default; the button shows the number) and *WL2K CMS* (Winlink's server, port 8772).
-  - **NetROM Nodes** — the node's current NetROM table, refreshed every 30 seconds (↻ refreshes now).
+  - **NetROM Nodes** — the node's current NetROM table, refreshed every 30 seconds (↻ refreshes now). It lists the neighbours linked now. In a browser that has opened an admin page, **All neighbours and history →** under it opens Admin → NET/ROM (every neighbour, how steady each link is, every destination; patch 1.6.2-p3). Since that patch the list comes from a copy of the node's answer up to two minutes old, so the page no longer logs in to the node every 30 seconds.
   - **Custom** — host and port (filled in with your BPQ telnet port). Only this server, your home network and Winlink's CMS servers are allowed, on ports 23, 8008, 8010, 8011, 8772 and your own BPQ telnet, FBB and web ports (from `config.php` and `bpq32.cfg`); the service refuses anything else so it can't be used as a relay.
   - **Session Log** — your recent connections in this browser.
   - **BPQ Commands** — click a command to paste it into the input line (node commands such as `NODES`, `ROUTES`, `PORTS`, `MHEARD`, BBS commands such as `L`, `R #`, `S CALL`, `K #`).
@@ -406,8 +406,9 @@ can't hear yourself, so the dashboard keeps track for you.
 your station is shown under its HF callsign (for example K1AJD-6 instead of K1AJD-1): the toolbar button,
 the orange marker's popup, the details panel and the aprs.fi link. Press **All** to go back.
 
-**📡 HF reach panel.** With the HF filter on, a panel opens at the top right, and lines are drawn from your
-station:
+**📡 HF reach panel.** With the HF filter on, lines are drawn from your station, and a small button at the
+top right sums it up (*📡 HF reach · 2 heard · 1 iGate (7 d)*). Click the button to open the panel; ✕ closes
+it again (the lines stay on the map). The panel shows:
 
 - **Green lines: stations you heard on HF.** Each row gives the distance in miles, how many times, and how
   long ago. A station that sent no position (only a status or an "I am an iGate" note) is still listed,
@@ -850,6 +851,7 @@ Is mail moving, and with whom? A read-only summary worked out from BPQ's daily B
 - **Headline cards:**
   - **Messages moved** — in and out, with Personal, Bulletin, NTS and B2 chips (click one to list those messages). Messages the other side **already had** are counted apart: the page matches each offer (FA/FB/FC) with its answer (FS), so only messages that really moved count.
   - **Waiting to forward** — the BBS's own forwarding queue (`FWD QUEUE`, asked at most once a minute with the BBS login in `config.php`), with a chip per partner. Since patch 1.6.1-p73 it refreshes every minute on its own while the page is open; *checked* shows when. The other figures come from the logs and refresh every 5 minutes (or press **Refresh**).
+    A partner's count that stays at 1 or more for days while the link is up: at the BBS prompt (Telnet page, as sysop) `FWD QUEUE CALL` lists those messages by number and title. The usual cause is size: a message over the partner's limit in its connect script (`MSGTYPES … B5000` = bulletins up to 5000 bytes, counted as BPQ stores them) is never offered but stays counted. Kill it, or check *Longest digest message* (Admin → Settings → NWS) if it is an NWS digest (patch 1.6.2-p4).
   - **Bulletins** — how many came through and the busiest groups (click one to read its latest bulletins from the BBS).
   - **Security events** — from BPQ's mail-server log (`log_YYMMDD_TCP.txt`): wrong passwords and refused relaying, with "new since you looked". That log exists only when mail apps use LinBPQ's own POP3/SMTP.
 - **Forwarding partners · mail** — one row per partner (those seen in the logs plus the partners saved on RF Connections): a status dot and a plain note, last mail moved, sent, received, already had, waiting, and 7 day blocks (darker = more mail). Problems come first:
@@ -1501,7 +1503,7 @@ Runs dozens of checks on this install and reports each one with what it found an
 
 ## 23. LinBPQ, forwarding, partner and settings pages
 
-The other admin pages (behind the admin login): LinBPQ and the station itself (LinBPQ Status, Node Debug, Modems, Audio Map), BBS forwarding (Forwarding Review, Stalled Mail, White Pages Check, Forwarding Check, Bulletin Rejects, HF Airtime, Partner Link Health with HF path tests), the dashboard's own options (Settings) and the optional VarAC Gateway. All are in the Admin menu; most are also tiles on the Maintenance page.
+The other admin pages (behind the admin login): LinBPQ and the station itself (LinBPQ Status, Node Debug, Modems, Audio Map), BBS forwarding (Forwarding Review, Stalled Mail, White Pages Check, Forwarding Check, Bulletin Rejects, HF Airtime, Partner Link Health with HF path tests), NET/ROM neighbours and destinations, the dashboard's own options (Settings) and the optional VarAC Gateway. All are in the Admin menu; most are also tiles on the Maintenance page.
 
 ### Forwarding Review (Admin → Forwarding Review, patch 1.6.1-p15)
 
@@ -1544,6 +1546,17 @@ Is LinBPQ running, has it crashed or restarted, and what is it printing now. Ask
 - **Notes** when the history is limited: LinBPQ in screen (clean stops and hand restarts leave no record; only crashes, the current start and the computer's starts are known), a system journal that isn't kept across restarts (history from the last boot only; `sudo mkdir -p /var/log/journal && sudo systemctl restart systemd-journald` keeps it), or a service that isn't restarted after a crash (`Restart=no`).
 
 It uses a read-only helper, `/usr/local/sbin/bpq-dashboard-linbpq-status`, allowed by two lines in `www-data-tools.sudoers` (no arguments, or `console`). update.sh installs both where the admin pages' sudo rules are installed. Without them the page says so and how to add them.
+
+### NET/ROM (Admin → NET/ROM, patch 1.6.2-p3)
+
+Your node's NET/ROM neighbours and the destinations they bring, read from the node's own `ROUTES` and `NODES` commands (nothing is changed), with a week of history. Asked for by K1AJD.
+
+- **Neighbours:** every node your node has a route to, linked now (**Linked**) or known but not linked (**Known**), with the port, the quality NET/ROM gives routes through it (0–255; **! locked** means set by hand), how many destinations come through it, how often it was linked over 24 hours and 7 days, and a strip of the last 24 hours, one block an hour (green linked, amber part of the hour, grey not linked). Click a column heading to sort. A neighbour that isn't linked isn't necessarily a problem: many NET/ROM links only come up when there is traffic.
+- **Destinations over 7 days:** how many destinations and linked neighbours there were.
+- **Destinations:** every node and application NET/ROM can reach, with a search box and filters (*New this week*, *This station*). Click one to ask the node which neighbours it would use to get there (the node's `N` command; one lookup a minute). Destinations that dropped out are listed below for 30 days.
+- **What changed:** neighbours linked, unlinked, new or gone, quality changes, destinations new or gone; *Neighbours* or *Everything*.
+
+The history is kept by `netrom-history.timer` (every 10 minutes); the page fills in from its first run. LinBPQ Status has a **NET/ROM** tile that opens this page. For a phone alert when a neighbour whose link should stay up drops, list it under Admin → Settings → Phone alerts → *NET/ROM neighbours to watch* (off while empty).
 
 ### Modems (Station → Modems, v1.5.97; under Admin until v1.6.0)
 
@@ -1630,7 +1643,12 @@ Your BBS sends the White Pages records it has changed to every forwarding partne
 - **Fix** (p44, asked by N3MEL): press **Fix**, then again to confirm. The dashboard saves the suggested home BBS through BPQ's own White Pages editor, the same one Mail Mgmt → White Pages uses, sends every other field back exactly as BPQ has it, and reads the record back to confirm (*Fixed ✓*). It only ever saves the fix the page suggests, and only while BPQ's record still holds the value the check found. Each fix is logged in `wp-fix.log`. BPQ marks a changed record to go out in the next WP update, so the correction reaches your partners too.
 - **To fix one by hand:** open BPQ's web pages (the link in the box at the top, on your home network) → **Mail Mgmt → White Pages**, find the callsign, paste the home BBS and save. LinBPQ keeps the White Pages itself, so the dashboard never edits WP.cfg; the record drops off this page once BPQ has saved WP.cfg. A wrong record usually came from another BBS's update, so tell its sysop too.
 
-System Audit shows a warning when a bad record is about to go out. The page only reads WP.cfg; it never changes it.
+- **R: line pollution** (patch 1.6.2-p5, reported by K5DAT): BPQ learns every BBS on every R: line it receives, taking whatever is in `[ ]` as its QTH and the first part of the address as its callsign. The check now flags a QTH that is a note rather than a place (*via AREDN Mesh*, a web address, a version number) with a **Clear** button, a "callsign" that is a region name such as `#NNJ` (*Delete it in BPQ*), and offers the fix for an address written backwards (`#NNJ.N0CALL.NJ.USA.NOAM` becomes `N0CALL.#NNJ.NJ.USA.NOAM`). Tell the sysop whose R: lines cause it, too: the records come back with the next message until the source is fixed.
+
+- **White Pages guard** (patch 1.6.2-p6): an automatic clean-up, at the top of the page. Bad records can't be stopped on the way in, but they can be corrected before your BBS sends them on: every 15 minutes the guard deletes region-name records (#NNJ), clears QTHs that are notes and mends home BBS addresses that are plain slips (a whole mail address, written backwards, spaces), through BPQ's own editor. Your corrections go out in the nightly WP update and replace the bad copies on your partners' BBSes too. It is **off** until you switch it on (Admin → Settings → White Pages guard); until then the panel shows what it would do, and **Run now** makes those changes once. *Keep coming back* lists records it had to correct more than once: the station sending them still needs to fix its end.
+- **Delete** (patch 1.6.2-p6): records named after a region (#NNJ) have a Delete button.
+
+System Audit shows a warning when a bad record is about to go out. The page itself only reads WP.cfg; changes are always made through BPQ's editor.
 
 ### Forwarding Check (Admin → Forwarding Check, patch 1.6.1-p42)
 
@@ -1800,6 +1818,8 @@ The dashboard's own log files (bpq-telnet, bpq-vara, vara-validator, the Email C
 | `nws-auto-post.timer` (optional) | every 5 minutes | Posts new NWS Warnings/Watches for your state, or your regions (p45), as bulletins |
 | `daily-report.timer` | daily 06:40 | The daily sysop report: one private BBS message with what needs attention (p45); since p69 it has an *HF APRS (24 h)* part: stations heard on HF, iGates that heard you, beacons sent |
 | `visitor-stats.timer` (patch 1.6.1-p61) | every 10 minutes | Counts web site visits from nginx's logs for Admin → Visitors (no IP addresses kept); downloads the DB-IP location database monthly |
+| `netrom-history.timer` (patch 1.6.2-p3) | every 10 minutes | Reads the node's NET/ROM neighbours and destinations (one short telnet login) for Admin → NET/ROM's history and the NET/ROM neighbour alert |
+| `wp-guard.timer` (patch 1.6.2-p6) | every 15 minutes | White Pages guard: safe corrections before the nightly WP update (only a preview while switched off) |
 | `network-snapshot.timer` (patch 1.6.1-p60) | every 30 minutes (:07, :37) | Draws the TPRFN network map as a picture (`img/network-snapshot.webp`) for a station's home page; only where the network map runs |
 | `hf-path-test.timer` (patch 1.6.1-p55) | every 15 minutes (:04, :19, :34, :49) | HF path tests to forwarding partners (Admin → Partner Link Health). Runs as root to read linmail.cfg; does nothing until `config.php 'hf_path_test'` is enabled, transmits only when `live` is on. Log `hf-path-test.log` |
 | `vara-remote.timer` (optional, v1.5.19) | every 5 minutes (:03, :08 …) | Downloads the new part of your VARA HF log from the TPRFN server (`config.php 'vara_remote'`) |
@@ -1954,7 +1974,7 @@ Clearing a browser's site data resets the right-hand column for that browser onl
 
 ---
 
-## 28. Known limitations in v1.6.2
+## 28. Known limitations in v1.6.3
 
 These affect what you see in this release. Each says what to do meanwhile.
 
@@ -2042,7 +2062,8 @@ Replace `YOUR_SERVER` with your server's address. Use `https://` once the server
 | Visitors (patch 1.6.1-p61) | `http://YOUR_SERVER/admin/visitors.php` | Admin |
 | Network map picture (patch 1.6.1-p60) | `http://YOUR_SERVER/img/network-snapshot.webp` | None |
 | Partner Link Health, HF Airtime, Bulletin Rejects, Forwarding Check (p42–p55) | `http://YOUR_SERVER/admin/link-health.php`, `hf-airtime.php`, `bulletin-rejects.php`, `forwarding-check.php` | Admin |
-| This guide (PDF) | `http://YOUR_SERVER/BPQ-Dashboard-v1.6.2-User-Guide.pdf` | None |
+| NET/ROM (1.6.2-p3) | `http://YOUR_SERVER/admin/netrom.php` | Admin |
+| This guide (PDF) | `http://YOUR_SERVER/BPQ-Dashboard-v1.6.3-User-Guide.pdf` | None |
 
 If the dashboard runs on its own port (v1.5.19, e.g. next to another web site), add it to every address: `http://YOUR_SERVER:8080/...`.
 
@@ -2140,6 +2161,6 @@ BPQ Dashboard is a front end for other people's work: **LinBPQ / BPQ32** by John
 
 ---
 
-**73 — BPQ Dashboard v1.6.2 — User Guide**
+**73 — BPQ Dashboard v1.6.3 — User Guide**
 
 *Open source · https://github.com/bpq-dashboard/bpq-dashboard*
